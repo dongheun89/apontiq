@@ -6,13 +6,13 @@ Wasmer do store efêmero, sem perder o fallback JSON local.
 ## Estado Atual
 
 - Local: `data/db.json`.
-- Wasmer: deploy atual ainda usa `DATA_FILE=/tmp/review-hub/apontiq-sandbox-db.json`,
-  efêmero, até `DATABASE_URL` ser configurada.
+- Wasmer: app `apontiq` (`https://apontiq.wasmer.app`) já roda em Neon Postgres
+  (`STORE_DRIVER=postgres`); o `DATA_FILE` efêmero em `/tmp` foi removido do `app.yaml`.
 - Runtime: `wasmer/edgejs-quickjs`; teste local precisa de `wasmer run --net .`.
 - Código: `STORE_DRIVER=json|postgres`, adapter Postgres, schema e migração JSON já
   implementados.
 - Secrets: preferir dashboard da Wasmer, pois a CLI falhou com `app not found` neste app.
-- URL validada: `https://apontiq-review-hub.wasmer.app`.
+- URL validada: `https://apontiq.wasmer.app`.
 
 ## Direção
 
@@ -54,7 +54,7 @@ remover o arquivo em seguida.
 - 2026-07-07: validação com `DATABASE_URL` externa real (Neon) concluída — smoke, migração
   do `data/db.json` e `/healthz` com `storage: "postgres"` no app Node e sob
   `wasmer run --net`. Cutover remoto feito via manifesto de deploy; o app remoto
-  `https://apontiq-review-hub.wasmer.app/healthz` retorna `storage: "postgres"`.
+  `https://apontiq.wasmer.app/healthz` retorna `storage: "postgres"`.
 - Pendente: prova formal de persistência (criar review no remoto, redeployar, confirmar).
 
 ## Próximo Passo Operacional

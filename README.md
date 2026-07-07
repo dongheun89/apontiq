@@ -439,7 +439,7 @@ Principais rotas JSON:
 
 Estado atual: Wasmer está funcionando como sandbox gratuito de teste, **já com persistência
 em Neon Postgres** (não mais JSON efêmero em `/tmp`). A URL pública atual é
-`https://apontiq-review-hub.wasmer.app` (o deploy de 2026-07-07 adotou esse domínio curto
+`https://apontiq.wasmer.app` (o deploy de 2026-07-07 adotou esse domínio curto
 como canônico; o alias longo anterior foi aposentado). `/healthz` retorna
 `storage: "postgres"`, e `/login` e login admin com as credenciais migradas já foram
 validados.
@@ -464,7 +464,7 @@ Sandbox Wasmer:
 
 Arquivos preparados:
 
-- `app.yaml` — app `apontiq-review-hub`, owner `seu-usuario`, em modo Postgres
+- `app.yaml` — app `apontiq`, owner `seu-usuario`, em modo Postgres
   (`STORE_DRIVER=postgres`, `DATABASE_SSL=require`, `DATABASE_POOL_MAX`); connection string
   e demais secrets ficam fora do arquivo, no manifesto de deploy.
 - `wasmer.toml` — pacote usando `wasmer/edgejs-quickjs` para executar `src/server.js`.

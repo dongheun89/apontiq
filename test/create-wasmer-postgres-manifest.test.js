@@ -16,7 +16,7 @@ const env = {
 test("wasmer postgres manifest includes required postgres envs", () => {
   const manifest = buildWasmerPostgresManifest(env);
 
-  assert.match(manifest, /name: apontiq-review-hub/);
+  assert.match(manifest, /^name: apontiq$/m);
   assert.match(manifest, /STORE_DRIVER: 'postgres'/);
   assert.match(manifest, /DATABASE_URL: 'postgresql:\/\/user:secret@example\.com\/app\?sslmode=require'/);
   assert.match(manifest, /SESSION_SECRET: '12345678901234567890123456789012'/);

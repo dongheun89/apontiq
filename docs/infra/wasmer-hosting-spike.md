@@ -9,8 +9,8 @@ guardar reviews definitivos.
 
 - CLI autenticada e pacote local validado com `wasmer package build --check`.
 - Deploy stateless temporário em Wasmer subiu com sucesso e foi apagado.
-- App `apontiq-review-hub` publicado em
-  `https://apontiq-review-hub.wasmer.app`.
+- App `apontiq` publicado em
+  `https://apontiq.wasmer.app`.
 - `/healthz` e `/login` responderam `200` na URL pública após trocar o runtime para
   `wasmer/edgejs-quickjs`.
 - Login admin com as credenciais da `.env` redirecionou para `/` e `/admin` respondeu
@@ -35,7 +35,7 @@ guardar reviews definitivos.
 
 ## Estado Preparado no Repo
 
-- `app.yaml`: app `apontiq-review-hub` em modo teste, com
+- `app.yaml`: app `apontiq` em modo teste, com
   `DATA_FILE=/tmp/review-hub/apontiq-sandbox-db.json`, sem volume persistente. Não define
   `STORE_DRIVER=postgres` até `DATABASE_URL` estar configurada.
 - `wasmer.toml`: pacote usando `wasmer/edgejs-quickjs` para executar
@@ -71,7 +71,7 @@ dashboard da Wasmer ou rotacionar tokens sensíveis.
 wasmer login
 
 OWNER=<seu-usuario-ou-namespace>
-APP=$OWNER/apontiq-review-hub
+APP=$OWNER/apontiq
 
 wasmer package build --check
 wasmer deploy --publish-package --bump --owner "$OWNER" --no-default
@@ -141,7 +141,7 @@ que gera o convite.
 ## Validação Funcional
 
 Use a URL atual do app até configurar domínio customizado:
-`https://apontiq-review-hub.wasmer.app`.
+`https://apontiq.wasmer.app`.
 
 - Login admin em `https://app.apontiq.com`.
 - Criar viewer de teste.

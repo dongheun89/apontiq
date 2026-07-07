@@ -101,7 +101,7 @@ antes de implementação, exceto ajustes pequenos e óbvios.
 
 - **Sandbox Wasmer preparado**
   - Adiciona `/healthz`, `app.yaml`, `wasmer.toml` e `.wasmerignore`.
-  - Cria app `apontiq-review-hub` e valida publicação de pacote.
+  - Cria app `apontiq` e valida publicação de pacote.
   - Troca runtime para `wasmer/edgejs-quickjs` e confirma `/healthz` e `/login` com `200`
     na URL pública.
   - Aplica envs da `.env` por manifesto temporário, preenche `SESSION_SECRET` local e

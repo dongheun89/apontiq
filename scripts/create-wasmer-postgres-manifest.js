@@ -68,8 +68,8 @@ export function envForWasmerPostgresManifest(env = process.env) {
 export function buildWasmerPostgresManifest(env = process.env) {
   const manifestEnv = envForWasmerPostgresManifest(env);
   const lines = [
-    "name: apontiq-review-hub",
-    "app_id: da_nVEIoteUVYje",
+    "name: apontiq",
+    "app_id: da_2l9IzteUxBz6",
     "owner: seu-usuario",
     "package: .",
     "env:",

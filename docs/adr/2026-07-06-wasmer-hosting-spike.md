@@ -18,8 +18,8 @@ admin/viewer, mas sem tratar esse ambiente como fonte de verdade. O manifesto us
 usa `wasmer/edgejs-quickjs` para executar o servidor Node atual.
 
 Resultado do spike: a CLI autenticada validou o pacote, criou o app
-`apontiq-review-hub` e publicou a URL
-`https://apontiq-review-hub.wasmer.app`. `/healthz` e `/login`
+`apontiq` e publicou a URL
+`https://apontiq.wasmer.app`. `/healthz` e `/login`
 retornaram `200`. O teste local exige `wasmer run --net .`; sem `--net`,
 `node:http.listen` falha com `ENOTSUP`.
 

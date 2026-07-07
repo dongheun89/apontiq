@@ -9,6 +9,7 @@
     "test": "node --test",
     "db:postgres:smoke": "node --env-file-if-exists=.env scripts/postgres-smoke.js",
     "db:postgres:migrate-json": "node --env-file-if-exists=.env scripts/migrate-json-to-postgres.js",
+    "db:postgres:set-admin-password": "node --env-file-if-exists=.env scripts/set-admin-password.js",
     "wasmer:postgres:check-env": "node --env-file-if-exists=.env scripts/wasmer-postgres-env-check.js",
     "wasmer:postgres:manifest": "node --env-file-if-exists=.env scripts/create-wasmer-postgres-manifest.js"
   },

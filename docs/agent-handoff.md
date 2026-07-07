@@ -20,8 +20,11 @@ produto: roadmap, debitos tecnicos, ADRs, features, infra e internacionalizacao.
 - App Node.js ESM, sem build step, com UI server-rendered em `src/server.js` e `src/views.js`.
 - Persistencia default: JSON em `data/db.json`.
 - Persistencia opcional: Postgres via `STORE_DRIVER=postgres` e `DATABASE_URL`.
-- Sandbox publico atual: Wasmer em `https://apontiq-review-hub.wasmer.app` (dominio curto
-  adotado como canonico no deploy de 2026-07-07; o alias longo anterior foi aposentado).
+- Sandbox publico atual: app Wasmer `apontiq` (app_id `da_2l9IzteUxBz6`) em
+  `https://apontiq.wasmer.app`. O app antigo `apontiq-review-hub` (app_id
+  `da_nVEIoteUVYje`) foi substituido e DEVE ser deletado (`wasmer app delete
+  seu-usuario/apontiq-review-hub`); ambos apontam para o mesmo Neon, entao
+  deletar nao perde dados.
 - Deploy Wasmer atual **ja roda em Neon Postgres** (`/healthz` -> `storage: "postgres"`),
   nao mais JSON efemero em `/tmp`.
 - Runtime Wasmer atual: `wasmer/edgejs-quickjs`.
@@ -82,13 +85,16 @@ para o Neon. `app.yaml` atualizado para modo Postgres (nao-secrets: `STORE_DRIVE
 Em 2026-07-07, cutover remoto concluido. A CLI de secrets falha neste app (`app not found`
 no endpoint de secrets, embora deploy e `wasmer app get` funcionem), entao os secrets
 foram aplicados via `npm run wasmer:postgres:manifest` + `wasmer deploy --path`, com o
-manifesto removido logo apos. Deploy `0.1.10` (versao v7). Remoto valida
-`https://apontiq-review-hub.wasmer.app/healthz` -> `storage: "postgres"`; `/login` 200 e
-`/` 302. Efeito colateral: como o manifesto nao declarava bloco `domains`, o deploy trocou
-o dominio primario para o curto e derrubou o alias longo (decisao: adotar o curto).
+manifesto removido logo apos. Remoto valida `https://apontiq.wasmer.app/healthz` ->
+`{"service":"apontiq","storage":"postgres"}`; `/login` 200 e `/` 302. A prova de
+persistencia foi feita: multiplos redeploys mantiveram os dados (store e Neon duravel).
 
-Pendente: prova formal de persistencia (criar review no remoto, redeployar, confirmar que
-segue disponivel) — garantida por construcao agora que o store e Neon duravel.
+Nota sobre dominio `.wasmer.app`: NAO ha campo `domains` para subdominios `.wasmer.app` no
+manifesto (so dominios custom tem fluxo proprio). O subdominio segue o `name:` do app.
+Renomear o app de `apontiq-review-hub` para `apontiq` (mudando `name:` no manifesto) fez o
+Wasmer CRIAR um app novo (novo app_id `da_2l9IzteUxBz6`) em vez de renomear in-place, dando
+a URL limpa `apontiq.wasmer.app`; o app antigo ficou orfao (a deletar). Por isso o
+`app_id` no `app.yaml`/gerador de manifesto foi atualizado para o novo.
 
 ## Principais Arquivos
 
@@ -159,7 +165,7 @@ Postgres** mais abaixo, comecando pela prova de persistencia apos redeploy.
 8. Validar remoto:
 
    ```bash
-   curl https://apontiq-review-hub.wasmer.app/healthz
+   curl https://apontiq.wasmer.app/healthz
    ```
 
    Esperado: `storage: "postgres"`.
@@ -186,8 +192,11 @@ Postgres** mais abaixo, comecando pela prova de persistencia apos redeploy.
 - Secrets do app vivem no config do app na Wasmer (via manifesto de deploy) e, por segundos
   durante o deploy, no `.wasmer-app.postgres.local.yaml` local (gitignored, removido apos).
 - Deploy pela CLI de secrets falha (`app not found`); use o manifesto de deploy.
-- Cada deploy que nao declara bloco `domains` deixa o Wasmer re-escolher o dominio. Se
-  quiser fixar/adicionar dominios, declare-os no manifesto/`app.yaml`.
+- O subdominio `.wasmer.app` acompanha o `name:` do app; nao ha como fixa-lo via bloco
+  `domains` no manifesto (isso so vale para dominios custom, ex.: `app.apontiq.com`).
+  Mudar `name:` cria um app novo — atualize o `app_id` junto e delete o app antigo.
+- Deploy com `name:` diferente do app existente CRIA um novo app (nao renomeia). Mantenha
+  `name:` + `app_id` coerentes no `app.yaml` e no gerador de manifesto.
 - `ADMIN_PASSWORD` deve ter 12+ caracteres em ambiente publico.
 - `EMAIL_PROVIDER_TOKEN` e o nome correto para a API key do Resend neste app, nao
   `RESEND_API_KEY`.

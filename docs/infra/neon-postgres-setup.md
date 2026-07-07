@@ -101,7 +101,7 @@ rm .wasmer-app.postgres.local.yaml
 Depois valide:
 
 ```bash
-curl https://apontiq-review-hub.wasmer.app/healthz
+curl https://apontiq.wasmer.app/healthz
 ```
 
 ## Critérios de Aceite
