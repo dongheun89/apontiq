@@ -1,0 +1,24 @@
+{
+  "name": "apontiq",
+  "version": "0.1.0",
+  "description": "Visualizador auto-hospedado de code reviews compartilháveis com controle de acesso",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --test",
+    "db:postgres:smoke": "node --env-file-if-exists=.env scripts/postgres-smoke.js",
+    "db:postgres:migrate-json": "node --env-file-if-exists=.env scripts/migrate-json-to-postgres.js",
+    "wasmer:postgres:check-env": "node --env-file-if-exists=.env scripts/wasmer-postgres-env-check.js",
+    "wasmer:postgres:manifest": "node --env-file-if-exists=.env scripts/create-wasmer-postgres-manifest.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "gray-matter": "^4.0.3",
+    "marked": "^18.0.5",
+    "pg": "^8.22.0",
+    "sanitize-html": "^2.17.5"
+  }
+}

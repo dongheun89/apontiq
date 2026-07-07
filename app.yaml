@@ -1,0 +1,21 @@
+name: apontiq-review-hub
+app_id: da_nVEIoteUVYje
+owner: seu-usuario
+package: .
+env:
+  NODE_ENV: production
+  PORT: '4000'
+  APP_LOCALE: pt-BR
+  # Persistencia Postgres. A DATABASE_URL (secret) NAO fica aqui.
+  # DEPLOY: use sempre o manifesto com os secrets inline, nunca `wasmer deploy` puro:
+  #   npm run wasmer:postgres:manifest
+  #   wasmer deploy --publish-package --bump --owner seu-usuario \
+  #     --path .wasmer-app.postgres.local.yaml
+  #   rm .wasmer-app.postgres.local.yaml
+  # Um `wasmer deploy` sem --path sobe em modo postgres SEM DATABASE_URL e quebra o boot.
+  STORE_DRIVER: postgres
+  DATABASE_SSL: require
+  DATABASE_POOL_MAX: '5'
+scaling:
+  mode: single_concurrency
+kind: wasmer.io/App.v0

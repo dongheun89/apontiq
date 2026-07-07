@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "title": "PR #491 — Exportação de relatórios em CSV",
+  "repo": "acme/reports",
+  "pr": 491,
+  "author": "Claude",
+  "verdict": "comment",
+  "summary": "Adiciona exportação de relatórios em CSV. Implementação sólida; deixo dois pontos de atenção e uma sugestão de robustez.",
+  "findings": [
+    {
+      "severity": "medium",
+      "category": "correctness",
+      "title": "CSV não escapa campos com vírgula/aspas",
+      "file": "app/exporters/report_csv.rb",
+      "lines": [12, 20],
+      "body": "A montagem do CSV concatena strings com `,` na mão. Nomes com vírgula (ex.: `Silva, João`) quebram as colunas. Use a lib `CSV` da stdlib, que escapa corretamente.",
+      "suggestion": {
+        "language": "ruby",
+        "before": "rows.map { |r| [r.id, r.name].join(\",\") }.join(\"\\n\")",
+        "after": "require \"csv\"\nCSV.generate { |csv| rows.each { |r| csv << [r.id, r.name] } }"
+      }
+    },
+    {
+      "severity": "low",
+      "category": "performance",
+      "title": "Carrega todos os registros em memória",
+      "file": "app/exporters/report_csv.rb",
+      "body": "Para relatórios grandes, `Report.all.to_a` pode estourar a memória. Considere `find_each` para processar em lotes.",
+      "suggestion": {
+        "language": "ruby",
+        "code": "Report.find_each(batch_size: 1000) do |report|\n  csv << [report.id, report.name]\nend"
+      }
+    },
+    {
+      "severity": "info",
+      "title": "Sem cabeçalho na primeira linha do CSV",
+      "body": "Considere incluir uma linha de cabeçalho (`id,nome,...`) para facilitar a leitura em planilhas."
+    }
+  ]
+}
