@@ -12,7 +12,7 @@ O Apontiq não é mais um revisor de IA e não exige nenhuma entrada manual. O d
 
 ## Status
 
-Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Em seguida, `apontiq preflight`, o review previsto para o diff local antes de abrir o PR. Em andamento (M2): `apontiq status`, a lista de achados de um PR, com `--post` para publicar o commit status de fechamento. Também em M2: `apontiq resolve`, o brief com os achados pendentes para o agente do dev, e `apontiq reply`, que registra a decisão na thread.
+Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Em seguida, `apontiq preflight`, o review previsto para o diff local antes de abrir o PR. Em andamento (M2): `apontiq status`, a lista de achados de um PR, com `--post` para publicar o commit status de fechamento. Também em M2: `apontiq resolve`, o brief com os achados pendentes para o agente do dev, e `apontiq reply`, que registra a decisão na thread. Para os agentes: `apontiq init`, que instala a skill do Claude Code e o bloco do AGENTS.md.
 
 ## Requisitos
 
@@ -54,6 +54,34 @@ Sem build, direto do código: `npm run dev -- scan --repo dono/nome`.
 | `--out <arquivo>` | stdout | Grava o relatório num arquivo |
 
 Para referência de tempo: 80 PRs de um repositório público grande deram 289 threads, classificadas em cerca de 1 minuto.
+
+## Preparar o repositório para os agentes: `apontiq init`
+
+Roda uma vez, na raiz do repositório ou em qualquer subpasta dele, e deixa o repositório pronto para o agente do dev saber quando usar o Apontiq:
+
+| Arquivo | O que o `init` faz |
+|---|---|
+| `.apontiq.json` | Cria com os padrões da [configuração](#configuração). Se já existe, pula: nunca sobrescreve |
+| `.claude/skills/apontiq/SKILL.md` | Skill do Claude Code: rodar `apontiq preflight` antes de abrir o PR, `apontiq resolve` ao tratar o review e `apontiq reply` depois de cada correção ou recusa. Uma skill existente com outro conteúdo só é sobrescrita com `--force` |
+| `AGENTS.md` | O mesmo fluxo para o Codex e outros agentes, num bloco entre `<!-- apontiq:start -->` e `<!-- apontiq:end -->`. O resto do arquivo fica como está; sem AGENTS.md, cria o arquivo só com o bloco |
+
+A skill e o bloco saem do mesmo texto. Rodar de novo reescreve só o bloco marcado, sem duplicar nada. Se os marcadores estiverem quebrados (um sem o outro, fora de ordem ou repetidos), o comando para com erro antes de gravar qualquer arquivo.
+
+```bash
+apontiq init --dry-run      # mostra o que mudaria, sem gravar
+apontiq init
+apontiq init --force        # volta a skill para a versão padrão
+```
+
+```
+$ apontiq init
+apontiq init:
+  pulado       .apontiq.json (já existe; o init nunca sobrescreve a configuração)
+  criado       .claude/skills/apontiq/SKILL.md
+  atualizado   AGENTS.md (só o bloco do apontiq)
+```
+
+Cada arquivo sai como `criado`, `atualizado`, `sem mudança` ou `pulado`. Os arquivos gerados são para versionar no repositório: o time inteiro passa a ter a skill e o bloco.
 
 ## Fechamento de um PR: `apontiq status`
 
@@ -314,7 +342,7 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 
 ## Privacidade e custo
 
-- **Nada é gravado no repositório analisado.** O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos, as classificações das threads, o tema de cada Regra do time e o registro das execuções do `preflight`. Rodar de novo só classifica as threads e as regras novas.
+- **Nada é gravado no repositório analisado**, a não ser pelo `apontiq init`, que grava só os três arquivos da sua seção. O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos, as classificações das threads, o tema de cada Regra do time e o registro das execuções do `preflight`. Rodar de novo só classifica as threads e as regras novas.
 - **O texto dos comentários e das Regras do time vai para a Anthropic pelo seu Claude Code** (ou para a OpenAI, com `--classifier codex`), como em qualquer uso dessas ferramentas. Para repositórios da empresa, confirme antes se isso é permitido.
 - **A chamada `claude -p` roda isolada.** Ela usa `--safe-mode` (sem CLAUDE.md, skills, hooks ou MCP) e `--tools ""`, a partir de um diretório temporário.
 - **A chamada `codex exec` também roda isolada.** Ela usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.

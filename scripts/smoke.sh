@@ -33,7 +33,7 @@ npm install --silent --no-audit --no-fund "$tarball"
 
 help_output="$(npx --no-install apontiq --help)"
 echo "$help_output"
-for command in scan preflight status resolve reply; do
+for command in scan preflight status resolve reply init; do
   if ! grep -q "^  $command " <<<"$help_output"; then
     echo "smoke: --help não lista o comando $command" >&2
     exit 1
