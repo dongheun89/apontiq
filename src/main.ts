@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { defaultContext, type Command, type CommandContext } from "./commands/command.ts";
 import { preflightCommand } from "./commands/preflight.ts";
+import { resolveCommand } from "./commands/resolve.ts";
 import { scanCommand } from "./commands/scan.ts";
 import { replyCommand } from "./commands/reply.ts";
 import { statusCommand } from "./commands/status.ts";
 
 /** Every CLI command. Adding one is a line here plus its own module. */
-export const COMMANDS: readonly Command[] = [scanCommand, preflightCommand, statusCommand, replyCommand];
+export const COMMANDS: readonly Command[] = [scanCommand, preflightCommand, statusCommand, resolveCommand, replyCommand];
 
 export function generalHelp(commands: readonly Command[] = COMMANDS): string {
   const width = Math.max(...commands.map((command) => command.name.length));
