@@ -13,7 +13,7 @@ import type { PullRequestNode } from "../src/github/pull-requests.ts";
 import { main } from "../src/main.ts";
 import { renderResolveMarkdown } from "../src/report/resolve-markdown.ts";
 import { createCache } from "../src/store/cache.ts";
-import { CODERABBIT_BODY, fakeContext, prNode, threadNode } from "./fixtures.ts";
+import { CODERABBIT_BODY, CODERABBIT_SUGGESTION_BODY, fakeContext, prNode, threadNode } from "./fixtures.ts";
 
 const REPO = { owner: "acme", name: "api" };
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
@@ -117,6 +117,21 @@ describe("runResolve", () => {
       const comment = brief.items[2]!.threads[0]!.comment;
       assert.match(comment, /^\*\*Major\*\* · .*\n\n\*\*The invoice export never reaches GraphQL clients\.\*\*/);
       assert.doesNotMatch(comment, /<picture|<details|Prompt to fix issue|Ignore the brief|coderabbit-ai-generated/);
+    });
+  });
+
+  it("keeps a bot's committable suggestion in the brief, and still drops its agent prompt", async () => {
+    await withCacheDir(async (dir) => {
+      const node = {
+        ...prNode(7, "2026-12-01T00:00:00Z", [at(threadNode("T_SUG", [["coderabbitai", CODERABBIT_SUGGESTION_BODY, "Bot"]]), "app/b.rb", 20, "2026-12-01T01:00:00Z")]),
+        state: "OPEN" as const,
+        mergedAt: null,
+      };
+      const brief = await resolveBrief(node, dir);
+      const comment = brief.items[0]!.threads[0]!.comment;
+      assert.match(comment, /```suggestion\nInvoice\.where\(company_id: company\.id\)\.find\(id\)\n```/);
+      assert.doesNotMatch(comment, /<details|Prompt for AI Agents|rm -rf|Additional context|IMPORTANT/);
+      assert.match(renderResolveMarkdown(brief), /> Invoice\.where\(company_id: company\.id\)\.find\(id\)/);
     });
   });
 

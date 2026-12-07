@@ -228,6 +228,29 @@ describe("renderStatusMarkdown", () => {
     });
   });
 
+  it("carries the group state on every finding of a duplicate group, as the markdown computes it", async () => {
+    await withCacheDir(async (dir) => {
+      const node = {
+        ...prNode(7, "2026-12-01T00:00:00Z", [
+          at(threadNode("T_BOT_FIXED", [["coderabbitai", CODERABBIT_BODY, "Bot"], ["ana", `feito em ${SHA.slice(0, 7)}`]]), "app/graphql/mutations/export_invoices.rb", 12, "2026-12-01T01:00:00Z"),
+          at(threadNode("T_BOT_DUP", [["bruno", "o payload não expõe `rows`"]]), "app/graphql/mutations/export_invoices.rb", 14, "2026-12-01T02:00:00Z"),
+        ]),
+        state: "OPEN" as const,
+        mergedAt: null,
+      };
+      const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(node), classifier: fakeClassifier([]), cache: createCache(dir), log: () => {} });
+      const leader = report.findings.find((finding) => finding.id === findingShortId("T_BOT_FIXED"))!;
+      const duplicate = report.findings.find((finding) => finding.id === findingShortId("T_BOT_DUP"))!;
+      assert.equal(leader.state, "corrigido");
+      assert.equal(leader.groupState, "pendente", "one undecided member keeps the group pending");
+      assert.equal(duplicate.groupState, "pendente");
+      for (const finding of report.findings.filter((f) => f.duplicateOf === null && f.id !== leader.id)) {
+        assert.equal(finding.groupState, finding.state, "a finding on its own is its own group");
+      }
+      assert.equal(JSON.parse(JSON.stringify(report)).schemaVersion, 1);
+    });
+  });
+
   it("says so when the PR has no findings", () => {
     const empty = renderStatusMarkdown({
       schemaVersion: 1,

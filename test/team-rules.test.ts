@@ -237,7 +237,7 @@ describe("rule classifier", () => {
     assert.equal(call?.args[call.args.indexOf("--json-schema") + 1], JSON.stringify(RULE_OUTPUT_SCHEMA));
     assert.equal(call?.args[call.args.indexOf("--system-prompt") + 1], RULE_SYSTEM_PROMPT);
     assert.equal(call?.env.ANTHROPIC_API_KEY, undefined);
-    assert.match(call?.input ?? "", /### id: r1\norigem: CLAUDE\.md\nregra: Toda classe nova tem spec espelho\./);
+    assert.match(call?.input ?? "", /### id: r1\norigem: CLAUDE\.md\nregra:\n    Toda classe nova tem spec espelho\./);
     assert.deepEqual([...result], [
       ["k1", { theme: "spec-espelho-faltando", newLabel: null }],
       ["k2", { theme: null, newLabel: null }],

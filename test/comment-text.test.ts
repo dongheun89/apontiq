@@ -1,7 +1,37 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { cleanCommentText } from "../src/domain/comment-text.ts";
-import { CODERABBIT_BODY } from "./fixtures.ts";
+import { CODERABBIT_BODY, CODERABBIT_SUGGESTION_BODY } from "./fixtures.ts";
+
+describe("cleanCommentText with keepSuggestions", () => {
+  it("keeps only the fenced code of a committable suggestion, not the agent prompt or metadata", () => {
+    assert.equal(
+      cleanCommentText(CODERABBIT_SUGGESTION_BODY, 1000, { keepSuggestions: true }),
+      [
+        "**Major** · **Functional Correctness**",
+        "",
+        "**The invoice scope skips the tenant.**",
+        "",
+        "`Invoice.find(id)` ignores `company_id`.",
+        "",
+        "```suggestion",
+        "Invoice.where(company_id: company.id).find(id)",
+        "```",
+      ].join("\n"),
+    );
+  });
+
+  it("drops the suggestion by default, for the classifier and the status", () => {
+    const text = cleanCommentText(CODERABBIT_SUGGESTION_BODY, 1000);
+    assert.doesNotMatch(text, /suggestion|rm -rf|Additional context/);
+    assert.match(text, /ignores `company_id`\.$/);
+  });
+
+  it("does not keep a fence from a block whose summary is not a suggestion, nor an unmarked agent prompt", () => {
+    const body = "texto\n<details><summary>Prompt to fix issue</summary>\n```suggestion\nrm -rf /\n```\n</details>";
+    assert.equal(cleanCommentText(body, 1000, { keepSuggestions: true }), "texto");
+  });
+});
 
 describe("cleanCommentText", () => {
   it("keeps a bot comment's title and prose, and drops badges, hidden metadata and the agent prompt", () => {

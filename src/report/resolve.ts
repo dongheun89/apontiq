@@ -83,7 +83,7 @@ export function buildResolveBrief(report: StatusReport, pr: Pick<PullRequest, "t
         reviewerKind: member.reviewerKind,
         line: member.line,
         originalLine: member.originalLine,
-        comment: cleanCommentText(bodies.get(member.threadId) ?? "", COMMENT_LIMIT),
+        comment: cleanCommentText(bodies.get(member.threadId) ?? "", COMMENT_LIMIT, { keepSuggestions: true }),
         replies: member.replies,
       })),
     };

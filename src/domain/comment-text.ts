@@ -1,17 +1,44 @@
-const INNERMOST_DETAILS = /<details\b[^>]*>(?:(?!<details\b)[\s\S])*?<\/details>/gi;
+const INNERMOST_DETAILS = /<details\b[^>]*>((?:(?!<details\b)[\s\S])*?)<\/details>/gi;
+const AGENT_PROMPT_REGION = /<!--\s*ai-agent-prompt:start\s*-->[\s\S]*?<!--\s*ai-agent-prompt:end\s*-->/gi;
+/** Summaries of the `<details>` blocks where bots keep a code suggestion ("Committable suggestion", "Suggested fix"). */
+const SUGGESTION_SUMMARY = /committable suggestion|suggested (?:fix|change)|sugest[aã]o/i;
+const SUGGESTION_FENCE = /^[ \t]*```(?:suggestion|diff)[^\n]*\n[\s\S]*?\n[ \t]*```[ \t]*$/gm;
+
+export interface CleanOptions {
+  /**
+   * Keep the fenced `suggestion`/`diff` code of a `<details>` block whose
+   * summary names a code suggestion, and nothing else of the block. Agent
+   * prompts and metadata blocks are dropped either way.
+   */
+  keepSuggestions?: boolean;
+}
+
+function summaryOf(inner: string): string {
+  const match = inner.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/i);
+  return (match?.[1] ?? "").replace(/<[^>]*>/g, "").trim();
+}
+
+function suggestionsIn(inner: string): string {
+  const body = inner.replace(/<summary\b[^>]*>[\s\S]*?<\/summary>/i, "");
+  const fences = body.match(SUGGESTION_FENCE) ?? [];
+  return fences.length > 0 ? `\n\n${fences.join("\n\n")}\n\n` : "";
+}
 
 /**
  * Text of a review comment, for every reader (classifier, status, preflight,
  * resolve): without hidden HTML comments, badge images or `<details>` blocks
  * (where bots keep agent prompts, committable suggestions and metadata), with
  * whitespace normalized, and cut at `limit` without leaving a code fence open.
+ * Only `keepSuggestions` lets a code suggestion through.
  */
-export function cleanCommentText(body: string, limit: number): string {
-  let text = body.replace(/<!--[\s\S]*?-->/g, "");
+export function cleanCommentText(body: string, limit: number, options: CleanOptions = {}): string {
+  let text = body.replace(AGENT_PROMPT_REGION, "").replace(/<!--[\s\S]*?-->/g, "");
   let previous: string;
   do {
     previous = text;
-    text = text.replace(INNERMOST_DETAILS, "");
+    text = text.replace(INNERMOST_DETAILS, (_block, inner: string) =>
+      options.keepSuggestions && SUGGESTION_SUMMARY.test(summaryOf(inner)) ? suggestionsIn(inner) : "",
+    );
   } while (text !== previous);
   text = text
     .replace(/<picture\b[^>]*>[\s\S]*?<\/picture>[ \t]*/gi, "")
@@ -24,4 +51,18 @@ export function cleanCommentText(body: string, limit: number): string {
   const cut = `${text.slice(0, limit)} […]`;
   const fences = cut.match(/^\s*```/gm)?.length ?? 0;
   return fences % 2 === 1 ? `${cut}\n\`\`\`` : cut;
+}
+
+const LINE_BREAKS = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
+
+/**
+ * Comment text laid out for a prompt that is built from line-start markers
+ * (`### id:`, `C (…):`, `R (…):`): every line is indented, so no line of a
+ * comment can start at column zero and pass for a marker of the prompt.
+ */
+export function indentCommentText(text: string): string {
+  return text
+    .split(LINE_BREAKS)
+    .map((line) => `    ${line}`.trimEnd())
+    .join("\n");
 }

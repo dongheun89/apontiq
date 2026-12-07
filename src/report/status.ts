@@ -5,6 +5,7 @@ import {
   findingStateOf,
   findingSummary,
   groupDuplicates,
+  groupStateOf,
   needsDecision,
   type FindingState,
 } from "../domain/finding.ts";
@@ -38,6 +39,8 @@ export interface StatusFinding {
   createdAt: string;
   /** Id of the finding leading its duplicate group; null for a leader or a finding on its own. */
   duplicateOf: string | null;
+  /** State of the finding's duplicate group (`groupStateOf` of its members), shared by the leader and its duplicates; a finding on its own has its own state. */
+  groupState: FindingState;
 }
 
 export interface StatusReport {
@@ -65,7 +68,7 @@ export interface StatusReport {
   findings: StatusFinding[];
 }
 
-type Finding = Omit<StatusFinding, "duplicateOf">;
+type Finding = Omit<StatusFinding, "duplicateOf" | "groupState">;
 
 function toFindings(pr: PullRequest, classifications: ReadonlyMap<string, Classification>, grave: (theme: string) => boolean): Finding[] {
   const findings: Finding[] = [];
@@ -133,9 +136,10 @@ export function buildStatusReport(input: {
   const located = findings.map((finding) => ({ finding, theme: finding.theme, path: finding.path, line: position(finding) }));
   const groups = groupDuplicates(located).map((group) => group.map((entry) => entry.finding)).map((group) => [...group].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
   groups.sort((a, b) => compareRanks(groupRank(a), groupRank(b)) || byPosition(a[0]!, b[0]!));
-  const ordered: StatusFinding[] = groups.flatMap((group) =>
-    group.map((finding, index) => ({ ...finding, duplicateOf: index === 0 ? null : group[0]!.id })),
-  );
+  const ordered: StatusFinding[] = groups.flatMap((group) => {
+    const groupState = groupStateOf(group.map((finding) => finding.state));
+    return group.map((finding, index) => ({ ...finding, duplicateOf: index === 0 ? null : group[0]!.id, groupState }));
+  });
 
   const byState = Object.fromEntries(FINDING_STATES.map((state) => [state, 0])) as Record<FindingState, number>;
   for (const finding of findings) byState[finding.state] += 1;
