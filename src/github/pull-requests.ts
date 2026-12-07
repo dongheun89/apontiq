@@ -1,18 +1,33 @@
 import type { PullRequest, PullRequestState, RepoRef, ReviewThread, ThreadComment } from "../domain/types.ts";
 import type { GraphQL } from "./graphql.ts";
 
-/** Same shape for merged history (scan) and a single open PR (status, resolve). */
+const COMMENT_FIELDS = "url body createdAt author { login __typename }";
+
+/** What each commit node carries; the commits pages ask for the same fields. */
+const COMMIT_FIELDS = "commit { oid }";
+
+const THREAD_FIELDS = `
+  id isResolved isOutdated path line originalLine
+  comments(first: 20) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ${COMMENT_FIELDS} }
+  }`;
+
+/**
+ * Same shape for merged history (scan) and a single PR (status, resolve,
+ * reply). The `pageInfo`s tell whether GitHub had more than these first pages:
+ * `fetchPullRequest` reads the rest, the scan only counts the cut.
+ */
 const PULL_REQUEST_FIELDS = `
   number title url state createdAt mergedAt headRefName headRefOid baseRefName
   author { login __typename }
-  commits(last: 100) { nodes { commit { oid } } }
+  commits(last: 100) {
+    pageInfo { hasPreviousPage startCursor }
+    nodes { ${COMMIT_FIELDS} }
+  }
   reviewThreads(first: 100) {
-    nodes {
-      id isResolved isOutdated path line originalLine
-      comments(first: 20) {
-        nodes { url body createdAt author { login __typename } }
-      }
-    }
+    pageInfo { hasNextPage endCursor }
+    nodes { ${THREAD_FIELDS} }
   }`;
 
 export const MERGED_PRS_QUERY = `
@@ -29,6 +44,43 @@ export const PULL_REQUEST_QUERY = `
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) { ${PULL_REQUEST_FIELDS} }
+  }
+}`;
+
+export const PULL_REQUEST_THREADS_QUERY = `
+query($owner: String!, $name: String!, $number: Int!, $cursor: String!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { ${THREAD_FIELDS} }
+      }
+    }
+  }
+}`;
+
+export const THREAD_COMMENTS_QUERY = `
+query($id: ID!, $cursor: String!) {
+  node(id: $id) {
+    ... on PullRequestReviewThread {
+      comments(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { ${COMMENT_FIELDS} }
+      }
+    }
+  }
+}`;
+
+/** Commits are read backwards from the newest, like the first page (`last: 100`). */
+export const PULL_REQUEST_COMMITS_QUERY = `
+query($owner: String!, $name: String!, $number: Int!, $cursor: String!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      commits(last: 100, before: $cursor) {
+        pageInfo { hasPreviousPage startCursor }
+        nodes { ${COMMIT_FIELDS} }
+      }
+    }
   }
 }`;
 
@@ -53,6 +105,20 @@ interface CommentNode {
   author: Actor | null;
 }
 
+interface ForwardPage {
+  hasNextPage: boolean;
+  endCursor: string | null;
+}
+
+interface BackwardPage {
+  hasPreviousPage: boolean;
+  startCursor: string | null;
+}
+
+interface CommitNode {
+  commit: { oid: string };
+}
+
 interface ThreadNode {
   id: string;
   isResolved: boolean;
@@ -60,7 +126,7 @@ interface ThreadNode {
   path: string;
   line: number | null;
   originalLine: number | null;
-  comments: { nodes: CommentNode[] };
+  comments: { pageInfo: ForwardPage; nodes: CommentNode[] };
 }
 
 export interface PullRequestNode {
@@ -74,8 +140,8 @@ export interface PullRequestNode {
   headRefOid: string;
   baseRefName: string;
   author: Actor | null;
-  commits: { nodes: Array<{ commit: { oid: string } }> };
-  reviewThreads: { nodes: ThreadNode[] };
+  commits: { pageInfo: BackwardPage; nodes: CommitNode[] };
+  reviewThreads: { pageInfo: ForwardPage; nodes: ThreadNode[] };
 }
 
 interface MergedPrsPage {
@@ -97,6 +163,15 @@ function toComment(node: CommentNode): ThreadComment {
     createdAt: node.createdAt,
     url: node.url,
   };
+}
+
+/** True when GitHub has threads, comments or commits beyond what `node` carries. */
+export function isTruncated(node: PullRequestNode): boolean {
+  return (
+    node.reviewThreads.pageInfo.hasNextPage ||
+    node.commits.pageInfo.hasPreviousPage ||
+    node.reviewThreads.nodes.some((thread) => thread.comments.pageInfo.hasNextPage)
+  );
 }
 
 export function toPullRequest(node: PullRequestNode): PullRequest {
@@ -124,6 +199,7 @@ export function toPullRequest(node: PullRequestNode): PullRequest {
     baseRefName: node.baseRefName,
     commitShas: node.commits.nodes.map((entry) => entry.commit.oid.toLowerCase()),
     threads,
+    ...(isTruncated(node) ? { truncated: true } : {}),
   };
 }
 
@@ -172,6 +248,7 @@ export async function fetchMergedPullRequests(graphql: GraphQL, repo: RepoRef, o
         reachedWindowStart = true;
         break;
       }
+      // The scan keeps the first pages of each PR; `truncated` puts the cut in the report.
       result.push(toPullRequest(node));
       if (options.maxPrs !== undefined && result.length >= options.maxPrs) {
         options.onPage?.(result.length, node.createdAt);
@@ -185,7 +262,52 @@ export async function fetchMergedPullRequests(graphql: GraphQL, repo: RepoRef, o
   }
 }
 
-/** One PR, in any state, with its threads and commits. */
+type PullRequestPage<T> = { repository: { pullRequest: T | null } | null };
+
+/** Reads the pages the first query left out: threads, then comments of each thread, then older commits. */
+async function completePullRequest(graphql: GraphQL, repo: RepoRef, node: PullRequestNode): Promise<PullRequestNode> {
+  const vars = { owner: repo.owner, name: repo.name, number: node.number };
+  const threads = [...node.reviewThreads.nodes];
+  let threadPage = node.reviewThreads.pageInfo;
+  while (threadPage.hasNextPage) {
+    const data = await graphql<PullRequestPage<Pick<PullRequestNode, "reviewThreads">>>(PULL_REQUEST_THREADS_QUERY, { ...vars, cursor: threadPage.endCursor });
+    const next = data.repository?.pullRequest?.reviewThreads;
+    if (!next) throw new Error(`O GitHub parou de devolver as threads do PR #${node.number}.`);
+    threads.push(...next.nodes);
+    threadPage = next.pageInfo;
+  }
+
+  const fullThreads: ThreadNode[] = [];
+  for (const thread of threads) {
+    const comments = [...thread.comments.nodes];
+    let commentPage = thread.comments.pageInfo;
+    while (commentPage.hasNextPage) {
+      const data = await graphql<{ node: { comments: ThreadNode["comments"] } | null }>(THREAD_COMMENTS_QUERY, { id: thread.id, cursor: commentPage.endCursor });
+      if (!data.node) throw new Error(`O GitHub parou de devolver os comentários da thread ${thread.id}.`);
+      comments.push(...data.node.comments.nodes);
+      commentPage = data.node.comments.pageInfo;
+    }
+    fullThreads.push({ ...thread, comments: { pageInfo: commentPage, nodes: comments } });
+  }
+
+  let commits = [...node.commits.nodes];
+  let commitPage = node.commits.pageInfo;
+  while (commitPage.hasPreviousPage) {
+    const data = await graphql<PullRequestPage<Pick<PullRequestNode, "commits">>>(PULL_REQUEST_COMMITS_QUERY, { ...vars, cursor: commitPage.startCursor });
+    const previous = data.repository?.pullRequest?.commits;
+    if (!previous) throw new Error(`O GitHub parou de devolver os commits do PR #${node.number}.`);
+    commits = [...previous.nodes, ...commits];
+    commitPage = previous.pageInfo;
+  }
+
+  return {
+    ...node,
+    commits: { pageInfo: commitPage, nodes: commits },
+    reviewThreads: { pageInfo: threadPage, nodes: fullThreads },
+  };
+}
+
+/** One PR, in any state, with every thread, comment and commit (all pages). */
 export async function fetchPullRequest(graphql: GraphQL, repo: RepoRef, number: number): Promise<PullRequest> {
   const data = await graphql<{ repository: { pullRequest: PullRequestNode | null } | null }>(PULL_REQUEST_QUERY, {
     owner: repo.owner,
@@ -196,7 +318,10 @@ export async function fetchPullRequest(graphql: GraphQL, repo: RepoRef, number: 
   });
   if (!data.repository) throw notFound(repo);
   if (!data.repository.pullRequest) throw new Error(`PR #${number} não encontrado em ${repo.owner}/${repo.name}.`);
-  return toPullRequest(data.repository.pullRequest);
+  const node = await completePullRequest(graphql, repo, data.repository.pullRequest).catch((error: unknown) => {
+    throw translateNotFound(error, repo, number);
+  });
+  return toPullRequest(node);
 }
 
 /** Number of the newest open PR whose head is `branch`, or null. */

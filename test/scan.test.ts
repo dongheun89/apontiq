@@ -10,6 +10,7 @@ import { createGraphQL, resolveGitHubToken, type GraphQL } from "../src/github/g
 import { fetchMergedPullRequests, fetchPullRequest, type PullRequestNode } from "../src/github/pull-requests.ts";
 import { prNode, threadNode } from "./fixtures.ts";
 import { createCache } from "../src/store/cache.ts";
+import { renderMarkdown } from "../src/report/markdown.ts";
 
 /** Serves pages of PR nodes, newest first, and records the cursors asked for. */
 function fakeGraphQL(pages: PullRequestNode[][]): GraphQL & { cursors: unknown[] } {
@@ -150,6 +151,40 @@ describe("runScan", () => {
       const bare = await runScan(options, { graphql, classifier: null, cache: createCache(join(dir, "other")), log: () => {} });
       assert.equal(bare.classified, 0);
       assert.equal(bare.threads, 2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the first pages of each PR and says in the report how many PRs were cut", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-scan-"));
+    try {
+      const manyThreads = prNode(3, "2026-11-21T00:00:00Z", [threadNode("T1", [["bruno", "sem limite"]])]);
+      manyThreads.reviewThreads.pageInfo = { hasNextPage: true, endCursor: "next" };
+      const longThread = threadNode("T2", [["bruno", "nome ruim"]]);
+      longThread.comments.pageInfo = { hasNextPage: true, endCursor: "next" };
+      const manyComments = prNode(2, "2026-11-20T00:00:00Z", [longThread]);
+      const whole = prNode(1, "2026-11-19T00:00:00Z", [threadNode("T3", [["bruno", "log faltando"]])]);
+      const graphql = fakeGraphQL([[manyThreads, manyComments, whole]]);
+      const options = {
+        repo: { owner: "acme", name: "api" },
+        since: new Date("2026-06-01T00:00:00Z"),
+        until: new Date("2026-12-06T00:00:00Z"),
+        batchSize: 10,
+        concurrency: 1,
+        reclassify: false,
+      };
+
+      const report = await runScan(options, { graphql, classifier: null, cache: createCache(dir), log: () => {} });
+
+      assert.deepEqual(graphql.cursors, [null], "the scan asks for no extra pages");
+      assert.equal(report.truncatedPullRequests, 2);
+      assert.match(renderMarkdown(report), /2 PRs tinham mais threads, comentários ou commits do que o scan lê/);
+
+      const single = await runScan(options, { graphql: fakeGraphQL([[manyThreads]]), classifier: null, cache: createCache(dir), log: () => {} });
+      assert.match(renderMarkdown(single), /1 PR tinha mais threads, comentários ou commits do que o scan lê/);
+      const none = await runScan(options, { graphql: fakeGraphQL([[whole]]), classifier: null, cache: createCache(dir), log: () => {} });
+      assert.doesNotMatch(renderMarkdown(none), /do que o scan lê/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

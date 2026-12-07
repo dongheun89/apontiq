@@ -47,6 +47,14 @@ function scanSections(report: ScanReport): string[] {
   out.push(`| Threads | ${report.threads} |`);
   const classifiers = report.classifiers.length > 0 ? `, com ${report.classifiers.join(", ")}` : "";
   out.push(`| Classificadas | ${report.classified}${classifiers} |`, "");
+  if (report.truncatedPullRequests > 0) {
+    out.push(
+      `_${plural(report.truncatedPullRequests, "PR tinha", "PRs tinham")} mais threads, comentários ou commits do que o scan lê ` +
+        "(100 threads, 20 comentários por thread e os 100 últimos commits por PR): os números desses PRs podem estar incompletos. " +
+        "Para um PR só, `apontiq status` lê tudo._",
+      "",
+    );
+  }
 
   out.push("## Fechamento", "");
   out.push("Estado de cada achado no merge. **Ignorado**: nenhuma resposta com decisão, thread não resolvida e código intocado.", "");

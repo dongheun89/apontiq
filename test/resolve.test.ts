@@ -27,7 +27,7 @@ function at(node: Node, path: string, line: number | null, createdAt: string, fl
     path,
     line,
     ...flags,
-    comments: { nodes: node.comments.nodes.map((c, i) => ({ ...c, createdAt: i === 0 ? createdAt : c.createdAt })) },
+    comments: { ...node.comments, nodes: node.comments.nodes.map((c, i) => ({ ...c, createdAt: i === 0 ? createdAt : c.createdAt })) },
   };
 }
 
@@ -195,7 +195,7 @@ describe("renderResolveMarkdown", () => {
 
   it("says so when no finding is pending", async () => {
     await withCacheDir(async (dir) => {
-      const clean = { ...openPr(), reviewThreads: { nodes: [] } };
+      const clean = { ...openPr(), reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } };
       const markdown = renderResolveMarkdown(await resolveBrief(clean, dir));
       assert.match(markdown, /Nenhum achado pendente neste PR/);
     });
@@ -285,7 +285,7 @@ describe("apontiq resolve --run", () => {
 
   it("still says there is nothing to resolve, without checking the clone", async () => {
     await withCacheDir(async (dir) => {
-      const clean = { ...openPr(), reviewThreads: { nodes: [] } };
+      const clean = { ...openPr(), reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } };
       const { ctx } = context(dir, clean, 0, { "rev-parse --abbrev-ref HEAD": "main", "status --porcelain": " M x.rb" });
       assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run"], ctx), 0, ctx.logs.join("\n"));
       assert.match(ctx.out.join(""), /Nenhum achado pendente/);
@@ -333,7 +333,7 @@ describe("apontiq resolve --run", () => {
 
   it("does not start the agent when nothing needs a decision, nor with --json", async () => {
     await withCacheDir(async (dir) => {
-      const { ctx, calls } = context(dir, { ...openPr(), reviewThreads: { nodes: [] } });
+      const { ctx, calls } = context(dir, { ...openPr(), reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } });
       assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "claude"], ctx), 0);
       assert.match(ctx.out.join(""), /Nenhum achado pendente/);
       assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "claude", "--json"], ctx), 1);

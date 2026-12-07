@@ -185,7 +185,7 @@ describe("runReply on a thread that needs no reply", () => {
         line,
         originalLine: line,
         ...flags,
-        comments: { nodes: node.comments.nodes.map((c, i) => ({ ...c, createdAt: i === 0 ? createdAt : c.createdAt })) },
+        comments: { ...node.comments, nodes: node.comments.nodes.map((c, i) => ({ ...c, createdAt: i === 0 ? createdAt : c.createdAt })) },
       };
     };
     const node = prNode(8, "2026-12-01T00:00:00Z", [

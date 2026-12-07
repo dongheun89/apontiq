@@ -61,8 +61,8 @@ export function prNode(number: number, createdAt: string, threads: PullRequestNo
     headRefOid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
     baseRefName: "main",
     author: { login: "ana", __typename: "User" },
-    commits: { nodes: [{ commit: { oid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678" } }] },
-    reviewThreads: { nodes: threads },
+    commits: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [{ commit: { oid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678" } }] },
+    reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: threads },
   };
 }
 
@@ -75,6 +75,7 @@ export function threadNode(id: string, bodies: Array<[string, string, string?]>)
     line: 3 as number | null,
     originalLine: 3 as number | null,
     comments: {
+      pageInfo: { hasNextPage: false, endCursor: null as string | null },
       nodes: bodies.map(([login, body, typename]) => ({
         url: `https://github.com/acme/api/pull/1#${id}`,
         body,

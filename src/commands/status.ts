@@ -69,15 +69,28 @@ export interface PostedStatus extends CommitStatusPayload {
   target_url: string;
   sha: string;
   posted: boolean;
+  /** Threads the classifier left without a theme; above 0 the status is `failure`. */
+  unthemed: number;
 }
 
-/** Publishes `apontiq/fechamento` on the PR head, as the logged-in dev. `dryRun` builds the payload without calling the API. */
-export async function postClosureStatus(report: StatusReport, deps: { rest: Rest }, options: { dryRun: boolean }): Promise<PostedStatus> {
-  const { state, description } = commitStatusPayload(report.summary);
+/**
+ * Publishes `apontiq/fechamento` on the PR head, as the logged-in dev. `dryRun`
+ * builds the payload without calling the API. With `classifierRan`, a thread
+ * still without a theme (failed batch, id the model skipped) fails the status:
+ * its graves are unknown. Without a classifier (`--no-classify`) the themes
+ * come from the cache alone, and a missing one does not fail it.
+ */
+export async function postClosureStatus(
+  report: StatusReport,
+  deps: { rest: Rest },
+  options: { dryRun: boolean; classifierRan: boolean },
+): Promise<PostedStatus> {
+  const unthemed = options.classifierRan ? report.summary.threads - report.summary.classified : 0;
+  const { state, description } = commitStatusPayload(report.summary, { unthemed });
   const { headSha: sha, url } = report.pullRequest;
   const body = { state, context: STATUS_CONTEXT, description, target_url: url };
   if (!options.dryRun) await deps.rest("POST", `/repos/${report.repo}/statuses/${sha}`, body);
-  return { ...body, sha, posted: !options.dryRun };
+  return { ...body, sha, posted: !options.dryRun, unthemed };
 }
 
 function describePosted(posted: PostedStatus): string {
@@ -106,7 +119,8 @@ scan: só threads novas chamam o classificador.
   --no-classify        só o fechamento mecânico e o cache, sem chamar o classificador
   --json               saída em JSON (formato estável, schemaVersion 2)
   --post               publica o commit status apontiq/fechamento no head do PR
-                       (failure com algum grave pendente, senão success); só PR aberto
+                       (failure com algum grave pendente ou thread que o classificador
+                       deixou sem tema, senão success); só PR aberto
   --dry-run            com --post, mostra o que seria publicado sem publicar
 `;
 
@@ -147,12 +161,17 @@ export const statusCommand: Command = {
 
     if (values.post) {
       const unclassified = report.summary.threads - report.summary.classified;
-      if (unclassified > 0) context.log(`${unclassified} threads sem tema: o status pode subestimar os graves.`);
+      if (!classifier && unclassified > 0) context.log(`${unclassified} threads sem tema: o status pode subestimar os graves.`);
       const dryRun = values["dry-run"];
-      const posted = await postClosureStatus(report, { rest: dryRun ? failingRest : await context.rest() }, { dryRun });
+      const posted = await postClosureStatus(report, { rest: dryRun ? failingRest : await context.rest() }, { dryRun, classifierRan: classifier !== null });
       // stdout carries the JSON report with --json, so the confirmation goes to stderr then.
       if (values.json) context.log(describePosted(posted));
       else context.stdout(`\n${describePosted(posted)}\n`);
+      if (posted.unthemed > 0) {
+        const left = posted.unthemed === 1 ? "1 thread ficou" : `${posted.unthemed} threads ficaram`;
+        context.log(`${left} sem tema, então o status é failure: sem tema não se sabe se há grave. Rode de novo para classificar só o que faltou.`);
+        return 1;
+      }
     }
   },
 };

@@ -58,6 +58,8 @@ export interface PullRequest {
   baseRefName: string;
   commitShas: string[];
   threads: ReviewThread[];
+  /** Set by the scan's fetch when GitHub had more threads, comments or commits than it reads. */
+  truncated?: boolean;
 }
 
 export interface RepoRef {

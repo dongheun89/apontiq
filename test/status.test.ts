@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { Classifier } from "../src/classify/classifier.ts";
-import { runStatus } from "../src/commands/status.ts";
+import { postClosureStatus, runStatus } from "../src/commands/status.ts";
 import { findingShortId } from "../src/domain/finding.ts";
 import type { Classification } from "../src/domain/types.ts";
 import type { GraphQL } from "../src/github/graphql.ts";
@@ -28,7 +28,7 @@ function at(node: Node, path: string, line: number | null, createdAt: string, fl
     path,
     line,
     ...flags,
-    comments: { nodes: node.comments.nodes.map((c, i) => ({ ...c, createdAt: i === 0 ? createdAt : c.createdAt })) },
+    comments: { ...node.comments, nodes: node.comments.nodes.map((c, i) => ({ ...c, createdAt: i === 0 ? createdAt : c.createdAt })) },
   };
 }
 
@@ -351,6 +351,54 @@ describe("commitStatusPayload", () => {
   it("never exceeds the 140 characters the API accepts", () => {
     const big = commitStatusPayload({ gravePending: 10 ** 150, pending: 1, decided: 1 });
     assert.ok(big.description.length <= 140);
+  });
+
+  it("fails closed with threads left without a theme, saying how many first", () => {
+    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 3, decided: 2 }, { unthemed: 2 }), {
+      state: "failure",
+      description: "2 threads sem tema · 3 pendentes · 2 decididos",
+    });
+    assert.equal(commitStatusPayload({ gravePending: 1, pending: 1, decided: 0 }, { unthemed: 1 }).description, "1 thread sem tema · 1 grave pendente · 1 pendente · 0 decididos");
+    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 1, decided: 0 }, { unthemed: 0 }).state, "success");
+  });
+});
+
+describe("postClosureStatus", () => {
+  it("posts failure when a classification batch failed and left a thread without a theme", async () => {
+    await withCacheDir(async (dir) => {
+      const failsLater: Classifier = {
+        name: "fake:model",
+        async classify(batch) {
+          if (batch.some((item) => item.thread.id === "T_STYLE")) throw new Error("timeout");
+          return new Map(batch.map((item) => [item.thread.id, THEMES[item.thread.id]!]));
+        },
+      };
+      const logs: string[] = [];
+      const report = await runStatus(
+        { ...OPTIONS, batchSize: 1, concurrency: 1 },
+        { graphql: fakeGraphQL(openPr()), classifier: failsLater, cache: createCache(dir), log: (line) => logs.push(line) },
+      );
+      assert.match(logs.join("\n"), /lote \d+ falhou/);
+      assert.equal(report.summary.classified, 6);
+
+      const calls: unknown[] = [];
+      const rest = (async (_method: string, _path: string, body?: unknown) => void calls.push(body)) as Rest;
+      const posted = await postClosureStatus(report, { rest }, { dryRun: false, classifierRan: true });
+      assert.equal(posted.state, "failure");
+      assert.equal(posted.unthemed, 1);
+      assert.match(posted.description, /^1 thread sem tema · /);
+      assert.equal((calls[0] as { state: string }).state, "failure");
+    });
+  });
+
+  it("keeps the counts alone without a classifier (--no-classify)", async () => {
+    await withCacheDir(async (dir) => {
+      const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(openPr()), classifier: null, cache: createCache(dir), log: () => {} });
+      const posted = await postClosureStatus(report, { rest: (async () => ({})) as Rest }, { dryRun: true, classifierRan: false });
+      assert.equal(posted.state, "success");
+      assert.equal(posted.unthemed, 0);
+      assert.doesNotMatch(posted.description, /sem tema/);
+    });
   });
 });
 

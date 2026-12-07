@@ -142,6 +142,8 @@ Para referência de tempo: 80 PRs de um repositório público grande deram 289 t
 
 **Temas.** O tema de cada achado vem de uma taxonomia de 26 temas (`src/domain/taxonomy.ts`). O que não se encaixa vira um rótulo novo sugerido.
 
+**PRs grandes.** O `scan` lê, de cada PR, as primeiras 100 threads, os primeiros 20 comentários de cada thread e os últimos 100 commits. Quando um PR tem mais que isso, o relatório avisa logo abaixo do resumo: "N PRs tinham mais threads, comentários ou commits do que o scan lê". Nesses PRs, um "Corrigido em <sha>" além do corte não é visto. O `status`, o `resolve` e o `reply` leem o PR inteiro.
+
 **Review previsto por caminho.** Lista os temas que aparecem pelo menos 2× mais num diretório do que no repositório todo, por exemplo "em `db/migrate`, 64% das threads são sobre migration". O caminho precisa de pelo menos 10 threads, e o tema de pelo menos 3. É a base do `apontiq preflight`.
 
 ### Regras do time
@@ -372,9 +374,17 @@ Status que seria publicado (--dry-run) em a1b2c3d: apontiq/fechamento · failure
 
 O estado é `failure` quando há ao menos um achado grave pendente e `success` caso contrário. Duplicatas contam uma vez. A descrição traz as contagens, e o link do status abre o PR.
 
+Na dúvida, o status falha fechado. Se o classificador rodou e alguma thread ficou sem tema (um lote que falhou, um id que o modelo pulou), não dá para saber se ela é grave: o estado é `failure`, a descrição começa com quantas threads ficaram sem tema e o comando sai com código 1, também no `--dry-run`. Rode de novo: só as threads que faltam vão para o classificador.
+
+```
+Status publicado em a1b2c3d: apontiq/fechamento · failure · 1 thread sem tema · 4 pendentes · 3 decididos
+1 thread ficou sem tema, então o status é failure: sem tema não se sabe se há grave. Rode de novo para classificar só o que faltou.
+```
+
 - Só PR aberto: num PR mergeado ou fechado não há o que proteger, e o comando recusa com uma mensagem.
 - `--dry-run` mostra o estado e a descrição sem chamar a API.
 - Um novo push muda o head do PR, e o status anterior fica para trás. Rode o comando de novo depois de cada push ou de cada decisão.
+- O PR é lido inteiro (todas as threads, todos os comentários de cada thread e todos os commits), então um "Corrigido em <sha>" num comentário tardio ou o SHA de um commit antigo contam.
 - Sem tema (`--no-classify` e cache vazio), o grave por tema não é detectado (o grave por severidade do bot continua valendo) e o status pode sair `success`. O comando avisa quando isso acontece.
 
 **Aviso ou bloqueio.** O comando publica os mesmos estados nos dois modos de `check.mode`. O que muda é o time marcar ou não o status como obrigatório. Para o **bloqueio**:
@@ -580,7 +590,7 @@ O token fica na sua conta: quem roda a classificação gasta o limite da sua ass
 
 **Cache.** O cache de classificação fica no `actions/cache`, com uma chave rolante por repositório e PR (`apontiq-<dono>/<nome>-pr<N>-<execução>`): cada execução restaura a entrada mais recente e salva uma nova, mesmo quando o passo falha, e só threads novas ou com respostas novas chamam o `claude`. O Actions só deixa um PR restaurar o cache criado por ele mesmo ou pela branch padrão.
 
-**Modo aviso.** O status é um aviso: o merge só fica bloqueado se o time marcar `apontiq/fechamento` como obrigatório (veja [Aviso ou bloqueio](#commit-status---post)). Se um lote de classificação falhar, as contagens saem do mesmo jeito, com o que já estava no cache.
+**Modo aviso.** O status é um aviso: o merge só fica bloqueado se o time marcar `apontiq/fechamento` como obrigatório (veja [Aviso ou bloqueio](#commit-status---post)). Se um lote de classificação falhar, o status sai `failure` com quantas threads ficaram sem tema, e o passo falha; a próxima execução classifica só o que faltou.
 
 **Limitação: PR vindo de um fork.** O GitHub não entrega secrets nem escrita ao `pull_request` de um fork. Nesse caso a Action roda com `--no-classify` e, como o token é somente leitura, não publica o status: o fechamento aparece só no log do job. Não troque o gatilho por `pull_request_target` para contornar isso: ele roda com secrets e escrita sobre código que não é do time.
 

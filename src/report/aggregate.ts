@@ -59,6 +59,8 @@ export interface ScanReport {
   classifiers: string[];
   pullRequests: number;
   pullRequestsWithThreads: number;
+  /** PRs where GitHub had more threads, comments or commits than the scan reads (`PullRequest.truncated`). */
+  truncatedPullRequests: number;
   threads: number;
   classified: number;
   closure: ClosureCounts;
@@ -131,6 +133,7 @@ export function buildReport(input: {
     classifiers: input.classifiers,
     pullRequests: input.prs.length,
     pullRequestsWithThreads: input.prs.filter((pr) => pr.threads.length > 0).length,
+    truncatedPullRequests: input.prs.filter((pr) => pr.truncated).length,
     threads: rows.length,
     classified: classified.length,
     closure: countClosures(rows),
