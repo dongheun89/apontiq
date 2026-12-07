@@ -99,6 +99,6 @@ src/
 test/                      um arquivo por área, com fakes de GitHub e do classificador
 ```
 
-Convenções de contribuição: [`AGENTS.md`](AGENTS.md). Arquitetura para agentes: [`CLAUDE.md`](CLAUDE.md).
+Convenções de contribuição: [`AGENTS.md`](AGENTS.md). Arquitetura para agentes: [`CLAUDE.md`](CLAUDE.md). Vocabulário do domínio: [`GLOSSARY.md`](GLOSSARY.md). Decisões: [`docs/adr/`](docs/adr/). O trabalho é planejado em issues do GitHub: specs com o rótulo `spec` e tickets como sub-issues. O CI roda typecheck, testes e build em cada PR.
 
 O código do Apontiq v1 (o visualizador de reviews colados) saiu do repositório e continua no histórico do git, até o commit `59a7a35`.

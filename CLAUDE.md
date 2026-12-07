@@ -53,4 +53,18 @@ Dados de repositórios analisados (PRs, comentários, relatórios) **nunca** ent
 
 ## Docs
 
-Toda mudança de comportamento atualiza o `README.md`. A direção de produto fica em `docs/product/` e as decisões técnicas em `docs/adr/`, com nome datado (`AAAA-MM-DD-assunto.md`).
+Toda mudança de comportamento atualiza o `README.md`. A direção de produto fica em `docs/product/`. Decisões técnicas difíceis de reverter viram ADR em `docs/adr/NNNN-slug.md`, com numeração sequencial. O vocabulário do domínio está em `GLOSSARY.md`: use esses termos em código, issues e PRs.
+
+## Agent skills
+
+### Issue tracker
+
+As issues ficam no GitHub Issues de douglaskurotaki/apontiq, via `gh`. Os specs usam o rótulo `spec`, e os tickets são sub-issues deles. Ver `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Usamos os cinco rótulos canônicos com o mesmo nome (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). Ver `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Contexto único: `GLOSSARY.md` na raiz e `docs/adr/`. Ver `docs/agents/domain.md`.

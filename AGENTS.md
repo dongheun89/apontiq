@@ -5,7 +5,7 @@
 - O código fica em `src/`, separado por área: `github/`, `classify/`, `domain/`, `report/`, `store/` e `commands/`.
 - `domain/` só tem funções puras, sem I/O.
 - Os testes ficam em `test/`, com um arquivo por área e fixtures em `test/fixtures.ts`.
-- A documentação de produto fica em `docs/product/`; as decisões técnicas, em `docs/adr/`.
+- A documentação de produto fica em `docs/product/`; as decisões técnicas, em `docs/adr/`; o vocabulário, em `GLOSSARY.md`.
 
 ## Comandos
 
@@ -34,7 +34,8 @@
 ## Documentação
 
 - Toda mudança de comportamento atualiza o `README.md`, com exemplos concretos de comando e de saída.
-- Decisões técnicas relevantes viram ADR em `docs/adr/AAAA-MM-DD-assunto.md`.
+- Decisões técnicas difíceis de reverter viram ADR em `docs/adr/NNNN-slug.md` (numeração sequencial).
+- Use os termos do `GLOSSARY.md` em código, issues e PRs.
 
 ## Commits e PRs
 
