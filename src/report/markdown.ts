@@ -1,5 +1,6 @@
 import { CLOSURES, type Closure, type ReviewerKind } from "../domain/types.ts";
 import type { ClosureCounts, ScanReport } from "./aggregate.ts";
+import type { TeamRulesSection } from "./team-rules.ts";
 
 const CLOSURE_LABEL: Record<Closure, string> = {
   corrigido: "Corrigido",
@@ -18,6 +19,8 @@ const KIND_LABEL: Record<ReviewerKind, string> = {
 const MAX_THEMES = 20;
 const MAX_PRIORS = 25;
 const MAX_PR_LINKS = 15;
+const MAX_RULES = 20;
+const MAX_RULE_CHARS = 140;
 
 export function percent(part: number, total: number): string {
   if (total === 0) return "—";
@@ -34,7 +37,7 @@ function closureRow(label: string, counts: ClosureCounts): string {
   return `| ${label} | ${counts.total} | ${cells.join(" | ")} |`;
 }
 
-export function renderMarkdown(report: ScanReport): string {
+function scanSections(report: ScanReport): string[] {
   const out: string[] = [];
   out.push(`# Diagnóstico de review: ${report.repo}`, "");
   out.push(`PRs mergeados criados de ${day(report.since)} a ${day(report.until)}.`, "");
@@ -58,7 +61,7 @@ export function renderMarkdown(report: ScanReport): string {
 
   if (report.classified === 0) {
     out.push("_Sem classificação: rode sem `--no-classify` para ver temas e o review previsto por caminho._", "");
-    return out.join("\n");
+    return out;
   }
 
   const { graveIgnored } = report;
@@ -86,7 +89,7 @@ export function renderMarkdown(report: ScanReport): string {
   out.push("## Review previsto por caminho", "");
   if (report.pathPriors.length === 0) {
     out.push("_Nenhum caminho com volume suficiente: precisa de pelo menos 10 threads no caminho e 3 do mesmo tema._", "");
-    return out.join("\n");
+    return out;
   }
   out.push("Temas que aparecem pelo menos 2× mais num caminho do que no repositório todo.", "");
   out.push("| Caminho | Threads no caminho | Tema | % no caminho | Lift |", "|---|---|---|---|---|");
@@ -95,5 +98,71 @@ export function renderMarkdown(report: ScanReport): string {
     out.push(`| \`${prior.prefix}\` | ${prior.prefixThreads} | ${prior.theme} | ${percent(prior.share, 1)} | ${lift}× |`);
   }
   out.push("");
+  return out;
+}
+
+function quoteRule(text: string): string {
+  return text.length > MAX_RULE_CHARS ? `${text.slice(0, MAX_RULE_CHARS).trimEnd()}…` : text;
+}
+
+function plural(count: number, singular: string, pluralForm: string): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+function teamRulesLines(section: TeamRulesSection): string[] {
+  const out = ["## Regras do time", ""];
+  if (!section.available) {
+    out.push(`_${section.reason}_`, "");
+    return out;
+  }
+  const { rules } = section;
+  if (rules.length === 0) {
+    out.push("_Nenhuma regra encontrada no histórico do CLAUDE.md, do AGENTS.md ou das skills (`.claude/skills/**/SKILL.md`)._", "");
+    return out;
+  }
+
+  const removed = rules.filter((rule) => rule.removedAt !== null).length;
+  const measurable = rules.filter((rule) => rule.effect !== null);
+  const unclassified = rules.filter((rule) => !rule.classified).length;
+  const removedText = removed > 0 ? ` (${removed} ${removed === 1 ? "removida" : "removidas"} depois)` : "";
+  out.push(
+    `Regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico git: ${plural(rules.length, "regra", "regras")}${removedText}, ` +
+      `${measurable.length} ${measurable.length === 1 ? "ligada" : "ligadas"} a um tema.` +
+      (unclassified > 0 ? ` ${plural(unclassified, "regra ainda sem tema", "regras ainda sem tema")}: rode sem \`--no-classify\`.` : ""),
+    "",
+  );
+  out.push(
+    `Para cada regra, a fatia do tema entre as threads classificadas nos ${section.windowDays} dias antes e depois da data em que ela entrou. ` +
+      `As duas janelas têm o mesmo tamanho e ficam dentro do período do scan. Só aparecem regras com pelo menos ${section.minThreads} threads classificadas em cada janela. ` +
+      "A diferença não prova que a regra causou a mudança.",
+    "",
+  );
+
+  const shown = measurable.filter((rule) => rule.effect!.enoughData);
+  if (shown.length === 0) {
+    out.push(`_Nenhuma regra com dados suficientes: cada janela precisa de pelo menos ${section.minThreads} threads classificadas. Aumente o período com \`--since\`._`, "");
+    return out;
+  }
+  for (const rule of shown.slice(0, MAX_RULES)) {
+    const { before, after, windowDays } = rule.effect!;
+    const removedNote = rule.removedAt ? `, removida em ${day(rule.removedAt)}` : "";
+    out.push(
+      `- A regra "${quoteRule(rule.text)}" entrou em ${day(rule.addedAt)} (${rule.file}, ${rule.sha}${removedNote}); ` +
+        `o tema ${rule.theme} passou de ${percent(before.share, 1)} (${before.themeThreads} de ${before.threads} threads) ` +
+        `para ${percent(after.share, 1)} (${after.themeThreads} de ${after.threads}), em ${windowDays} dias antes e depois.`,
+    );
+  }
+  if (shown.length > MAX_RULES) out.push(`- e mais ${shown.length - MAX_RULES} (veja \`--json\`).`);
+  out.push("");
+  const left = measurable.length - shown.length;
+  if (left > 0) {
+    out.push(`_${left} ${left === 1 ? "regra ligada a tema ficou" : "regras ligadas a temas ficaram"} de fora por falta de threads nas janelas (lista completa em \`--json\`)._`, "");
+  }
+  return out;
+}
+
+export function renderMarkdown(report: ScanReport): string {
+  const out = scanSections(report);
+  if (report.teamRules) out.push(...teamRulesLines(report.teamRules));
   return out.join("\n");
 }

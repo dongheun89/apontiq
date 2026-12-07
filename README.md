@@ -120,6 +120,22 @@ Temas por claude-code:haiku.
 
 **Review previsto por caminho.** Lista os temas que aparecem pelo menos 2× mais num diretório do que no repositório todo, por exemplo "em `db/migrate`, 64% das threads são sobre migration". O caminho precisa de pelo menos 10 threads, e o tema de pelo menos 3. É a base do `apontiq preflight`.
 
+**Regras do time.** É a última seção, e só aparece completa quando o scan roda dentro de um clone local do repositório analisado (o remote `origin` precisa ser o mesmo do `--repo`). Fora do clone, a seção diz que precisa dele, e o resto do relatório sai igual.
+
+- **De onde vêm as regras.** Do histórico git do `CLAUDE.md`, do `AGENTS.md` (na raiz ou em subpastas) e das skills em `.claude/skills/**/SKILL.md`. Cada bullet, item numerado ou parágrafo que um commit adiciona ou edita vira uma regra, com a data e o SHA curto do commit. Títulos, blocos de código, tabelas, links soltos, chaves de front matter e linhas curtas ficam de fora. Uma regra editada conta como regra nova na data da edição, e a versão anterior fica marcada como removida.
+- **Tema da regra.** Uma chamada estruturada ao mesmo classificador do scan (`claude -p` ou `codex exec`, com o mesmo modelo), separada da classificação das threads e em lotes de 40 regras, liga cada regra a um tema da taxonomia, a um rótulo novo (`outro`) ou a nenhum (`nenhum`, para descrições de comando e contexto). O resultado fica no cache, pelo hash do texto da regra e pela versão da taxonomia: a segunda execução não reclassifica regras iguais. Com `--no-classify`, só aparece o que já estava no cache.
+- **Efeito.** Para cada regra com tema, compara a fatia do tema entre as threads classificadas nos 60 dias antes e nos 60 dias depois da data da regra. As duas janelas encolhem juntas para caber no período do scan, então têm sempre o mesmo tamanho. Só entram no markdown as regras com **pelo menos 20 threads classificadas em cada janela**; as outras ficam no `--json`. A diferença não prova que a regra causou a mudança.
+
+```
+## Regras do time
+
+Regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico git: 48 regras (6 removidas depois), 31 ligadas a um tema.
+
+- A regra "Comentário não afirma fato de outro arquivo sem spec." entrou em 21/08/2026 (CLAUDE.md, 3f2a9c1); o tema comentario-afirma-sem-trava passou de 1% (3 de 290 threads) para 3,4% (10 de 294), em 60 dias antes e depois.
+```
+
+Quando nenhuma regra tem threads suficientes, a seção diz isso: "_Nenhuma regra com dados suficientes: cada janela precisa de pelo menos 20 threads classificadas._". No `--json`, o campo `teamRules` traz todas as regras, com `file`, `sha`, `addedAt`, `removedAt`, `theme`, `newLabel` e `effect` (`windowDays`, `before` e `after` com `threads`, `themeThreads` e `share`).
+
 ## Review previsto: `apontiq preflight`
 
 Antes de abrir o PR, o `preflight` lê os arquivos que a branch muda em relação à base e cruza os caminhos com o histórico de review do cache do `scan`. A saída é um brief escrito para o agente do dev (Claude Code, Codex): os temas que costumam ser apontados nesses caminhos, a probabilidade histórica de cada um, o que verificar e até dois comentários passados do mesmo caminho como exemplo (limpos, curtos e sem nome de autor).
@@ -195,8 +211,8 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 
 ## Privacidade e custo
 
-- **Nada é gravado no repositório analisado.** O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos, as classificações e o registro das execuções do `preflight`. Rodar de novo só classifica as threads novas.
-- **O texto dos comentários vai para a Anthropic pelo seu Claude Code** (ou para a OpenAI, com `--classifier codex`), como em qualquer uso dessas ferramentas. Para repositórios da empresa, confirme antes se isso é permitido.
+- **Nada é gravado no repositório analisado.** O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos, as classificações das threads, o tema de cada Regra do time e o registro das execuções do `preflight`. Rodar de novo só classifica as threads e as regras novas.
+- **O texto dos comentários e das Regras do time vai para a Anthropic pelo seu Claude Code** (ou para a OpenAI, com `--classifier codex`), como em qualquer uso dessas ferramentas. Para repositórios da empresa, confirme antes se isso é permitido.
 - **A chamada `claude -p` roda isolada.** Ela usa `--safe-mode` (sem CLAUDE.md, skills, hooks ou MCP) e `--tools ""`, a partir de um diretório temporário.
 - **A chamada `codex exec` também roda isolada.** Ela usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.
 - **A conta usada é sempre a assinatura.** O Apontiq tira `ANTHROPIC_API_KEY` (e `OPENAI_API_KEY` e `CODEX_API_KEY`, no Codex) do ambiente dessa chamada, para que ela não seja cobrada como uso de API.
@@ -218,9 +234,10 @@ src/
   commands/                um módulo por comando (scan, preflight) + contexto e helpers comuns
   config.ts, git.ts        .apontiq.json e acesso ao git
   github/                  GraphQL (token, retry), PRs mergeados, PR aberto, remote origin
-  classify/                prompt + schema, adaptadores claude -p e codex exec, fábrica, lotes, cache de classificação
-  domain/                  tipos, taxonomia, regras de fechamento, janela de tempo, priors por caminho, review previsto
-  report/                  agregados (fechamento, temas) e markdown do relatório e do brief
+  classify/                prompt + schema, adaptadores claude -p e codex exec, fábrica, lotes, cache de classificação (threads e regras)
+  domain/                  tipos, taxonomia, regras de fechamento, janela de tempo, priors por caminho, review previsto, extração e efeito das Regras do time
+  rules/                   Regras do time a partir do histórico git do clone local
+  report/                  agregados (fechamento, temas, Regras do time) e markdown do relatório e do brief
   store/cache.ts           cache por repositório fora do repo
 test/                      um arquivo por área, com fakes de GitHub e do classificador
 ```

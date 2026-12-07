@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { buildReport, pathPrefix, pathPriors, toRows, type FindingRow } from "../src/report/aggregate.ts";
 import { percent, renderMarkdown } from "../src/report/markdown.ts";
 import type { Classification } from "../src/domain/types.ts";
+import type { TeamRuleReport } from "../src/report/team-rules.ts";
 import { comment, pullRequest, thread } from "./fixtures.ts";
 
 function row(path: string, theme: string | null, overrides: Partial<FindingRow> = {}): FindingRow {
@@ -95,6 +96,63 @@ describe("buildReport + renderMarkdown", () => {
     const markdown = renderMarkdown(bare);
     assert.match(markdown, /Sem classificação/);
     assert.doesNotMatch(markdown, /## Temas/);
+  });
+});
+
+describe("renderMarkdown: Regras do time", () => {
+  const base = buildReport({ repo: "acme/api", since: new Date("2026-01-01"), until: new Date("2026-12-01"), prs: [], rows: [], classifiers: [] });
+  const rule = (overrides: Partial<TeamRuleReport>): TeamRuleReport => ({
+    text: "Toda classe nova tem spec espelho.",
+    file: "AGENTS.md",
+    sha: "4444444",
+    addedAt: "2026-06-01T00:00:00.000Z",
+    removedAt: null,
+    removedSha: null,
+    theme: "spec-espelho-faltando",
+    newLabel: null,
+    classified: true,
+    effect: null,
+    ...overrides,
+  });
+  const enough = {
+    windowDays: 60,
+    before: { threads: 20, themeThreads: 2, share: 0.1 },
+    after: { threads: 20, themeThreads: 5, share: 0.25 },
+    enoughData: true,
+  };
+
+  it("adds the section last, with the before/after evidence per rule", () => {
+    const markdown = renderMarkdown({
+      ...base,
+      teamRules: {
+        available: true,
+        windowDays: 60,
+        minThreads: 20,
+        rules: [
+          rule({ effect: enough }),
+          rule({ text: "Rode npm test antes de abrir PR.", theme: null }),
+          rule({ text: "Sem N+1 em resolver.", theme: "n-mais-1", removedAt: "2026-09-10T00:00:00.000Z", effect: { ...enough, enoughData: false } }),
+        ],
+      },
+    });
+    const section = markdown.slice(markdown.indexOf("## Regras do time"));
+    assert.ok(markdown.indexOf("## Regras do time") > markdown.indexOf("## Fechamento"));
+    assert.match(section, /3 regras \(1 removida depois\), 2 ligadas a um tema/);
+    assert.match(section, /pelo menos 20 threads classificadas em cada janela/);
+    assert.match(section, /- A regra "Toda classe nova tem spec espelho\." entrou em 01\/06\/2026 \(AGENTS\.md, 4444444\); o tema spec-espelho-faltando passou de 10% \(2 de 20 threads\) para 25% \(5 de 20\), em 60 dias antes e depois\./);
+    assert.doesNotMatch(section, /Sem N\+1/);
+    assert.match(section, /1 regra ligada a tema ficou de fora por falta de threads/);
+  });
+
+  it("says when no rule has enough data", () => {
+    const markdown = renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [rule({ effect: { ...enough, enoughData: false } })] } });
+    assert.match(markdown, /Nenhuma regra com dados suficientes: cada janela precisa de pelo menos 20 threads classificadas/);
+  });
+
+  it("explains when the history is not available or has no rules", () => {
+    assert.match(renderMarkdown({ ...base, teamRules: { available: false, reason: "rode o scan dentro de um clone local de acme/api." } }), /## Regras do time\n\n_rode o scan dentro de um clone local de acme\/api\._/);
+    assert.match(renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [] } }), /Nenhuma regra encontrada no histórico/);
+    assert.doesNotMatch(renderMarkdown(base), /Regras do time/);
   });
 });
 

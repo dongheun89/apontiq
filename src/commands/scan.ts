@@ -2,15 +2,19 @@ import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { classifyWithCache } from "../classify/cached.ts";
 import type { Classifier } from "../classify/classifier.ts";
+import type { RuleClassifier } from "../classify/rules.ts";
 import { parseSince } from "../domain/since.ts";
 import type { RepoRef } from "../domain/types.ts";
+import type { Git } from "../git.ts";
 import type { GraphQL } from "../github/graphql.ts";
 import { fetchMergedPullRequests } from "../github/pull-requests.ts";
 import { formatRepo } from "../github/repo.ts";
 import { buildReport, toRows, type ScanReport } from "../report/aggregate.ts";
 import { renderMarkdown } from "../report/markdown.ts";
+import { buildTeamRulesSection, datedThemes } from "../report/team-rules.ts";
+import { loadTeamRules } from "../rules/load-team-rules.ts";
 import { cacheDir, createCache, type Cache } from "../store/cache.ts";
-import { positiveInt, resolveClassifier, resolveConfig, resolveRepo, type Command } from "./command.ts";
+import { positiveInt, resolveClassifier, resolveConfig, resolveRepo, resolveRuleClassifier, type Command } from "./command.ts";
 
 export interface ScanOptions {
   repo: RepoRef;
@@ -29,6 +33,8 @@ export interface ScanDeps {
   classifier: Classifier | null;
   cache: Cache;
   log: (message: string) => void;
+  /** Reads the Regras do time from the clone at `cwd`. Absent leaves the section out. */
+  rules?: { git: Git; cwd: string; classifier: RuleClassifier | null };
 }
 
 export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<ScanReport> {
@@ -50,7 +56,7 @@ export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<Sca
     log: deps.log,
   });
 
-  return buildReport({
+  const report = buildReport({
     repo,
     since: options.since,
     until: options.until,
@@ -59,6 +65,14 @@ export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<Sca
     classifiers,
     graveThemes: options.graveThemes,
   });
+  if (!deps.rules) return report;
+
+  const loaded = await loadTeamRules(
+    { repo: options.repo, cwd: deps.rules.cwd, reclassify: options.reclassify },
+    { git: deps.rules.git, classifier: deps.rules.classifier, cache: deps.cache, log: deps.log },
+  );
+  const teamRules = buildTeamRulesSection(loaded, { since: options.since, until: options.until, threads: datedThemes(prs, classifications) });
+  return { ...report, teamRules };
 }
 
 const HELP = `apontiq scan: diagnóstico de review a partir dos PRs mergeados
@@ -66,7 +80,9 @@ const HELP = `apontiq scan: diagnóstico de review a partir dos PRs mergeados
 Lê os PRs mergeados e as threads de review pela API do GitHub, classifica
 cada thread por tema com o seu Claude Code (claude -p) ou Codex (codex exec), na sua assinatura,
 e imprime o relatório: fechamento dos achados, temas e review previsto
-por caminho.
+por caminho. Dentro de um clone local do repositório, a seção Regras do
+time lê o histórico git do CLAUDE.md, do AGENTS.md e das skills e mostra,
+por regra, a fatia do tema antes e depois de ela entrar.
 
   --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
   --since <janela>     90d, 6w, 6m ou AAAA-MM-DD (padrão: 6m)
@@ -118,10 +134,17 @@ export const scanCommand: Command = {
     const repo = await resolveRepo(values.repo, context);
     const config = await resolveConfig(context);
     const classifier = resolveClassifier(values, config, context.env);
+    const ruleClassifier = resolveRuleClassifier(values, config, context.env);
 
     const report = await runScan(
       { ...options, repo, graveThemes: config.graveThemes },
-      { graphql: await context.graphql(), classifier, cache: createCache(cacheDir(repo, context.env)), log: context.log },
+      {
+        graphql: await context.graphql(),
+        classifier,
+        cache: createCache(cacheDir(repo, context.env)),
+        log: context.log,
+        rules: { git: context.git, cwd: context.cwd, classifier: ruleClassifier },
+      },
     );
 
     const output = values.json ? `${JSON.stringify(report, null, 2)}\n` : renderMarkdown(report);

@@ -2,6 +2,7 @@ import { closureOf, reviewerKind } from "../domain/closure.ts";
 import { pathPriors, type PathPrior } from "../domain/priors.ts";
 import { isGrave } from "../domain/taxonomy.ts";
 import { CLOSURES, type Classification, type Closure, type PullRequest, type ReviewerKind } from "../domain/types.ts";
+import type { TeamRulesSection } from "./team-rules.ts";
 
 export { DEFAULT_PRIOR_OPTIONS, pathPrefix, pathPriors, type PathPrior, type PriorOptions } from "../domain/priors.ts";
 
@@ -65,6 +66,8 @@ export interface ScanReport {
   themes: ThemeStat[];
   newLabels: Array<{ label: string; threads: number }>;
   pathPriors: PathPrior[];
+  /** Absent when the scan ran without reading the rules history. */
+  teamRules?: TeamRulesSection;
 }
 
 function countClosures(rows: readonly FindingRow[]): ClosureCounts {

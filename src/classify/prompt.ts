@@ -17,7 +17,7 @@ const ROLE: Record<ReviewerKind, string> = {
   bot: "bot",
 };
 
-function taxonomyText(): string {
+export function taxonomyText(): string {
   const lines: string[] = [];
   let group = "";
   for (const theme of THEMES) {

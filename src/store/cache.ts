@@ -23,6 +23,17 @@ export interface PreflightRun {
   predictions: Array<{ theme: string; prefix: string }>;
 }
 
+export interface CachedRuleClassification {
+  theme: string | null;
+  newLabel: string | null;
+  classifier: string;
+  taxonomyVersion: number;
+  classifiedAt: string;
+}
+
+/** Keyed by a hash of the rule text and the taxonomy version. */
+export type RuleClassificationCache = Record<string, CachedRuleClassification>;
+
 /**
  * Per-repo cache outside the repository, so review data never lands in a commit.
  * `$XDG_CACHE_HOME/apontiq/<owner>/<name>`, defaulting to `~/.cache`.
@@ -51,12 +62,18 @@ export function createCache(dir: string) {
   const classificationsFile = join(dir, "classifications.json");
   const pullRequestsFile = join(dir, "pull-requests.json");
   const preflightRunsFile = join(dir, "preflight-runs.json");
+  const ruleClassificationsFile = join(dir, "rule-classifications.json");
   return {
     dir,
     loadClassifications: () => readJson<ClassificationCache>(classificationsFile, {}),
     async saveClassifications(cache: ClassificationCache) {
       await mkdir(dir, { recursive: true });
       await writeJsonAtomic(classificationsFile, cache);
+    },
+    loadRuleClassifications: () => readJson<RuleClassificationCache>(ruleClassificationsFile, {}),
+    async saveRuleClassifications(cache: RuleClassificationCache) {
+      await mkdir(dir, { recursive: true });
+      await writeJsonAtomic(ruleClassificationsFile, cache);
     },
     async savePullRequests(prs: PullRequest[]) {
       await mkdir(dir, { recursive: true });

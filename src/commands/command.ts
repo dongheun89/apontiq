@@ -1,5 +1,6 @@
 import type { Classifier } from "../classify/classifier.ts";
-import { createClassifier, isClassifierProvider } from "../classify/factory.ts";
+import { createClassifier, createRuleClassifier, isClassifierProvider, type ClassifierProvider } from "../classify/factory.ts";
+import type { RuleClassifier } from "../classify/rules.ts";
 import { loadConfig, type ApontiqConfig } from "../config.ts";
 import { currentBranch, git, repoRoot, type Git } from "../git.ts";
 import { createGraphQL, resolveGitHubToken, type GraphQL } from "../github/graphql.ts";
@@ -60,11 +61,22 @@ export interface ClassifierFlags {
 
 /** `--classifier`/`--model` over `.apontiq.json`; null with `--no-classify`. The provider is validated either way. */
 export function resolveClassifier(flags: ClassifierFlags, config: ApontiqConfig, env: NodeJS.ProcessEnv): Classifier | null {
+  const { provider, model } = classifierChoice(flags, config);
+  return flags.classify ? createClassifier(provider, model, env) : null;
+}
+
+/** Same provider and model as `resolveClassifier`, for mapping Regras do time to themes. */
+export function resolveRuleClassifier(flags: ClassifierFlags, config: ApontiqConfig, env: NodeJS.ProcessEnv): RuleClassifier | null {
+  const { provider, model } = classifierChoice(flags, config);
+  return flags.classify ? createRuleClassifier(provider, model, env) : null;
+}
+
+function classifierChoice(flags: ClassifierFlags, config: ApontiqConfig): { provider: ClassifierProvider; model: string | undefined } {
   const provider = flags.classifier ?? config.classifier.provider;
   if (!isClassifierProvider(provider)) throw new Error(`--classifier precisa ser claude ou codex, recebi "${provider}".`);
   // A model from .apontiq.json belongs to its own provider; drop it when --classifier switches.
   const model = flags.model ?? (provider === config.classifier.provider ? config.classifier.model : undefined);
-  return flags.classify ? createClassifier(provider, model, env) : null;
+  return { provider, model };
 }
 
 /** `--repo` when given, else the GitHub remote `origin` of the working directory. */
