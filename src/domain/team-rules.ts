@@ -106,12 +106,16 @@ export const RULE_PATHSPECS: readonly string[] = [
  * inside an existing code fence or paragraph is read in place.
  */
 export const RULE_LOG_ARGS: readonly string[] = [
+  "-c",
+  "core.quotePath=false",
   "log",
   "-p",
   "--reverse",
   "--no-color",
   "--no-ext-diff",
   "--no-renames",
+  "--src-prefix=a/",
+  "--dst-prefix=b/",
   "--unified=100000",
   "--format=commit %H %cI",
   "--",
@@ -297,13 +301,15 @@ function parseLog(log: string): CommitDiff[] {
  */
 export function extractRules(log: string): TeamRule[] {
   const rules: TeamRule[] = [];
+  // Keyed by file and text: the same rule in AGENTS.md and CLAUDE.md is two rules.
   const active = new Map<string, { rule: TeamRule; lines: Set<string> }>();
-  const remove = (text: string, commit: CommitDiff, fileDeleted = false) => {
-    const entry = active.get(text)!;
+  const keyOf = (file: string, text: string) => `${file}\0${text}`;
+  const remove = (key: string, commit: CommitDiff, fileDeleted = false) => {
+    const entry = active.get(key)!;
     entry.rule.removedAt = commit.date;
     entry.rule.removedSha = commit.sha;
     entry.rule.fileDeleted = fileDeleted;
-    active.delete(text);
+    active.delete(key);
   };
 
   for (const commit of parseLog(log)) {
@@ -311,20 +317,20 @@ export function extractRules(log: string): TeamRule[] {
     for (const file of commit.files) {
       for (const line of file.removed) {
         if (line === "" || addedLines.has(line)) continue;
-        for (const [text, entry] of active) {
-          if (entry.rule.file === file.file && entry.lines.has(line)) remove(text, commit, file.deleted);
+        for (const [key, entry] of active) {
+          if (entry.rule.file === file.file && entry.lines.has(line)) remove(key, commit, file.deleted);
         }
       }
     }
     for (const file of commit.files) {
       for (const unit of unitsOf(file.lines)) {
-        if (!unit.added || active.has(unit.text)) continue;
-        for (const [text, entry] of active) {
-          if (entry.rule.file === file.file && unit.lines.some((line) => entry.lines.has(line))) remove(text, commit);
+        if (!unit.added || active.has(keyOf(file.file, unit.text))) continue;
+        for (const [key, entry] of active) {
+          if (entry.rule.file === file.file && unit.lines.some((line) => entry.lines.has(line))) remove(key, commit);
         }
         const rule: TeamRule = { text: unit.text, file: file.file, sha: commit.sha, addedAt: commit.date, removedAt: null, removedSha: null, fileDeleted: false };
         rules.push(rule);
-        active.set(unit.text, { rule, lines: new Set(unit.lines) });
+        active.set(keyOf(file.file, unit.text), { rule, lines: new Set(unit.lines) });
       }
     }
   }

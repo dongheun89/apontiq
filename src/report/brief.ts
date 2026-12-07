@@ -1,3 +1,4 @@
+import { LINE_BREAKS } from "../domain/comment-text.ts";
 import type { PathRule, PredictedTheme, PreflightBrief } from "../domain/preflight.ts";
 import { percent, plural } from "./markdown.ts";
 
@@ -14,7 +15,7 @@ function code(values: readonly string[]): string {
 }
 
 function quote(text: string): string[] {
-  return text.split("\n").map((line) => (line ? `  > ${line}` : "  >"));
+  return text.split(LINE_BREAKS).map((line) => (line ? `  > ${line}` : "  >"));
 }
 
 function prediction(item: PredictedTheme, index: number): string[] {

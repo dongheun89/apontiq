@@ -10,6 +10,7 @@ const REMOTE = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/;
 export function parseRepoSlug(value: string): RepoRef {
   const match = SLUG.exec(value.trim());
   if (!match) throw new Error(`Repositório inválido: "${value}". Use dono/nome.`);
+  if (match.slice(1).some((part) => /^\.+$/.test(part))) throw new Error(`Repositório inválido: "${value}". Dono e nome não podem ser "." ou "..".`);
   return { owner: match[1]!, name: match[2]! };
 }
 

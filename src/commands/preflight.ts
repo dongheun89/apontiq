@@ -47,8 +47,8 @@ function lines(output: string): string[] {
 
 /** Committed, staged, unstaged and untracked files since the merge-base, relative to the repo root. */
 async function touchedFiles(git: Git, root: string, mergeBase: string): Promise<string[]> {
-  const changed = lines(await git(["diff", "--name-only", mergeBase], root));
-  const untracked = lines(await git(["ls-files", "--others", "--exclude-standard"], root));
+  const changed = lines(await git(["-c", "core.quotePath=false", "diff", "--name-only", mergeBase], root));
+  const untracked = lines(await git(["-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard"], root));
   return [...new Set([...changed, ...untracked])].sort();
 }
 

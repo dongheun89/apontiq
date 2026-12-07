@@ -1,3 +1,4 @@
+import { LINE_BREAKS } from "../domain/comment-text.ts";
 import type { ReviewerKind } from "../domain/types.ts";
 import type { ResolveBrief, ResolveItem, ResolveThread } from "./resolve.ts";
 
@@ -14,7 +15,7 @@ function where(path: string, entry: ResolveThread): string {
 }
 
 function thread(path: string, entry: ResolveThread): string[] {
-  const quoted = entry.comment ? entry.comment.split("\n").map((line) => (line ? `  > ${line}` : "  >")) : ["  > _sem texto_"];
+  const quoted = entry.comment ? entry.comment.split(LINE_BREAKS).map((line) => (line ? `  > ${line}` : "  >")) : ["  > _sem texto_"];
   const duplicate = entry.duplicateOf === null ? "" : ` · duplicata de ${entry.duplicateOf}`;
   return [`- [${entry.id}](${entry.url}) · ${where(path, entry)} · ${entry.reviewer} (${KIND_LABEL[entry.reviewerKind]})${duplicate}`, "", ...quoted, ""];
 }

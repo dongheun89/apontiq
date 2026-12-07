@@ -120,8 +120,8 @@ const GIT = {
   "rev-parse --show-toplevel": "/work/api",
   "symbolic-ref --short refs/remotes/origin/HEAD": "origin/trunk",
   "merge-base origin/trunk HEAD": "base0000",
-  "diff --name-only base0000": "db/migrate/2026_add_index.rb\nREADME.md",
-  "ls-files --others --exclude-standard": "db/migrate/2026_new.rb",
+  "-c core.quotePath=false diff --name-only base0000": "db/migrate/2026_add_index.rb\nREADME.md",
+  "-c core.quotePath=false ls-files --others --exclude-standard": "db/migrate/2026_new.rb",
   "rev-parse --abbrev-ref HEAD": "feat-index",
   "rev-parse HEAD": HEAD,
 };
@@ -282,7 +282,7 @@ describe("runPreflight", () => {
       await cache.saveClassifications(classifications);
       const cited = "Migrations em `docs/guide` seguem o modelo do time.";
       const log = RULES_LOG.replace(`+- ${RULE_B}`, `+- ${RULE_B}\n+- ${cited}`).replace("@@ -0,0 +1 @@", "@@ -0,0 +2 @@");
-      const git = { ...RULES_GIT, [RULE_LOG_ARGS.join(" ")]: log, "diff --name-only base0000": "docs/guide/intro.md", "ls-files --others --exclude-standard": "" };
+      const git = { ...RULES_GIT, [RULE_LOG_ARGS.join(" ")]: log, "-c core.quotePath=false diff --name-only base0000": "docs/guide/intro.md", "-c core.quotePath=false ls-files --others --exclude-standard": "" };
       // The cited rule has no cached theme: path matching needs none.
       await cache.saveRuleClassifications({ [ruleCacheKey(RULE_A)]: ruleEntry("migration-schema"), [ruleCacheKey(RULE_C)]: ruleEntry("nomeacao-estilo") });
       const before = await readFile(join(dir, "rule-classifications.json"), "utf8");
@@ -410,16 +410,47 @@ describe("runPreflight", () => {
       const { prs, classifications } = seededHistory();
       await cache.savePullRequests(prs);
       await cache.saveClassifications(classifications);
-      const elsewhere = { ...GIT, "diff --name-only base0000": "app/models/a.rb", "ls-files --others --exclude-standard": "" };
+      const elsewhere = { ...GIT, "-c core.quotePath=false diff --name-only base0000": "app/models/a.rb", "-c core.quotePath=false ls-files --others --exclude-standard": "" };
       const none = renderBrief(await runPreflight(OPTIONS, { git: fakeGit(elsewhere), cwd: "/work/api", cache }));
       assert.match(none, /Nenhum tema passa do corte \(lift ≥ 2 e pelo menos 3 threads\)/);
 
-      const empty = { ...GIT, "diff --name-only base0000": "", "ls-files --others --exclude-standard": "" };
+      const empty = { ...GIT, "-c core.quotePath=false diff --name-only base0000": "", "-c core.quotePath=false ls-files --others --exclude-standard": "" };
       assert.match(renderBrief(await runPreflight(OPTIONS, { git: fakeGit(empty), cwd: "/work/api", cache })), /O diff contra `origin\/trunk` está vazio/);
 
       await cache.saveClassifications({});
       assert.match(renderBrief(await runPreflight(OPTIONS, { git: fakeGit(GIT), cwd: "/work/api", cache })), /não tem threads classificadas/);
     });
+  });
+
+  it("asks for unquoted paths, so an accented path matches the history", async () => {
+    await withCache(async (_dir, cache) => {
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+      const accented = "db/migrate/índice_único.rb";
+      const calls: string[] = [];
+      const answers = { ...GIT, "-c core.quotePath=false diff --name-only base0000": accented, "-c core.quotePath=false ls-files --others --exclude-standard": "" };
+      const brief = await runPreflight(OPTIONS, { git: fakeGit(answers, calls), cwd: "/work/api", cache });
+      assert.deepEqual(brief.files, [accented]);
+      assert.ok(calls.some((call) => call.startsWith("-c core.quotePath=false diff --name-only")));
+      assert.ok(calls.some((call) => call.startsWith("-c core.quotePath=false ls-files")));
+    });
+  });
+
+  it("quotes every line of an example, whatever the line break", () => {
+    const [migration] = predictReview(
+      [...history.filter((t) => t.theme !== "migration-schema"), ...Array.from({ length: 6 }, () => opening("db/migrate/a.rb", "migration-schema", "primeira\rsegunda\u2028terceira\r\nquarta\u2029quinta"))],
+      ["db/migrate/x.rb"],
+      DEFAULT_PRIOR_OPTIONS,
+    );
+    const brief = {
+      repo: "acme/api", branch: "feat-x", headSha: "f00d", base: "origin/main", mergeBase: "base", since: "2026-06-01T00:00:00Z", until: "2026-12-01T00:00:00Z",
+      history: { pullRequests: 1, threads: 46, classified: 46 }, cut: { minLift: 1.5, minSupport: 3, minPrefixThreads: 5 },
+      files: ["db/migrate/x.rb"], teamRules: { total: 0, classified: 0 }, predictions: [migration!], pathRules: { rules: [], omitted: 0 }, otherRules: 0,
+    };
+    const markdown = renderBrief(brief);
+    assert.ok(markdown.includes("  > primeira\n  > segunda\n  > terceira\n  > quarta\n  > quinta\n"), markdown);
+    assert.doesNotMatch(markdown, /[\r\u2028\u2029]/);
   });
 
   it("runs from the CLI with --json, offline, and exits non-zero without a cache", async () => {

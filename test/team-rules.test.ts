@@ -85,6 +85,7 @@ describe("extractRules", () => {
         ["Use factories, nunca fixtures.", "CLAUDE.md", "1111111", "2026-03-02T13:00:00.000Z"],
         ["Rode a suíte antes de abrir PR.", "CLAUDE.md", "1111111", "2026-03-02T13:00:00.000Z"],
         ["Comentário não afirma fato de outro arquivo sem spec.", ".claude/skills/review/SKILL.md", "2222222", "2026-05-10T12:00:00.000Z"],
+        ["Use factories, nunca fixtures.", ".claude/skills/review/SKILL.md", "2222222", "2026-05-10T12:00:00.000Z"],
         ["Toda classe ou módulo novo tem spec espelho.", "CLAUDE.md", "3333333", "2026-06-01T12:00:00.000Z"],
       ],
     );
@@ -400,7 +401,7 @@ new file mode 100644
       calls.push({ args, cwd });
       if (args[0] === "rev-parse") return "/work/api";
       if (args[0] === "remote") return origin;
-      if (args[0] === "log") return log;
+      if (args.includes("log")) return log;
       throw new Error(`unexpected git ${args.join(" ")}`);
     }) as Git & { calls: Array<{ args: string[]; cwd: string }> };
     run.calls = calls;
@@ -424,7 +425,7 @@ new file mode 100644
       const deps = { graphql, classifier, cache: createCache(dir), log: () => {}, rules: { git, cwd: "/work/api/src", classifier: ruleClassifier } };
       const report = await runScan(options, deps);
 
-      assert.ok(git.calls.some((call) => call.args[0] === "log" && call.cwd === "/work/api"), "git log runs at the repository root");
+      assert.ok(git.calls.some((call) => call.args.includes("log") && call.cwd === "/work/api"), "git log runs at the repository root");
       assert.equal(report.teamRules?.available, true);
       if (!report.teamRules?.available) return;
       assert.equal(report.teamRules.windowDays, 60);
@@ -471,7 +472,7 @@ new file mode 100644
         assert.match(report.teamRules?.available === false ? report.teamRules.reason : "", /clone local de acme\/api/);
         assert.equal(report.classified, 40, "the rest of the scan goes on");
       }
-      assert.ok(!otherClone.calls.some((call) => call.args[0] === "log"));
+      assert.ok(!otherClone.calls.some((call) => call.args.includes("log")));
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

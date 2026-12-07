@@ -63,7 +63,7 @@ export function cleanCommentText(body: string, limit: number, options: CleanOpti
   return fences % 2 === 1 ? `${cut}\n\`\`\`` : cut;
 }
 
-const LINE_BREAKS = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
+export const LINE_BREAKS = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
 
 /**
  * Comment text laid out for a prompt that is built from line-start markers
