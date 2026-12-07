@@ -8,7 +8,7 @@ const PULL_REQUEST_FIELDS = `
   commits(last: 100) { nodes { commit { oid } } }
   reviewThreads(first: 100) {
     nodes {
-      id isResolved isOutdated path line
+      id isResolved isOutdated path line originalLine
       comments(first: 20) {
         nodes { url body createdAt author { login __typename } }
       }
@@ -59,6 +59,7 @@ interface ThreadNode {
   isOutdated: boolean;
   path: string;
   line: number | null;
+  originalLine: number | null;
   comments: { nodes: CommentNode[] };
 }
 
@@ -105,6 +106,7 @@ export function toPullRequest(node: PullRequestNode): PullRequest {
       id: thread.id,
       path: thread.path,
       line: thread.line,
+      originalLine: thread.originalLine,
       isResolved: thread.isResolved,
       isOutdated: thread.isOutdated,
       comments: thread.comments.nodes.map(toComment),

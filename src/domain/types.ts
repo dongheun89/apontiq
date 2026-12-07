@@ -32,7 +32,10 @@ export interface ReviewThread {
   /** GitHub node id; stable across runs, used as the cache key. */
   id: string;
   path: string;
+  /** null once the thread is outdated. */
   line: number | null;
+  /** Line in the commit the thread was opened on; kept when the thread goes outdated. */
+  originalLine: number | null;
   isResolved: boolean;
   isOutdated: boolean;
   /** The first comment opens the thread; the rest are replies. */

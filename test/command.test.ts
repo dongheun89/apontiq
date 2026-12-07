@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { resolvePullRequestNumber, type CommandContext } from "../src/commands/command.ts";
+import { resolveClassifier, resolvePullRequestNumber, type CommandContext } from "../src/commands/command.ts";
 import { DEFAULT_CONFIG, loadConfig, parseConfig } from "../src/config.ts";
 import type { GraphQL } from "../src/github/graphql.ts";
 import { fetchPullRequest, findOpenPullRequestForBranch } from "../src/github/pull-requests.ts";
@@ -119,6 +119,25 @@ describe("open PR lookup", () => {
 
     const none = fakeContext({ git: async () => "feat-y", graphql: async () => (async () => ({ repository: { pullRequests: { nodes: [] } } })) as GraphQL });
     await assert.rejects(resolvePullRequestNumber(undefined, REPO, none), /Nenhum PR aberto para a branch "feat-y"/);
+  });
+});
+
+describe("resolveClassifier", () => {
+  const codexConfig = { ...DEFAULT_CONFIG, classifier: { provider: "codex" as const, model: "gpt-5" } };
+
+  it("takes flags over .apontiq.json and null with --no-classify", () => {
+    assert.equal(resolveClassifier({ classify: true }, DEFAULT_CONFIG, {})?.name, "claude-code:sonnet");
+    assert.equal(resolveClassifier({ classify: true }, codexConfig, {})?.name, "codex:gpt-5");
+    assert.equal(resolveClassifier({ classify: true, model: "haiku" }, DEFAULT_CONFIG, {})?.name, "claude-code:haiku");
+    assert.equal(resolveClassifier({ classify: false }, DEFAULT_CONFIG, {}), null);
+  });
+
+  it("drops the configured model when --classifier switches provider", () => {
+    assert.equal(resolveClassifier({ classify: true, classifier: "claude" }, codexConfig, {})?.name, "claude-code:sonnet");
+  });
+
+  it("rejects an unknown provider even with --no-classify", () => {
+    assert.throws(() => resolveClassifier({ classify: false, classifier: "gemini" }, DEFAULT_CONFIG, {}), /--classifier precisa ser claude ou codex, recebi "gemini"/);
   });
 });
 

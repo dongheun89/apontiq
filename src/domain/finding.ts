@@ -1,0 +1,93 @@
+import { createHash } from "node:crypto";
+import { closureOf } from "./closure.ts";
+import type { Closure, PullRequest, ReplyVerdict, ReviewThread } from "./types.ts";
+
+/** Closure of a finding at any point of the PR's life: `pendente` exists only before the merge. */
+export type FindingState = Closure | "pendente";
+
+/** Display order: what still needs a decision comes first. */
+export const FINDING_STATES: readonly FindingState[] = [
+  "pendente",
+  "ignorado",
+  "corrigido",
+  "recusado",
+  "resolvido_sem_registro",
+  "alterado_sem_registro",
+];
+
+/** States that still ask for a decision: `pendente` before the merge, `ignorado` after it. */
+export function needsDecision(state: FindingState): boolean {
+  return state === "pendente" || state === "ignorado";
+}
+
+/** ADR-0005 closure, except that a finding of a PR not merged yet is `pendente` rather than `ignorado`. */
+export function findingStateOf(
+  thread: ReviewThread,
+  pr: Pick<PullRequest, "state" | "commitShas">,
+  verdict?: ReplyVerdict,
+): FindingState {
+  const closure = closureOf(thread, pr.commitShas, verdict);
+  return closure === "ignorado" && pr.state !== "MERGED" ? "pendente" : closure;
+}
+
+/**
+ * Short id a person can type (`apontiq reply <id>`): first 7 hex chars of the
+ * SHA-256 of the thread node id. Same thread, same id, on every run.
+ */
+export function findingShortId(threadId: string): string {
+  return createHash("sha256").update(threadId).digest("hex").slice(0, 7);
+}
+
+const MAX_SUMMARY = 120;
+const BOLD_LINE = /^\*\*(.+)\*\*$/;
+
+/** One line saying what the finding is about, taken from the opening comment. */
+export function findingSummary(body: string): string {
+  const lines = body.split("\n").map((line) => line.trim()).filter(Boolean);
+  // Bots (CodeRabbit and the like) open with a badge line and put the title in bold below it.
+  const bold = lines.slice(0, 5).find((line) => BOLD_LINE.test(line));
+  const line = bold ? bold.replace(BOLD_LINE, "$1") : (lines[0] ?? "").replace(/^[#>*\-\s]+/, "").replace(/\*\*/g, "");
+  return line.length > MAX_SUMMARY ? `${line.slice(0, MAX_SUMMARY - 1)}…` : line;
+}
+
+/** Line distance under which two findings of the same theme and file point at the same thing. */
+export const DUPLICATE_LINE_DISTANCE = 10;
+
+export interface Locatable {
+  theme: string | null;
+  path: string;
+  line: number | null;
+}
+
+function sameSpot(a: Locatable, b: Locatable): boolean {
+  if (a.theme === null || a.theme !== b.theme || a.path !== b.path) return false;
+  // GitHub drops the line of outdated threads: without it, nearness is unknown.
+  if (a.line === null || b.line === null) return false;
+  return Math.abs(a.line - b.line) <= DUPLICATE_LINE_DISTANCE;
+}
+
+/**
+ * Duplicate candidates among the findings of ONE PR: same theme, same file and
+ * lines within ±10, chained (a–b and b–c put a, b and c together). Every finding
+ * lands in exactly one group; groups and members keep the input order.
+ */
+export function groupDuplicates<T extends Locatable>(findings: readonly T[]): T[][] {
+  const parent = findings.map((_, index) => index);
+  const root = (index: number): number => {
+    while (parent[index] !== index) index = parent[index]!;
+    return index;
+  };
+  for (let i = 0; i < findings.length; i++) {
+    for (let j = i + 1; j < findings.length; j++) {
+      if (!sameSpot(findings[i]!, findings[j]!)) continue;
+      const [a, b] = [root(i), root(j)];
+      if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+    }
+  }
+  const groups = new Map<number, T[]>();
+  findings.forEach((finding, index) => {
+    const key = root(index);
+    groups.set(key, [...(groups.get(key) ?? []), finding]);
+  });
+  return [...groups.values()];
+}

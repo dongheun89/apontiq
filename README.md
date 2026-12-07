@@ -12,7 +12,7 @@ O Apontiq não é mais um revisor de IA e não exige nenhuma entrada manual. O d
 
 ## Status
 
-Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Em seguida, `apontiq preflight`, o review previsto para o diff local antes de abrir o PR. Os próximos comandos são o fechamento de PR (`status`) e a resolução em lote (`resolve`).
+Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Em seguida, `apontiq preflight`, o review previsto para o diff local antes de abrir o PR. Em andamento (M2): `apontiq status`, a lista de achados de um PR. O próximo comando é a resolução em lote (`resolve`).
 
 ## Requisitos
 
@@ -52,6 +52,55 @@ Sem build, direto do código: `npm run dev -- scan --repo dono/nome`.
 | `--out <arquivo>` | stdout | Grava o relatório num arquivo |
 
 Para referência de tempo: 80 PRs de um repositório público grande deram 289 threads, classificadas em cerca de 1 minuto.
+
+## Fechamento de um PR: `apontiq status`
+
+Mostra os achados de um PR, em geral aberto, com o fechamento de cada um, o tema, a marca de grave, o link da thread e as duplicatas agrupadas. Pendentes vêm primeiro, com os graves no topo.
+
+```bash
+apontiq status                        # PR aberto da branch atual
+apontiq status 42 --repo dono/nome --model haiku
+apontiq status 42 --json              # para scripts e agentes
+```
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `[PR]` | PR aberto da branch atual | Número do PR, em qualquer estado |
+| `--repo <dono/nome>` | remote `origin` | Repositório |
+| `--classifier <nome>` | `claude` | `claude` ou `codex` |
+| `--model <modelo>` | como no scan | Modelo do classificador |
+| `--no-classify` | — | Só o fechamento mecânico e o que já está no cache |
+| `--json` | — | Saída em JSON, formato estável |
+
+O fechamento segue as mesmas regras do scan ([ADR-0005](docs/adr/0005-fechamento-mecanico-primeiro.md)), com uma diferença: num PR que ainda não foi mergeado, o achado sem decisão é **pendente**, não ignorado. Grave é um tema grave da taxonomia ou um dos `graveThemes` do `.apontiq.json`. Tema e veredito usam o mesmo cache do scan, então só threads novas chamam o classificador.
+
+**Duplicatas** são achados do mesmo PR com o mesmo tema, no mesmo arquivo, com linhas a até 10 de distância (em cadeia: 1–10 e 10–19 formam um grupo só). O mais antigo lidera o grupo. Achado sem tema nunca é duplicata. Thread desatualizada usa a linha em que foi aberta (`originalLine`).
+
+```
+# Achados do PR #1: Add invoice export
+
+https://github.com/dono/nome/pull/1 · aberto · de ana
+
+7 achados: 3 pendentes (1 grave) · 1 corrigido · 1 recusado · 1 resolvido sem registro · 1 alterado sem registro · 1 grupo de duplicatas
+
+Temas por claude-code:haiku.
+
+## Pendentes (3)
+
+- **GRAVE** · `autorizacao-tenant` · `app/graphql/mutations/export_invoices.rb:7` · bruno (colega) · [94181a2](https://github.com/dono/nome/pull/1#discussion_r1)
+  `Company.find(company_id)` não verifica se o usuário atual pertence a essa empresa…
+- `n-mais-1` · `app/graphql/mutations/export_invoices.rb:10` · coderabbitai (bot) · [4bbae1d](https://github.com/dono/nome/pull/1#discussion_r2)
+  `invoice.total` e `invoice.items.count` disparam uma query por fatura (N+1)…
+  - duplicata: `app/graphql/mutations/export_invoices.rb:9` · bruno (colega) · pendente · [9858060](https://github.com/dono/nome/pull/1#discussion_r3)
+
+## Com decisão ou sinal (4)
+
+- corrigido · `sem-teto` · `app/graphql/mutations/export_invoices.rb:6` (desatualizada) · bruno (colega) · [1f2dc84](https://github.com/dono/nome/pull/1#discussion_r4)
+- recusado · `nomeacao-estilo` · `app/graphql/mutations/export_invoices.rb:12` · bruno (colega) · [23615b6](https://github.com/dono/nome/pull/1#discussion_r5)
+- …
+```
+
+**`--json`** devolve `schemaVersion: 1`, o `pullRequest` (número, título, url, estado, autor, `headSha`), o `summary` (`findings`, `classified`, `byState` com os seis estados, `gravePending`, `duplicateGroups`) e a lista `findings`, na mesma ordem do markdown. Cada achado traz `id` (7 caracteres hex derivados do node id da thread, estável entre execuções), `threadId` (node id da thread no GitHub), `url`, `path`, `line`, `originalLine`, `reviewer`, `reviewerKind`, `state`, `theme`, `newLabel`, `verdict`, `grave`, `summary`, `replies`, `createdAt` e `duplicateOf` (o `id` de quem lidera o grupo, ou `null`). Campos novos podem aparecer; os existentes não mudam de nome nem somem dentro da mesma `schemaVersion`.
 
 ## O que o relatório mostra
 

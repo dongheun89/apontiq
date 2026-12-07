@@ -21,6 +21,7 @@ export function thread(comments: ThreadComment[], overrides: Partial<ReviewThrea
     id: `PRRT_${sequence}`,
     path: "app/models/user.rb",
     line: 10,
+    originalLine: 10,
     isResolved: false,
     isOutdated: false,
     comments,
@@ -70,7 +71,8 @@ export function threadNode(id: string, bodies: Array<[string, string, string?]>)
     isResolved: false,
     isOutdated: false,
     path: "app/models/user.rb",
-    line: 3,
+    line: 3 as number | null,
+    originalLine: 3 as number | null,
     comments: {
       nodes: bodies.map(([login, body, typename]) => ({
         url: `https://github.com/acme/api/pull/1#${id}`,

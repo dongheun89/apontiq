@@ -1,3 +1,5 @@
+import type { Classifier } from "../classify/classifier.ts";
+import { createClassifier, isClassifierProvider } from "../classify/factory.ts";
 import { loadConfig, type ApontiqConfig } from "../config.ts";
 import { currentBranch, git, repoRoot, type Git } from "../git.ts";
 import { createGraphQL, resolveGitHubToken, type GraphQL } from "../github/graphql.ts";
@@ -47,6 +49,22 @@ export function positiveInt(value: string | undefined, flag: string, fallback?: 
   const parsed = Number(value);
   if (!Number.isInteger(parsed) || parsed < 1) throw new Error(`${flag} precisa ser um inteiro positivo.`);
   return parsed;
+}
+
+export interface ClassifierFlags {
+  classifier?: string;
+  model?: string;
+  /** false with `--no-classify`. */
+  classify: boolean;
+}
+
+/** `--classifier`/`--model` over `.apontiq.json`; null with `--no-classify`. The provider is validated either way. */
+export function resolveClassifier(flags: ClassifierFlags, config: ApontiqConfig, env: NodeJS.ProcessEnv): Classifier | null {
+  const provider = flags.classifier ?? config.classifier.provider;
+  if (!isClassifierProvider(provider)) throw new Error(`--classifier precisa ser claude ou codex, recebi "${provider}".`);
+  // A model from .apontiq.json belongs to its own provider; drop it when --classifier switches.
+  const model = flags.model ?? (provider === config.classifier.provider ? config.classifier.model : undefined);
+  return flags.classify ? createClassifier(provider, model, env) : null;
 }
 
 /** `--repo` when given, else the GitHub remote `origin` of the working directory. */

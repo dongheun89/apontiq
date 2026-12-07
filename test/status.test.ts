@@ -1,0 +1,278 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import type { Classifier } from "../src/classify/classifier.ts";
+import { runStatus } from "../src/commands/status.ts";
+import { findingShortId } from "../src/domain/finding.ts";
+import type { Classification } from "../src/domain/types.ts";
+import type { GraphQL } from "../src/github/graphql.ts";
+import type { PullRequestNode } from "../src/github/pull-requests.ts";
+import { main } from "../src/main.ts";
+import { renderStatusMarkdown } from "../src/report/status-markdown.ts";
+import { createCache } from "../src/store/cache.ts";
+import { prNode, threadNode } from "./fixtures.ts";
+
+const REPO = { owner: "acme", name: "api" };
+const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
+
+type Node = PullRequestNode["reviewThreads"]["nodes"][number];
+
+function at(node: Node, path: string, line: number | null, createdAt: string, flags: Partial<Node> = {}): Node {
+  return {
+    ...node,
+    path,
+    line,
+    ...flags,
+    comments: { nodes: node.comments.nodes.map((c, i) => ({ ...c, createdAt: i === 0 ? createdAt : c.createdAt })) },
+  };
+}
+
+/** An open PR #7 with one thread per closure path, plus a duplicate pair. */
+function openPr(): PullRequestNode {
+  return {
+    ...prNode(7, "2026-12-01T00:00:00Z", [
+      at(threadNode("T_FIXED", [["coderabbitai", "**N+1 no loop**", "Bot"], ["ana", `feito em ${SHA.slice(0, 7)}`]]), "app/a.rb", 5, "2026-12-01T01:00:00Z"),
+      at(threadNode("T_STYLE", [["bruno", "nome ruim"]]), "app/b.rb", 3, "2026-12-01T02:00:00Z"),
+      at(threadNode("T_TENANT", [["coderabbitai", "**Vaza dado de outro tenant**", "Bot"]]), "app/c.rb", 40, "2026-12-01T03:00:00Z"),
+      at(threadNode("T_TENANT_DUP", [["bruno", "esse escopo deixa ver conta alheia"]]), "app/c.rb", 46, "2026-12-01T00:30:00Z"),
+      at(threadNode("T_LIMIT", [["bruno", "sem limite"]]), "app/d.rb", 9, "2026-12-01T04:00:00Z"),
+      at(threadNode("T_RESOLVED", [["bruno", "log faltando"]]), "app/e.rb", 1, "2026-12-01T05:00:00Z", { isResolved: true, originalLine: 2 }),
+      // Outdated: GitHub drops `line`; `originalLine` still places it next to the tenant pair.
+      at(threadNode("T_TENANT_OLD", [["bruno", "mesmo vazamento, versão anterior"]]), "app/c.rb", null, "2026-12-01T06:00:00Z", { isOutdated: true, originalLine: 44 }),
+    ]),
+    state: "OPEN",
+    mergedAt: null,
+  };
+}
+
+function fakeGraphQL(node: PullRequestNode): GraphQL {
+  return (async (_query: string, variables: Record<string, unknown>) => {
+    assert.equal(variables.number, node.number);
+    return { repository: { pullRequest: node } };
+  }) as GraphQL;
+}
+
+const THEMES: Record<string, Classification> = {
+  T_FIXED: { theme: "n-mais-1", newLabel: null, verdict: "aceite" },
+  T_STYLE: { theme: "nomeacao-estilo", newLabel: null, verdict: "sem_resposta" },
+  T_TENANT: { theme: "autorizacao-tenant", newLabel: null, verdict: "sem_resposta" },
+  T_TENANT_DUP: { theme: "autorizacao-tenant", newLabel: null, verdict: "sem_resposta" },
+  T_TENANT_OLD: { theme: "autorizacao-tenant", newLabel: null, verdict: "sem_resposta" },
+  T_LIMIT: { theme: "sem-teto", newLabel: null, verdict: "sem_resposta" },
+  T_RESOLVED: { theme: "log-metrica", newLabel: null, verdict: "sem_resposta" },
+};
+
+function fakeClassifier(calls: string[][]): Classifier {
+  return {
+    name: "fake:model",
+    async classify(batch) {
+      calls.push(batch.map((item) => item.thread.id));
+      return new Map(batch.map((item) => [item.thread.id, THEMES[item.thread.id]!]));
+    },
+  };
+}
+
+async function withCacheDir(fn: (dir: string) => Promise<void>): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), "apontiq-status-"));
+  try {
+    await fn(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+const OPTIONS = { repo: REPO, number: 7, batchSize: 30, concurrency: 2, graveThemes: ["sem-teto"] };
+
+describe("runStatus", () => {
+  it("lists every finding with state, theme, grave flag and duplicates, pending graves first", async () => {
+    await withCacheDir(async (dir) => {
+      const calls: string[][] = [];
+      const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(openPr()), classifier: fakeClassifier(calls), cache: createCache(dir), log: () => {} });
+
+      assert.equal(report.repo, "acme/api");
+      assert.equal(report.pullRequest.number, 7);
+      assert.equal(report.pullRequest.state, "OPEN");
+      assert.deepEqual(report.summary.byState, {
+        pendente: 4,
+        ignorado: 0,
+        corrigido: 1,
+        recusado: 0,
+        resolvido_sem_registro: 1,
+        alterado_sem_registro: 1,
+      });
+      assert.equal(report.summary.findings, 7);
+      assert.equal(report.summary.classified, 7);
+      assert.equal(report.summary.gravePending, 3, "two tenant threads plus sem-teto, grave by .apontiq.json");
+      assert.equal(report.summary.duplicateGroups, 1);
+
+      assert.deepEqual(
+        report.findings.map((finding) => finding.threadId),
+        ["T_TENANT_DUP", "T_TENANT", "T_TENANT_OLD", "T_LIMIT", "T_STYLE", "T_FIXED", "T_RESOLVED"],
+      );
+      const [leader, duplicate] = report.findings;
+      assert.equal(leader!.duplicateOf, null, "the oldest thread leads the group");
+      assert.equal(duplicate!.duplicateOf, leader!.id);
+      assert.equal(duplicate!.id, findingShortId("T_TENANT"));
+      assert.equal(duplicate!.grave, true);
+      assert.equal(duplicate!.summary, "Vaza dado de outro tenant");
+      assert.equal(duplicate!.reviewer, "coderabbitai");
+      assert.equal(duplicate!.reviewerKind, "bot");
+      assert.equal(duplicate!.url, "https://github.com/acme/api/pull/1#T_TENANT");
+      assert.equal(duplicate!.path, "app/c.rb");
+      assert.equal(duplicate!.line, 40);
+
+      const resolved = report.findings.find((finding) => finding.threadId === "T_RESOLVED")!;
+      assert.equal(resolved.originalLine, 2);
+
+      const style = report.findings.find((finding) => finding.threadId === "T_STYLE")!;
+      assert.equal(style.grave, false);
+      assert.equal(style.state, "pendente");
+    });
+  });
+
+  it("classifies only threads the per-repo cache lacks", async () => {
+    await withCacheDir(async (dir) => {
+      const calls: string[][] = [];
+      const deps = { graphql: fakeGraphQL(openPr()), classifier: fakeClassifier(calls), cache: createCache(dir), log: () => {} };
+      await runStatus(OPTIONS, deps);
+      assert.equal(calls.flat().length, 7);
+
+      calls.length = 0;
+      const second = await runStatus(OPTIONS, deps);
+      assert.deepEqual(calls, [], "second run hits the cache only");
+      assert.equal(second.summary.classified, 7);
+      assert.deepEqual(second.classifiers, ["fake:model"]);
+    });
+  });
+
+  it("works without a classifier, from the mechanical signals alone", async () => {
+    await withCacheDir(async (dir) => {
+      const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(openPr()), classifier: null, cache: createCache(dir), log: () => {} });
+      assert.equal(report.summary.classified, 0);
+      assert.equal(report.summary.gravePending, 0);
+      assert.equal(report.summary.duplicateGroups, 0, "no theme, no duplicate");
+      assert.equal(report.summary.byState.corrigido, 1, "a cited SHA needs no classifier");
+      assert.ok(report.findings.every((finding) => finding.theme === null));
+    });
+  });
+
+  it("says ignorado, not pendente, once the PR is merged", async () => {
+    await withCacheDir(async (dir) => {
+      const merged = { ...openPr(), state: "MERGED" as const, mergedAt: "2026-12-02T00:00:00Z" };
+      const logs: string[] = [];
+      const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(merged), classifier: fakeClassifier([]), cache: createCache(dir), log: (line) => logs.push(line) });
+      assert.equal(report.summary.byState.pendente, 0);
+      assert.equal(report.summary.byState.ignorado, 4);
+      assert.equal(report.summary.gravePending, 3);
+      assert.match(logs.join("\n"), /PR #7 está mergeado/);
+    });
+  });
+});
+
+describe("renderStatusMarkdown", () => {
+  it("opens with the counts, then pending graves with links, duplicates nested, decided ones compact", async () => {
+    await withCacheDir(async (dir) => {
+      const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(openPr()), classifier: fakeClassifier([]), cache: createCache(dir), log: () => {} });
+      const markdown = renderStatusMarkdown(report);
+      const lines = markdown.split("\n");
+
+      assert.equal(lines[0], "# Achados do PR #7: PR 7");
+      assert.match(markdown, /7 achados: 4 pendentes \(3 graves\) · 1 corrigido · 1 resolvido sem registro · 1 alterado sem registro/);
+      assert.match(markdown, /1 grupo de duplicatas/);
+
+      const pending = markdown.indexOf("## Pendentes (4)");
+      const decided = markdown.indexOf("## Com decisão ou sinal (2)");
+      assert.ok(pending > 0 && decided > pending);
+
+      const tenant = `[${findingShortId("T_TENANT_DUP")}](https://github.com/acme/api/pull/1#T_TENANT_DUP)`;
+      const tenantLine = lines.findIndex((line) => line.includes(tenant));
+      assert.match(lines[tenantLine]!, /^- \*\*GRAVE\*\* · `autorizacao-tenant` · `app\/c\.rb:46` · bruno \(colega\) · /);
+      assert.equal(lines[tenantLine + 1], "  esse escopo deixa ver conta alheia");
+      assert.match(lines[tenantLine + 2]!, /^  - duplicata: `app\/c\.rb:40` · coderabbitai \(bot\) · pendente · \[/);
+      assert.match(lines[tenantLine + 3]!, /^  - duplicata: `app\/c\.rb:44` \(desatualizada\) · bruno \(colega\) · alterado sem registro · \[/);
+
+      const styleLine = lines.findIndex((line) => line.includes("`nomeacao-estilo`"));
+      const limitLine = lines.findIndex((line) => line.includes("`sem-teto`"));
+      assert.ok(tenantLine < limitLine && limitLine < styleLine, "graves on top of the pending list");
+
+      assert.match(markdown.slice(decided), /\n- corrigido · `n-mais-1` · `app\/a\.rb:5` · coderabbitai \(bot\) · \[/);
+    });
+  });
+
+  it("says so when the PR has no findings", () => {
+    const empty = renderStatusMarkdown({
+      schemaVersion: 1,
+      repo: "acme/api",
+      pullRequest: { number: 3, title: "t", url: "u", state: "OPEN", author: "ana", headSha: SHA },
+      classifiers: [],
+      summary: {
+        findings: 0,
+        classified: 0,
+        byState: { pendente: 0, ignorado: 0, corrigido: 0, recusado: 0, resolvido_sem_registro: 0, alterado_sem_registro: 0 },
+        gravePending: 0,
+        duplicateGroups: 0,
+      },
+      findings: [],
+    });
+    assert.match(empty, /Nenhum achado neste PR\./);
+  });
+});
+
+describe("apontiq status (CLI)", () => {
+  function context(dir: string, graphql: GraphQL, git: (args: string[]) => Promise<string> = async () => "") {
+    const out: string[] = [];
+    const logs: string[] = [];
+    return {
+      out,
+      logs,
+      cwd: "/work/api",
+      env: { APONTIQ_CACHE_DIR: dir },
+      now: () => new Date("2026-12-07T00:00:00Z"),
+      stdout: (text: string) => out.push(text),
+      log: (line: string) => logs.push(line),
+      git: async (args: string[]) => {
+        if (args.includes("--show-toplevel")) throw new Error("not a repo");
+        return git(args);
+      },
+      graphql: async () => graphql,
+    };
+  }
+
+  it("prints the JSON report for the PR given as argument", async () => {
+    await withCacheDir(async (dir) => {
+      const ctx = context(dir, fakeGraphQL(openPr()));
+      assert.equal(await main(["status", "7", "--repo", "acme/api", "--no-classify", "--json"], ctx), 0, ctx.logs.join("\n"));
+      const report = JSON.parse(ctx.out.join(""));
+      assert.equal(report.schemaVersion, 1);
+      assert.equal(report.pullRequest.number, 7);
+      assert.equal(report.findings.length, 7);
+    });
+  });
+
+  it("uses the open PR of the current branch without an argument", async () => {
+    await withCacheDir(async (dir) => {
+      const pr = openPr();
+      const graphql = (async (query: string, variables: Record<string, unknown>) => {
+        if (variables.branch !== undefined) {
+          assert.equal(variables.branch, "feature-7");
+          return { repository: { pullRequests: { nodes: [{ number: 7 }] } } };
+        }
+        return { repository: { pullRequest: pr } };
+      }) as GraphQL;
+      const ctx = context(dir, graphql, async () => "feature-7");
+      assert.equal(await main(["status", "--repo", "acme/api", "--no-classify"], ctx), 0, ctx.logs.join("\n"));
+      assert.match(ctx.out.join(""), /^# Achados do PR #7/);
+    });
+  });
+
+  it("explains in pt-BR when the branch has no open PR", async () => {
+    await withCacheDir(async (dir) => {
+      const graphql = (async () => ({ repository: { pullRequests: { nodes: [] } } })) as GraphQL;
+      const ctx = context(dir, graphql, async () => "sem-pr");
+      assert.equal(await main(["status", "--repo", "acme/api", "--no-classify"], ctx), 1);
+      assert.match(ctx.logs.join("\n"), /Nenhum PR aberto para a branch "sem-pr"/);
+    });
+  });
+});

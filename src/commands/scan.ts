@@ -2,7 +2,6 @@ import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { classifyWithCache } from "../classify/cached.ts";
 import type { Classifier } from "../classify/classifier.ts";
-import { createClassifier, isClassifierProvider } from "../classify/factory.ts";
 import { parseSince } from "../domain/since.ts";
 import type { RepoRef } from "../domain/types.ts";
 import type { GraphQL } from "../github/graphql.ts";
@@ -11,7 +10,7 @@ import { formatRepo } from "../github/repo.ts";
 import { buildReport, toRows, type ScanReport } from "../report/aggregate.ts";
 import { renderMarkdown } from "../report/markdown.ts";
 import { cacheDir, createCache, type Cache } from "../store/cache.ts";
-import { positiveInt, resolveConfig, resolveRepo, type Command } from "./command.ts";
+import { positiveInt, resolveClassifier, resolveConfig, resolveRepo, type Command } from "./command.ts";
 
 export interface ScanOptions {
   repo: RepoRef;
@@ -118,11 +117,7 @@ export const scanCommand: Command = {
     };
     const repo = await resolveRepo(values.repo, context);
     const config = await resolveConfig(context);
-    const provider = values.classifier ?? config.classifier.provider;
-    if (!isClassifierProvider(provider)) throw new Error(`--classifier precisa ser claude ou codex, recebi "${provider}".`);
-    // A model from .apontiq.json belongs to its own provider; drop it when --classifier switches.
-    const model = values.model ?? (provider === config.classifier.provider ? config.classifier.model : undefined);
-    const classifier = values.classify ? createClassifier(provider, model, context.env) : null;
+    const classifier = resolveClassifier(values, config, context.env);
 
     const report = await runScan(
       { ...options, repo, graveThemes: config.graveThemes },
