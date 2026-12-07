@@ -15,7 +15,7 @@ export function ruleCacheKey(text: string): string {
 export interface CachedRuleClassifyOptions {
   /** null only reads what the cache already has (`--no-classify`). */
   classifier: RuleClassifier | null;
-  cache: Cache;
+  cache: Pick<Cache, "loadRuleClassifications" | "saveRuleClassifications">;
   reclassify: boolean;
   log: (line: string) => void;
   batchSize?: number;

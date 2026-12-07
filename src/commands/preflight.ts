@@ -5,6 +5,8 @@ import { parseSince } from "../domain/since.ts";
 import { TAXONOMY_VERSION } from "../domain/taxonomy.ts";
 import type { PullRequest, RepoRef } from "../domain/types.ts";
 import type { Git } from "../git.ts";
+import { loadTeamRules } from "../rules/load-team-rules.ts";
+import type { ClassifiedTeamRule } from "../domain/team-rules.ts";
 import { formatRepo } from "../github/repo.ts";
 import { renderBrief } from "../report/brief.ts";
 import { cacheDir, createCache, type Cache, type ClassificationCache } from "../store/cache.ts";
@@ -24,7 +26,7 @@ export interface PreflightOptions {
 export interface PreflightDeps {
   git: Git;
   cwd: string;
-  cache: Pick<Cache, "loadPullRequests" | "loadClassifications" | "appendPreflightRun">;
+  cache: Pick<Cache, "loadPullRequests" | "loadClassifications" | "loadRuleClassifications" | "saveRuleClassifications" | "appendPreflightRun">;
 }
 
 export const FALLBACK_BASE = "origin/main";
@@ -64,6 +66,16 @@ function historyThreads(since: Date, prs: readonly PullRequest[], classification
   return { pullRequests: inWindow.length, threads };
 }
 
+/** Active Regras do time with the theme the scan cached; never classifies, so it stays offline and fast. */
+async function cachedTeamRules(options: PreflightOptions, deps: PreflightDeps): Promise<ClassifiedTeamRule[]> {
+  try {
+    const loaded = await loadTeamRules({ repo: options.repo, cwd: deps.cwd }, { git: deps.git, classifier: null, cache: deps.cache, log: () => {} });
+    return loaded.available ? loaded.rules.filter((rule) => rule.removedAt === null) : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function runPreflight(options: PreflightOptions, deps: PreflightDeps): Promise<PreflightBrief> {
   const repo = formatRepo(options.repo);
   const prs = await deps.cache.loadPullRequests();
@@ -84,7 +96,8 @@ export async function runPreflight(options: PreflightOptions, deps: PreflightDep
   const headSha = await git(["rev-parse", "HEAD"], root);
 
   const history = historyThreads(options.since, prs, await deps.cache.loadClassifications());
-  const predictions = predictReview(history.threads, files, options.prior, options.graveThemes);
+  const teamRules = await cachedTeamRules(options, deps);
+  const predictions = predictReview(history.threads, files, options.prior, options.graveThemes, teamRules);
 
   await deps.cache.appendPreflightRun({
     at: options.now.toISOString(),
@@ -110,6 +123,7 @@ export async function runPreflight(options: PreflightOptions, deps: PreflightDep
     },
     cut: { minLift: options.prior.minLift, minSupport: options.prior.minThemeThreads, minPrefixThreads: options.prior.minPrefixThreads },
     files,
+    teamRules: { total: teamRules.length, classified: teamRules.filter((rule) => rule.classified).length },
     predictions,
   };
 }
@@ -121,6 +135,10 @@ não commitadas e arquivos novos) e cruza os caminhos com o histórico de
 review do cache do \`apontiq scan\`. Imprime um brief para o agente do dev
 (Claude Code, Codex): os temas que costumam ser apontados nesses caminhos, a
 probabilidade histórica e exemplos de comentários passados.
+
+Quando o diretório é um clone do repositório, liga cada tema previsto às
+Regras do time (CLAUDE.md, AGENTS.md, skills) que o \`apontiq scan\` já
+classificou naquele tema.
 
 Não chama LLM nem a rede. Cada execução fica registrada no cache do
 repositório, para medir depois se os temas previstos apareceram no review.

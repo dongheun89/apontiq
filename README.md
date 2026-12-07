@@ -236,6 +236,7 @@ Como funciona:
 - **Diff:** arquivos mudados entre o merge-base com a base e a árvore de trabalho, incluindo mudanças não commitadas e arquivos novos não ignorados. Os caminhos são cortados em prefixos de até 3 diretórios, como no relatório do scan.
 - **Previsão:** um tema entra quando aparece pelo menos 2× mais no prefixo do que no repositório todo (lift), com pelo menos 3 threads do tema no prefixo e 10 no prefixo, contando só os PRs mergeados na janela. A probabilidade histórica é a fatia das threads do prefixo que tiveram aquele tema.
 - **Sem rede e sem LLM:** só lê o git local e o cache. Sem cache do scan, o comando sai com erro e manda rodar `apontiq scan` primeiro. Quando nenhum tema passa do corte, o brief diz isso em uma linha.
+- **Regras do time:** dentro de um clone do repositório, lê o histórico das Regras do time (CLAUDE.md, AGENTS.md, skills) e mostra, sob cada tema previsto, as regras em vigor que o `scan` já ligou àquele tema: o texto (cortado em 300 caracteres), o arquivo e desde quando existe, com o aviso "este time já escreveu estas regras sobre o tema; confira antes de abrir o PR". Só usa as classificações do cache (`rule-classifications.json`), nunca chama LLM; regra sem tema no cache não aparece. Se há regras no histórico mas nenhuma classificada, o brief avisa uma vez para rodar `apontiq scan`. Fora do clone, o bloco simplesmente não aparece. No `--json`, `teamRules` traz `total` e `classified`, e cada previsão traz `rules` com `text`, `file` e `since`.
 - **Registro:** cada execução grava branch, head SHA, base, temas previstos e horário em `preflight-runs.json`, no cache do repositório (fora do repositório analisado). É o que vai permitir medir se os temas previstos caíram no review.
 
 Exemplo de saída:
@@ -254,6 +255,8 @@ Os caminhos que este diff toca costumam receber os temas de review abaixo. Antes
 - **Probabilidade histórica:** 60% das threads em `db/migrate` (12 de 20), 7,5× a média do repositório.
 - **O que verificar:** migration perigosa (lock em tabela grande, alteração não instantânea), schema editado à mão, índice faltando.
 - **Arquivos do diff:** `db/migrate/20261201_add_email_index.rb`
+- **Regras do time:** este time já escreveu estas regras sobre o tema; confira antes de abrir o PR.
+  - Índices em tabela grande usam `algorithm: :concurrently`. (`CLAUDE.md`, desde 02/03/2026)
 - **Comentários passados nesse caminho:**
 
   > Esse índice em `users` sem `algorithm: :concurrently` trava a tabela durante o deploy.

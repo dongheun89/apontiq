@@ -8,10 +8,12 @@ import { runPreflight } from "../src/commands/preflight.ts";
 import { main } from "../src/main.ts";
 import { cleanComment, predictReview, type PreflightThread } from "../src/domain/preflight.ts";
 import { DEFAULT_PRIOR_OPTIONS } from "../src/domain/priors.ts";
+import { RULE_LOG_ARGS } from "../src/domain/team-rules.ts";
 import { TAXONOMY_VERSION } from "../src/domain/taxonomy.ts";
 import type { PullRequest } from "../src/domain/types.ts";
 import type { Git } from "../src/git.ts";
 import { renderBrief } from "../src/report/brief.ts";
+import { ruleCacheKey } from "../src/classify/rules-cached.ts";
 import { createCache, type Cache, type ClassificationCache } from "../src/store/cache.ts";
 import { comment, pullRequest, thread } from "./fixtures.ts";
 
@@ -42,6 +44,13 @@ describe("predictReview", () => {
     assert.match(migration!.description, /migration perigosa/);
     assert.equal(migration!.grave, false);
     assert.deepEqual(migration!.rules, []);
+  });
+
+  it("truncates long rules at a word boundary", () => {
+    const rule = { text: "palavra ".repeat(100), file: "CLAUDE.md", sha: "1111111", addedAt: "2026-03-02T10:00:00.000Z", removedAt: null, removedSha: null, theme: "migration-schema", newLabel: null, classified: true };
+    const [migration] = predictReview(history, ["db/migrate/x.rb"], DEFAULT_PRIOR_OPTIONS, [], [rule]);
+    assert.ok(migration!.rules[0]!.text.length <= 301);
+    assert.ok(migration!.rules[0]!.text.endsWith("palavra…"));
   });
 
   it("picks the two newest openings of that path and theme as examples", () => {
@@ -144,7 +153,106 @@ async function withCache(fn: (dir: string, cache: Cache) => Promise<void>) {
   }
 }
 
+const RULE_A = "Índices em tabela grande usam algorithm: :concurrently.";
+const RULE_B = "Toda migration nova tem rollback testado em staging.";
+const RULE_C = "Prefira nomes curtos e descritivos para variáveis locais.";
+const RULE_D = "Migration antiga que já foi removida do guia do time.";
+
+const RULES_LOG = `commit 1111111aaaaaaabbbbbbbcccccccdddddddeeee 2026-03-02T10:00:00Z
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+new file mode 100644
+--- /dev/null
++++ b/CLAUDE.md
+@@ -0,0 +1,3 @@
++- ${RULE_A}
++- ${RULE_C}
++- ${RULE_D}
+commit 2222222aaaaaaabbbbbbbcccccccdddddddeeee 2026-05-10T12:00:00Z
+
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1 @@
++- ${RULE_B}
+commit 3333333aaaaaaabbbbbbbcccccccdddddddeeee 2026-06-01T12:00:00Z
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1,3 +1,2 @@
+ - ${RULE_A}
+ - ${RULE_C}
+-- ${RULE_D}
+`;
+
+const RULES_GIT = { ...GIT, [RULE_LOG_ARGS.join(" ")]: RULES_LOG, "remote get-url origin": "git@github.com:acme/api.git" };
+
+function ruleEntry(theme: string | null) {
+  return { theme, newLabel: null, classifier: "fake", taxonomyVersion: TAXONOMY_VERSION, classifiedAt: "2026-12-01T00:00:00Z" };
+}
+
 describe("runPreflight", () => {
+  it("links the active team rules the scan cached to each predicted theme, without classifying", async () => {
+    await withCache(async (dir, cache) => {
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+      await cache.saveRuleClassifications({
+        [ruleCacheKey(RULE_A)]: ruleEntry("migration-schema"),
+        [ruleCacheKey(RULE_B)]: ruleEntry("migration-schema"),
+        [ruleCacheKey(RULE_C)]: ruleEntry("nomeacao-estilo"),
+        [ruleCacheKey(RULE_D)]: ruleEntry("migration-schema"),
+      });
+      const before = await readFile(join(dir, "rule-classifications.json"), "utf8");
+
+      const brief = await runPreflight(OPTIONS, { git: fakeGit(RULES_GIT), cwd: "/work/api", cache });
+
+      assert.deepEqual(brief.predictions[0]!.rules, [
+        { text: RULE_A, file: "CLAUDE.md", since: "2026-03-02T10:00:00.000Z" },
+        { text: RULE_B, file: "AGENTS.md", since: "2026-05-10T12:00:00.000Z" },
+      ]);
+      assert.deepEqual(brief.teamRules, { total: 3, classified: 3 });
+      assert.equal(await readFile(join(dir, "rule-classifications.json"), "utf8"), before, "the rule cache is read-only here");
+
+      const markdown = renderBrief(brief);
+      assert.match(markdown, /confira antes de abrir o PR/);
+      assert.ok(markdown.includes(`  - ${RULE_B} (\`AGENTS.md\`, desde 10/05/2026)`));
+      assert.doesNotMatch(markdown, /Prefira nomes curtos/, "rules of other themes stay out");
+      assert.doesNotMatch(markdown, /já foi removida/, "removed rules stay out");
+      assert.doesNotMatch(markdown, /nenhuma está ligada/);
+    });
+  });
+
+  it("does not link rules without a cached theme and says once that the scan classifies them", async () => {
+    await withCache(async (_dir, cache) => {
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+
+      const brief = await runPreflight(OPTIONS, { git: fakeGit(RULES_GIT), cwd: "/work/api", cache });
+      assert.deepEqual(brief.predictions[0]!.rules, []);
+      assert.deepEqual(brief.teamRules, { total: 3, classified: 0 });
+      const markdown = renderBrief(brief);
+      assert.equal(markdown.match(/nenhuma está ligada a um tema/g)?.length, 1);
+      assert.match(markdown, /3 Regras do time.*Rode `apontiq scan`/);
+      assert.doesNotMatch(markdown, /\*\*Regras do time:\*\*/);
+    });
+  });
+
+  it("skips rules quietly outside a clone of the repository", async () => {
+    await withCache(async (_dir, cache) => {
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+      const other = { ...RULES_GIT, "remote get-url origin": "git@github.com:acme/other.git" };
+      const brief = await runPreflight(OPTIONS, { git: fakeGit(other), cwd: "/work/api", cache });
+      assert.deepEqual(brief.teamRules, { total: 0, classified: 0 });
+      assert.deepEqual(brief.predictions[0]!.rules, []);
+    });
+  });
+
   it("predicts the themes of the diff against the origin default branch and records the run", async () => {
     await withCache(async (dir, cache) => {
       const { prs, classifications } = seededHistory();
@@ -209,10 +317,11 @@ describe("runPreflight", () => {
       assert.match(markdown, /\*\*O que verificar:\*\* migration perigosa/);
       assert.match(markdown, /> Índice sem concurrently 5\n/);
       assert.doesNotMatch(markdown, /bruno/, "no author names");
-      assert.doesNotMatch(markdown, /Regras do time/, "rules only show up once they exist");
+      assert.doesNotMatch(markdown, /Regras do time/, "no rules in the history, no block");
 
-      const withRules = { ...brief, predictions: [{ ...brief.predictions[0]!, rules: ["Índices em tabela grande usam algorithm: :concurrently."] }] };
-      assert.match(renderBrief(withRules), /\*\*Regras do time:\*\*\n  - Índices em tabela grande/);
+      const rule = { text: "Índices em tabela grande usam algorithm: :concurrently.", file: "CLAUDE.md", since: "2026-03-02T10:00:00.000Z" };
+      const withRules = renderBrief({ ...brief, predictions: [{ ...brief.predictions[0]!, rules: [rule] }] });
+      assert.match(withRules, /\*\*Regras do time:\*\* este time já escreveu estas regras sobre o tema; confira antes de abrir o PR\.\n  - Índices em tabela grande usam algorithm: :concurrently\. \(`CLAUDE\.md`, desde 02\/03\/2026\)/);
     });
   });
 
@@ -264,7 +373,7 @@ describe("runPreflight", () => {
       await cache.saveClassifications(classifications);
       assert.equal(await main(["preflight", "--repo", "acme/api", "--json"], context), 0);
       const brief = JSON.parse(out.join(""));
-      assert.deepEqual(Object.keys(brief), ["repo", "branch", "headSha", "base", "mergeBase", "since", "until", "history", "cut", "files", "predictions"]);
+      assert.deepEqual(Object.keys(brief), ["repo", "branch", "headSha", "base", "mergeBase", "since", "until", "history", "cut", "files", "teamRules", "predictions"]);
       assert.equal(brief.since, "2026-09-08T00:00:00.000Z", "90 days by default");
       assert.deepEqual(brief.cut, { minLift: 2, minSupport: 3, minPrefixThreads: 10 });
       assert.deepEqual(Object.keys(brief.predictions[0]), ["theme", "description", "grave", "prefix", "files", "share", "lift", "threads", "prefixThreads", "examples", "rules"]);

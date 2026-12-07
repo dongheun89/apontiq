@@ -21,7 +21,10 @@ function prediction(item: PredictedTheme, index: number): string[] {
     `- **Arquivos do diff:** ${code(item.files)}`,
   );
   if (item.rules.length > 0) {
-    out.push("- **Regras do time:**", ...item.rules.map((rule) => `  - ${rule}`));
+    out.push(
+      "- **Regras do time:** este time já escreveu estas regras sobre o tema; confira antes de abrir o PR.",
+      ...item.rules.map((rule) => `  - ${rule.text} (\`${rule.file}\`, desde ${day(rule.since)})`),
+    );
   }
   if (item.examples.length > 0) {
     out.push("- **Comentários passados nesse caminho:**", ...item.examples.flatMap((example) => ["", `  > ${example}`]));
@@ -36,6 +39,11 @@ function nothingPredicted(brief: PreflightBrief): string {
     return "O cache do scan não tem threads classificadas nesta janela, então não há como prever temas. Rode `apontiq scan` sem `--no-classify`, ou aumente `--window`.";
   }
   return `Nenhum tema passa do corte (lift ≥ ${brief.cut.minLift} e pelo menos ${brief.cut.minSupport} threads) para os caminhos deste diff. Não há review previsto: siga o fluxo normal.`;
+}
+
+function unclassifiedRulesNote(brief: PreflightBrief): string[] {
+  if (brief.teamRules.total === 0 || brief.teamRules.classified > 0) return [];
+  return [`O histórico do clone tem ${brief.teamRules.total} Regras do time, mas nenhuma está ligada a um tema ainda. Rode \`apontiq scan\` para classificá-las; o próximo preflight as mostra sob cada tema.`, ""];
 }
 
 /** The Brief in markdown, written to the dev's agent (Claude Code, Codex) before it opens the PR. */
@@ -53,7 +61,7 @@ export function renderBrief(brief: PreflightBrief): string {
   );
 
   if (brief.predictions.length === 0) {
-    out.push(nothingPredicted(brief), "");
+    out.push(nothingPredicted(brief), "", ...unclassifiedRulesNote(brief));
     return out.join("\n");
   }
 
@@ -62,5 +70,6 @@ export function renderBrief(brief: PreflightBrief): string {
     "",
   );
   brief.predictions.forEach((item, index) => out.push(...prediction(item, index)));
+  out.push(...unclassifiedRulesNote(brief));
   return out.join("\n");
 }

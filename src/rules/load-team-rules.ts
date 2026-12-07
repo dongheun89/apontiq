@@ -13,7 +13,7 @@ export type LoadedTeamRules =
 export interface LoadTeamRulesDeps {
   git: Git;
   classifier: RuleClassifier | null;
-  cache: Cache;
+  cache: Pick<Cache, "loadRuleClassifications" | "saveRuleClassifications">;
   log: (line: string) => void;
 }
 

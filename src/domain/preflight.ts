@@ -1,3 +1,5 @@
+import type { ClassifiedTeamRule } from "./team-rules.ts";
+import { rulesForTheme } from "./team-rules.ts";
 import { pathPrefix, pathPriors, type PriorOptions, type ThemedPath } from "./priors.ts";
 import { isGrave, THEMES } from "./taxonomy.ts";
 
@@ -23,8 +25,17 @@ export interface PredictedTheme {
   prefixThreads: number;
   /** Up to two cleaned openings from past threads on this prefix and theme. */
   examples: string[];
-  /** Team rules linked to the theme. Always empty until team rules exist (#18). */
-  rules: string[];
+  /** Regras do time still in force that the scan linked to the theme, oldest first. */
+  rules: PredictedRule[];
+}
+
+export interface PredictedRule {
+  /** Whitespace-collapsed and truncated to `RULE_LENGTH`. */
+  text: string;
+  /** Rules file, relative to the repository root. */
+  file: string;
+  /** When the commit that added the rule landed. */
+  since: string;
 }
 
 /** The Brief, also the `--json` output: keep the shape stable, agents parse it. */
@@ -39,11 +50,14 @@ export interface PreflightBrief {
   history: { pullRequests: number; threads: number; classified: number };
   cut: { minLift: number; minSupport: number; minPrefixThreads: number };
   files: string[];
+  /** Regras do time in force in the git history, and how many of them the scan has already linked to a theme. */
+  teamRules: { total: number; classified: number };
   predictions: PredictedTheme[];
 }
 
 export const MAX_EXAMPLES = 2;
 export const EXAMPLE_LENGTH = 240;
+export const RULE_LENGTH = 300;
 
 const DESCRIPTIONS = new Map(THEMES.map((theme) => [theme.slug, theme.description]));
 
@@ -53,6 +67,7 @@ export function predictReview(
   touchedFiles: readonly string[],
   options: PriorOptions,
   extraGraveThemes: readonly string[] = [],
+  teamRules: readonly ClassifiedTeamRule[] = [],
 ): PredictedTheme[] {
   const filesByPrefix = new Map<string, string[]>();
   for (const file of touchedFiles) {
@@ -74,7 +89,7 @@ export function predictReview(
       threads: prior.threads,
       prefixThreads: prior.prefixThreads,
       examples: examplesFor(threads, prior.prefix, prior.theme, options.depth),
-      rules: [],
+      rules: rulesForTheme(teamRules, prior.theme).map((rule) => ({ text: truncate(rule.text, RULE_LENGTH), file: rule.file, since: rule.addedAt })),
     }))
     .sort((a, b) => b.share - a.share || b.lift - a.lift || a.theme.localeCompare(b.theme));
 }
@@ -110,8 +125,13 @@ export function cleanComment(body: string, max: number = EXAMPLE_LENGTH): string
     .replace(/(?<![\w.])@[A-Za-z0-9-]+/g, "@…")
     .replace(/\s+/g, " ")
     .trim();
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max);
+  return truncate(text, max);
+}
+
+function truncate(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max);
   const space = cut.lastIndexOf(" ");
   return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
