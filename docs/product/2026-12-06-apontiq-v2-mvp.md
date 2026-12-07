@@ -1,7 +1,7 @@
 # Apontiq v2 — desenho do MVP
 
 - **Data:** 2026-12-06
-- **Status:** M1 (`apontiq scan`) implementado. Código v1 removido; as decisões estão na seção 12.
+- **Status:** M1 (`apontiq scan`) implementado. Código v1 removido; as decisões estão na seção 12. O estado em 2026-12-07 está na seção 14.
 - **Substitui:** o Apontiq v1, um visualizador de reviews colados à mão. O v1 continua no histórico do git, até o commit `59a7a35`.
 
 ## 1. Problema
@@ -244,3 +244,38 @@ O M1 vem primeiro porque é o mais barato, não exige instalar nada no GitHub e 
 
 - Sem tag `legacy`: o v1 foi apagado por completo e continua só no histórico do git.
 - `README.md`, `CLAUDE.md` e `AGENTS.md` foram reescritos para o v2.
+
+## 14. Estado em 2026-12-07
+
+As seções acima são o desenho de 2026-12-06 e ficam como estão. Esta seção registra o que saiu dele um dia depois. O uso de cada comando está no [README](../../README.md).
+
+### Entregue, por comando
+
+| Comando | O que saiu |
+|---|---|
+| `apontiq scan` | Fechamento por tipo de revisor, achados graves ignorados, temas, review previsto por caminho, Regras do time com o efeito antes e depois (seção 7), medição do preflight contra a linha de base (seção 6). Classificação pelo `claude -p` ou pelo `codex exec` (`--classifier codex`), as duas pela assinatura. Com isso a fase M1 fica completa, inclusive as regras do time |
+| `apontiq init` | Cria o `.apontiq.json` (não `.apontiq.yml`, como dizem as seções 3.2 e 4), instala a skill do Claude Code e escreve um bloco marcado no AGENTS.md |
+| `apontiq preflight` | Brief com os temas previstos, a probabilidade histórica, exemplos e as Regras do time ligadas ao tema ou que citam um caminho do diff. Cada execução fica registrada no cache para a medição do `scan` |
+| `apontiq status` | Achados e fechamento de um PR, com duplicatas agrupadas e contagens por achado. Grave também quando o bot escreve a severidade mais alta (P0, Critical: [ADR-0007](../adr/0007-severidade-do-bot-como-sinal-de-grave.md)). `--json` estável (`schemaVersion: 2`). `--post` publica o commit status `apontiq/fechamento` pela conta do dev |
+| `apontiq resolve` | Brief com todos os pendentes para o agente do dev |
+| `apontiq reply` | Registra a decisão (`--sha` ou `--refuse`) na thread e avisa quando a thread já não pede resposta |
+| `--run claude\|codex` | No `preflight` e no `resolve`: entrega o brief ao agente, que só edita arquivos ([ADR-0006](../adr/0006-run-so-edita.md)) |
+| GitHub Action | `uses: douglaskurotaki/apontiq@<ref>` publica o `apontiq/fechamento` em cada PR, com cache de classificação e o token da assinatura opcional |
+| Pacote e release | Tarball do `npm pack` com só o build, smoke no CI e workflow de release por tag. O pacote continua privado |
+
+O que mudou em relação ao desenho:
+
+- **Commit status no lugar do check run.** Sem App, o fechamento sai como commit status pela conta do dev ([ADR-0001](../adr/0001-cli-primeiro-sem-app.md)). Não há estado `neutral`: o modo aviso é um status fora da lista de obrigatórios, e o modo bloqueio é marcá-lo como obrigatório na proteção de branch.
+- **A Action antecipa parte do App.** O fechamento em cada PR já roda sem nada na máquina do dev, sem servidor, publicando como `github-actions[bot]`.
+- **O texto dos comentários é tratado como dado não confiável.** O `preflight` e o `resolve` dizem isso ao agente, e o `--run` não pode fazer commit, push nem responder no PR.
+
+### Depende do dono
+
+- **Licença e publicação no npm** ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)). Até lá, a instalação é pela fonte (`npm link`) ou pelo tarball.
+- **Teste de ponta a ponta da Action com o token da assinatura** ([#37](https://github.com/douglaskurotaki/apontiq/issues/37)), no repositório sandbox.
+- **GitHub App e hospedagem** ([#10](https://github.com/douglaskurotaki/apontiq/issues/10)): o desenho das seções 3.1, 4 e 5.2 continua sendo o destino.
+
+### Limites conhecidos
+
+- **Pouco dado de review.** Os repositórios pessoais quase não têm threads, e o sandbox tem três PRs abertos e nenhum mergeado. O `status`, o `resolve`, o `reply` e o `init` foram conferidos ali; os priors por caminho, o efeito das Regras do time e a medição do preflight foram testados com fixtures, e só a classificação do `scan` rodou num repositório grande (o público da seção 5.1). Nada disso foi validado em escala.
+- **Os critérios de pronto da seção 11 ainda não foram medidos.** Rodar num segundo repositório (M1), ver cair a fatia de graves sem decisão (M2), ver os temas previstos caírem (M3) e menos rodadas de review (M4) dependem de uso real ao longo de semanas.

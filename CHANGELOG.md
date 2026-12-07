@@ -23,6 +23,7 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 ### Mudado
 
+- README na ordem do ciclo de um PR (`scan`, `init`, `preflight`, `status`, `resolve`, `reply`), com um "Comece em 5 minutos" no topo e exemplos de saída conferidos com a saída atual; o documento de produto ganha a seção "Estado em 2026-12-07".
 - `apontiq status`: as contagens saem de uma conta só, em que um grupo de duplicatas é um achado no estado do grupo e "decidido" é todo achado que já não pede decisão. O cabeçalho mostra achados e threads (`6 achados em 7 threads: 2 pendentes (1 grave) · 4 decididos (…)`), as seções viram Pendentes e Decididos com as mesmas contagens, e a descrição do `--post` bate com elas.
 - Os ids de achado ganham o prefixo `a-` (`a-f750f21`), para não se confundirem com SHA de commit no `apontiq reply <id> --sha <sha>`. O `reply` aceita também o id sem prefixo, como saía antes.
 - `status --json` e `resolve --json` passam para `schemaVersion: 2`: o `id` traz o prefixo `a-`; no `status`, o `summary` conta achados (`findings` e `byState`) e ganha `threads`, `pending` e `decided`; no `resolve`, cada thread ganha `duplicateOf`.
