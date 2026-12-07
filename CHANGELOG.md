@@ -1,0 +1,17 @@
+# Changelog
+
+Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
+
+## [Não lançado]
+
+### Adicionado
+
+- `apontiq scan`: diagnóstico de review de um repositório a partir dos PRs mergeados, com fechamento dos achados, temas por caminho e classificação das threads (cache fora do repositório).
+- `--classifier codex` no `scan`: classifica pelo Codex CLI (`codex exec`) em vez do Claude Code, com a mesma assinatura e sem créditos de API.
+- Regras do time no diagnóstico: regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico git, ligadas a um tema e com o efeito medido antes e depois.
+- `apontiq preflight`: review previsto para o diff local, com os temas que costumam ser apontados nos caminhos tocados, a probabilidade histórica e exemplos.
+- Medição do preflight no diagnóstico: os temas previstos ainda caem no review? Comparação com a linha de base dos PRs sem preflight.
+- `apontiq status`: lista de achados de um PR e o fechamento, com `--post` para publicar o commit status `apontiq/fechamento`.
+- `apontiq resolve`: brief com os achados pendentes de um PR, para o agente do dev.
+- `apontiq reply`: registra a decisão (SHA ou recusa) na thread de um achado.
+- Pacote npm instalável a partir do tarball de `npm pack`, que contém só o build, e `npm run smoke`, que empacota, instala num projeto temporário e roda `apontiq --help` e `apontiq --version`. O CI executa o smoke em cada mudança. O pacote continua privado.

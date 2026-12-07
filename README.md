@@ -37,6 +37,8 @@ apontiq scan --no-classify            # só o fechamento, sem chamar o classific
 
 Sem build, direto do código: `npm run dev -- scan --repo dono/nome`.
 
+**Instalação a partir do pacote.** O pacote ainda é privado (`private: true`): não está no npm, e a publicação espera a escolha da licença. Dá para gerar o tarball e instalá-lo em outro projeto: `npm run build && npm pack` cria `apontiq-<versão>.tgz`, que contém só o build (`dist/`), o `package.json` e o README, e `npm install ./apontiq-<versão>.tgz` deixa o comando `apontiq` disponível, sem dependências de runtime. `apontiq --version` mostra a versão do pacote instalado. O `npm run smoke` faz esse caminho inteiro num projeto temporário e é um passo do CI. As mudanças ficam no [`CHANGELOG.md`](CHANGELOG.md).
+
 | Opção | Padrão | O que faz |
 |---|---|---|
 | `--repo <dono/nome>` | remote `origin` | Repositório analisado |
@@ -343,6 +345,6 @@ src/
 test/                      um arquivo por área, com fakes de GitHub e do classificador
 ```
 
-Convenções de contribuição: [`AGENTS.md`](AGENTS.md). Arquitetura para agentes: [`CLAUDE.md`](CLAUDE.md). Vocabulário do domínio: [`GLOSSARY.md`](GLOSSARY.md). Decisões: [`docs/adr/`](docs/adr/). O trabalho é planejado em issues do GitHub: specs com o rótulo `spec` e tickets como sub-issues. O CI roda typecheck, testes e build em cada PR.
+Convenções de contribuição: [`AGENTS.md`](AGENTS.md). Arquitetura para agentes: [`CLAUDE.md`](CLAUDE.md). Vocabulário do domínio: [`GLOSSARY.md`](GLOSSARY.md). Decisões: [`docs/adr/`](docs/adr/). O trabalho é planejado em issues do GitHub: specs com o rótulo `spec` e tickets como sub-issues. O CI roda typecheck, testes, build e o smoke do pacote em cada PR.
 
 O código do Apontiq v1 (o visualizador de reviews colados) saiu do repositório e continua no histórico do git, até o commit `59a7a35`.
