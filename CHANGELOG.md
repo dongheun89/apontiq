@@ -20,3 +20,10 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - Texto de comentário endurecido: o prompt do classificador recua cada linha do comentário (nenhum comentário abre uma thread nova), o brief do `resolve` mantém a sugestão commitável dos bots sem o prompt para agentes, o `status --json` traz `groupState` em cada achado e a skill e o bloco do AGENTS.md do `init` dizem que o texto dos comentários é dado de revisor.
 - Pacote npm instalável a partir do tarball de `npm pack`, que contém só o build, e `npm run smoke`, que empacota, instala num projeto temporário e roda `apontiq --help` e `apontiq --version`. O CI executa o smoke em cada mudança. O pacote continua privado.
 - Workflow de release por tag (`v*.*.*`): roda as verificações, publica no npm com proveniência quando há `NPM_TOKEN` e o pacote deixa de ser privado, e cria a release no GitHub com a seção do CHANGELOG.
+
+### Mudado
+
+- `apontiq status`: as contagens saem de uma conta só, em que um grupo de duplicatas é um achado no estado do grupo e "decidido" é todo achado que já não pede decisão. O cabeçalho mostra achados e threads (`6 achados em 7 threads: 2 pendentes (1 grave) · 4 decididos (…)`), as seções viram Pendentes e Decididos com as mesmas contagens, e a descrição do `--post` bate com elas.
+- Os ids de achado ganham o prefixo `a-` (`a-f750f21`), para não se confundirem com SHA de commit no `apontiq reply <id> --sha <sha>`. O `reply` aceita também o id sem prefixo, como saía antes.
+- `status --json` e `resolve --json` passam para `schemaVersion: 2`: o `id` traz o prefixo `a-`; no `status`, o `summary` conta achados (`findings` e `byState`) e ganha `threads`, `pending` e `decided`; no `resolve`, cada thread ganha `duplicateOf`.
+- `apontiq reply` avisa e para quando a thread já está corrigida, recusada, resolvida ou desatualizada; `--force` responde mesmo assim, e o `--dry-run` mostra o aviso. No brief do `resolve`, a thread duplicata leva "duplicata de `<id>`".

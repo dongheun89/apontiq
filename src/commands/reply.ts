@@ -1,11 +1,14 @@
 import { parseArgs } from "node:util";
+import { classifyWithCache } from "../classify/cached.ts";
 import { findingShortId } from "../domain/finding.ts";
-import { findThread, matchPrCommit, replyBody, type Decision } from "../domain/reply.ts";
-import type { RepoRef } from "../domain/types.ts";
+import { findThread, matchPrCommit, replyBody, replyWarnings, type Decision } from "../domain/reply.ts";
+import type { Classification, PullRequest, RepoRef } from "../domain/types.ts";
 import type { GraphQL } from "../github/graphql.ts";
 import { fetchPullRequest } from "../github/pull-requests.ts";
 import { formatRepo } from "../github/repo.ts";
 import { replyToThread } from "../github/reply.ts";
+import { buildStatusReport } from "../report/status.ts";
+import { cacheDir, createCache, type Cache } from "../store/cache.ts";
 import { resolvePullRequestNumber, resolveRepo, type Command } from "./command.ts";
 
 export interface ReplyOptions {
@@ -15,11 +18,15 @@ export interface ReplyOptions {
   decision: Decision;
   message?: string;
   dryRun: boolean;
+  /** Reply even when `replyWarnings` says the thread needs none. */
+  force?: boolean;
 }
 
 export interface ReplyDeps {
   graphql: GraphQL;
   log: (message: string) => void;
+  /** Cached classifications, read only, for the verdict of replies without a SHA. reply never calls the classifier. */
+  cache?: Cache;
 }
 
 export interface ReplyResult {
@@ -28,9 +35,20 @@ export interface ReplyResult {
   body: string;
   /** null on `--dry-run`. */
   url: string | null;
+  /** From `replyWarnings`; a non-empty list on a real reply means `--force` was given. */
+  warnings: string[];
 }
 
 const SEE_IDS = "Veja os ids com `apontiq status`.";
+
+/** The thread's state as `status` would show it, from mechanical signals plus whatever the cache already has. */
+async function statusOf(pr: PullRequest, repo: string, threadId: string, cache: Cache | undefined) {
+  const classifications: Map<string, Classification> = cache
+    ? (await classifyWithCache([pr], { classifier: null, cache, batchSize: 1, concurrency: 1, reclassify: false, log: () => {} })).classifications
+    : new Map();
+  const report = buildStatusReport({ repo, pr, classifications, classifiers: [] });
+  return report.findings.find((finding) => finding.threadId === threadId)!;
+}
 
 export async function runReply(options: ReplyOptions, deps: ReplyDeps): Promise<ReplyResult> {
   const repo = formatRepo(options.repo);
@@ -58,12 +76,17 @@ export async function runReply(options: ReplyOptions, deps: ReplyDeps): Promise<
   const { thread } = lookup;
   const body = replyBody(decision, options.message);
   const findingId = findingShortId(thread.id);
+  const warnings = replyWarnings(await statusOf(pr, repo, thread.id, deps.cache));
+  const warning = warnings.join(" ");
   if (options.dryRun) {
+    if (warning) deps.log(options.force ? warning : `${warning} Sem --force, o reply não seria publicado.`);
     deps.log(`[dry-run] Responderia ao achado ${findingId} (${thread.path}) do PR #${pr.number}:`);
-    return { threadId: thread.id, findingId, body, url: null };
+    return { threadId: thread.id, findingId, body, url: null, warnings };
   }
+  if (warning && !options.force) throw new Error(`${warning} Para responder mesmo assim, use --force.`);
+  if (warning) deps.log(`${warning} Respondendo mesmo assim (--force).`);
   const url = await replyToThread(deps.graphql, thread.id, body);
-  return { threadId: thread.id, findingId, body, url };
+  return { threadId: thread.id, findingId, body, url, warnings };
 }
 
 const HELP = `apontiq reply: registra a decisão sobre um achado na thread do PR
@@ -75,13 +98,16 @@ resolve a thread.
   apontiq reply <id> --sha <sha>
   apontiq reply <id> --refuse "<motivo>"
 
-  <id>                 id de 7 caracteres que o status mostra, ou o id completo da thread
+  <id>                 id que o status mostra (a-f750f21; aceita também sem o a-),
+                       ou o id completo da thread
   --sha <sha>          commit do PR que corrige o achado (7 a 40 caracteres)
   --refuse <motivo>    por que você não vai aplicar
   --message <texto>    texto extra depois da frase padrão
   --pr <n>             número do PR (padrão: PR aberto da branch atual)
   --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
-  --dry-run            mostra a resposta e o alvo sem publicar
+  --force              responde mesmo numa thread que já está corrigida, recusada,
+                       resolvida ou desatualizada (sem --force, o comando avisa e para)
+  --dry-run            mostra a resposta, o alvo e o aviso, sem publicar
 `;
 
 export const replyCommand: Command = {
@@ -99,6 +125,7 @@ export const replyCommand: Command = {
         pr: { type: "string" },
         repo: { type: "string" },
         "dry-run": { type: "boolean", default: false },
+        force: { type: "boolean", default: false },
       },
     });
     if (positionals.length !== 1) throw new Error(`Passe o id do achado. ${SEE_IDS}`);
@@ -112,8 +139,8 @@ export const replyCommand: Command = {
     const repo = await resolveRepo(values.repo, context);
     const number = await resolvePullRequestNumber(values.pr, repo, context, "Passe --pr <número>.");
     const result = await runReply(
-      { repo, number, id: positionals[0]!, decision, message: values.message, dryRun: values["dry-run"] },
-      { graphql: await context.graphql(), log: context.log },
+      { repo, number, id: positionals[0]!, decision, message: values.message, dryRun: values["dry-run"], force: values.force },
+      { graphql: await context.graphql(), log: context.log, cache: createCache(cacheDir(repo, context.env)) },
     );
     context.stdout(result.url ? `${result.url}\n` : `${result.body}\n`);
   },

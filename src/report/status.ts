@@ -1,5 +1,6 @@
 import { reviewerKind } from "../domain/closure.ts";
 import {
+  countFindings,
   FINDING_STATES,
   findingShortId,
   findingStateOf,
@@ -7,17 +8,19 @@ import {
   groupDuplicates,
   groupStateOf,
   needsDecision,
+  type FindingCounts,
   type FindingState,
 } from "../domain/finding.ts";
 import { isGrave } from "../domain/taxonomy.ts";
 import type { Classification, PullRequest, PullRequestState, ReplyVerdict, ReviewerKind } from "../domain/types.ts";
 
 /**
- * One finding of `apontiq status --json`. The shape is a contract: `--post`,
- * `resolve` and `reply` read it. Add fields; never rename or drop one.
+ * One thread of `apontiq status --json` (a duplicate group is one finding with
+ * several threads). The shape is a contract: `--post`, `resolve` and `reply`
+ * read it. Add fields; never rename or drop one within a `schemaVersion`.
  */
 export interface StatusFinding {
-  /** Short id for humans and `apontiq reply <id>`, derived from `threadId`. */
+  /** Short id for humans and `apontiq reply <id>`, derived from `threadId`: `a-` plus 7 hex chars. */
   id: string;
   /** GitHub node id of the review thread. */
   threadId: string;
@@ -43,8 +46,9 @@ export interface StatusFinding {
   groupState: FindingState;
 }
 
+/** v2: `id` carries the `a-` prefix, and `summary` counts findings (a duplicate group is one) apart from threads. */
 export interface StatusReport {
-  schemaVersion: 1;
+  schemaVersion: 2;
   repo: string;
   pullRequest: {
     number: number;
@@ -55,14 +59,10 @@ export interface StatusReport {
     headSha: string;
   };
   classifiers: string[];
-  summary: {
-    findings: number;
+  /** `countFindings` of the threads, plus how many threads have a theme. */
+  summary: FindingCounts & {
+    /** Threads with a classification. */
     classified: number;
-    byState: Record<FindingState, number>;
-    /** Grave findings still without a decision: `pendente`, or `ignorado` after the merge. */
-    gravePending: number;
-    /** Groups with two findings or more. */
-    duplicateGroups: number;
   };
   /** Groups that need a decision first, graves on top; a group's members follow its leader. */
   findings: StatusFinding[];
@@ -141,21 +141,15 @@ export function buildStatusReport(input: {
     return group.map((finding, index) => ({ ...finding, duplicateOf: index === 0 ? null : group[0]!.id, groupState }));
   });
 
-  const byState = Object.fromEntries(FINDING_STATES.map((state) => [state, 0])) as Record<FindingState, number>;
-  for (const finding of findings) byState[finding.state] += 1;
-
   const { pr } = input;
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     repo: input.repo,
     pullRequest: { number: pr.number, title: pr.title, url: pr.url, state: pr.state, author: pr.author, headSha: pr.headSha },
     classifiers: input.classifiers,
     summary: {
-      findings: findings.length,
+      ...countFindings(ordered),
       classified: findings.filter((finding) => finding.theme !== null).length,
-      byState,
-      gravePending: findings.filter((finding) => finding.grave && needsDecision(finding.state)).length,
-      duplicateGroups: groups.filter((group) => group.length > 1).length,
     },
     findings: ordered,
   };

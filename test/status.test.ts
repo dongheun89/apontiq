@@ -99,18 +99,17 @@ describe("runStatus", () => {
       assert.equal(report.repo, "acme/api");
       assert.equal(report.pullRequest.number, 7);
       assert.equal(report.pullRequest.state, "OPEN");
-      assert.deepEqual(report.summary.byState, {
-        pendente: 4,
-        ignorado: 0,
-        corrigido: 1,
-        recusado: 0,
-        resolvido_sem_registro: 1,
-        alterado_sem_registro: 1,
+      // The three tenant threads are one finding, pending while two of them are.
+      assert.deepEqual(report.summary, {
+        threads: 7,
+        findings: 5,
+        classified: 7,
+        byState: { pendente: 3, ignorado: 0, corrigido: 1, recusado: 0, resolvido_sem_registro: 1, alterado_sem_registro: 0 },
+        pending: 3,
+        decided: 2,
+        gravePending: 2,
+        duplicateGroups: 1,
       });
-      assert.equal(report.summary.findings, 7);
-      assert.equal(report.summary.classified, 7);
-      assert.equal(report.summary.gravePending, 3, "two tenant threads plus sem-teto, grave by .apontiq.json");
-      assert.equal(report.summary.duplicateGroups, 1);
 
       assert.deepEqual(
         report.findings.map((finding) => finding.threadId),
@@ -169,8 +168,9 @@ describe("runStatus", () => {
       const logs: string[] = [];
       const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(merged), classifier: fakeClassifier([]), cache: createCache(dir), log: (line) => logs.push(line) });
       assert.equal(report.summary.byState.pendente, 0);
-      assert.equal(report.summary.byState.ignorado, 4);
-      assert.equal(report.summary.gravePending, 3);
+      assert.equal(report.summary.byState.ignorado, 3);
+      assert.equal(report.summary.pending, 3);
+      assert.equal(report.summary.gravePending, 2);
       assert.match(logs.join("\n"), /PR #7 está mergeado/);
     });
   });
@@ -184,11 +184,10 @@ describe("renderStatusMarkdown", () => {
       const lines = markdown.split("\n");
 
       assert.equal(lines[0], "# Achados do PR #7: PR 7");
-      assert.match(markdown, /7 achados: 4 pendentes \(3 graves\) · 1 corrigido · 1 resolvido sem registro · 1 alterado sem registro/);
-      assert.match(markdown, /1 grupo de duplicatas/);
+      assert.equal(lines[4], "5 achados em 7 threads: 3 pendentes (2 graves) · 2 decididos (1 corrigido, 1 resolvido sem registro) · 1 grupo de duplicatas");
 
-      const pending = markdown.indexOf("## Pendentes (4)");
-      const decided = markdown.indexOf("## Com decisão ou sinal (2)");
+      const pending = markdown.indexOf("## Pendentes (3)");
+      const decided = markdown.indexOf("## Decididos (2)");
       assert.ok(pending > 0 && decided > pending);
 
       const tenant = `[${findingShortId("T_TENANT_DUP")}](https://github.com/acme/api/pull/1#T_TENANT_DUP)`;
@@ -247,20 +246,23 @@ describe("renderStatusMarkdown", () => {
       for (const finding of report.findings.filter((f) => f.duplicateOf === null && f.id !== leader.id)) {
         assert.equal(finding.groupState, finding.state, "a finding on its own is its own group");
       }
-      assert.equal(JSON.parse(JSON.stringify(report)).schemaVersion, 1);
+      assert.equal(JSON.parse(JSON.stringify(report)).schemaVersion, 2);
     });
   });
 
   it("says so when the PR has no findings", () => {
     const empty = renderStatusMarkdown({
-      schemaVersion: 1,
+      schemaVersion: 2,
       repo: "acme/api",
       pullRequest: { number: 3, title: "t", url: "u", state: "OPEN", author: "ana", headSha: SHA },
       classifiers: [],
       summary: {
+        threads: 0,
         findings: 0,
         classified: 0,
         byState: { pendente: 0, ignorado: 0, corrigido: 0, recusado: 0, resolvido_sem_registro: 0, alterado_sem_registro: 0 },
+        pending: 0,
+        decided: 0,
         gravePending: 0,
         duplicateGroups: 0,
       },
@@ -287,8 +289,9 @@ describe("apontiq status (CLI)", () => {
       const ctx = context(dir, fakeGraphQL(openPr()));
       assert.equal(await main(["status", "7", "--repo", "acme/api", "--no-classify", "--json"], ctx), 0, ctx.logs.join("\n"));
       const report = JSON.parse(ctx.out.join(""));
-      assert.equal(report.schemaVersion, 1);
+      assert.equal(report.schemaVersion, 2);
       assert.equal(report.pullRequest.number, 7);
+      assert.match(report.findings[0].id, /^a-[0-9a-f]{7}$/);
       assert.equal(report.findings.length, 7);
     });
   });
@@ -384,6 +387,26 @@ describe("apontiq status --post", () => {
         },
       ]);
       assert.match(ctx.out.join(""), /Status publicado em a1b2c3d: apontiq\/fechamento · failure · 1 grave pendente · 3 pendentes · 2 decididos/);
+    });
+  });
+
+  it("counts the same in the header, the sections, --json and the --post description", async () => {
+    await withCacheDir(async (dir) => {
+      await createCache(join(dir, "acme", "api")).saveClassifications(
+        Object.fromEntries(Object.entries(THEMES).map(([id, c]) => [id, { ...c, classifier: "fake:model", taxonomyVersion: TAXONOMY_VERSION, classifiedAt: "2026-12-01T00:00:00Z" }])),
+      );
+      const markdown = postContext(dir, openPr(), []);
+      assert.equal(await main([...ARGS, "--dry-run"], markdown), 0, markdown.logs.join("\n"));
+      const out = markdown.out.join("");
+      assert.match(out, /\n5 achados em 7 threads: 3 pendentes \(1 grave\) · 2 decididos \(1 corrigido, 1 resolvido sem registro\) · 1 grupo de duplicatas\n/);
+      assert.match(out, /\n## Pendentes \(3\)\n/);
+      assert.match(out, /\n## Decididos \(2\)\n/);
+      assert.match(out, /apontiq\/fechamento · failure · 1 grave pendente · 3 pendentes · 2 decididos/);
+
+      const json = postContext(dir, openPr(), []);
+      assert.equal(await main([...ARGS, "--dry-run", "--json"], json), 0, json.logs.join("\n"));
+      const { summary } = JSON.parse(json.out.join(""));
+      assert.deepEqual([summary.findings, summary.pending, summary.decided, summary.gravePending], [5, 3, 2, 1]);
     });
   });
 

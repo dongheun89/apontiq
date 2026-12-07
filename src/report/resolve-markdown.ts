@@ -15,7 +15,8 @@ function where(path: string, entry: ResolveThread): string {
 
 function thread(path: string, entry: ResolveThread): string[] {
   const quoted = entry.comment ? entry.comment.split("\n").map((line) => (line ? `  > ${line}` : "  >")) : ["  > _sem texto_"];
-  return [`- [${entry.id}](${entry.url}) · ${where(path, entry)} · ${entry.reviewer} (${KIND_LABEL[entry.reviewerKind]})`, "", ...quoted, ""];
+  const duplicate = entry.duplicateOf === null ? "" : ` · duplicata de ${entry.duplicateOf}`;
+  return [`- [${entry.id}](${entry.url}) · ${where(path, entry)} · ${entry.reviewer} (${KIND_LABEL[entry.reviewerKind]})${duplicate}`, "", ...quoted, ""];
 }
 
 function item(index: number, entry: ResolveItem): string[] {

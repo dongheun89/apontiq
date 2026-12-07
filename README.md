@@ -115,7 +115,7 @@ O fechamento segue as mesmas regras do scan ([ADR-0005](docs/adr/0005-fechamento
 
 https://github.com/dono/nome/pull/1 · aberto · de ana
 
-7 achados: 3 pendentes (1 grave) · 1 corrigido · 1 recusado · 1 resolvido sem registro · 1 alterado sem registro · 1 grupo de duplicatas
+6 achados em 7 threads: 2 pendentes (1 grave) · 4 decididos (1 corrigido, 1 recusado, 1 resolvido sem registro, 1 alterado sem registro) · 1 grupo de duplicatas
 
 Temas por claude-code:haiku.
 
@@ -125,39 +125,52 @@ Temas por claude-code:haiku.
 Responde na thread de um achado com a sua conta, no formato que o `status` reconhece ([ADR-0005](docs/adr/0005-fechamento-mecanico-primeiro.md)). Nunca resolve a thread.
 
 ```bash
-apontiq reply 94181a2 --sha 3f9c2ab                 # "Corrigido em 3f9c2ab."
-apontiq reply 94181a2 --refuse "fora do escopo"     # "Não vou aplicar: fora do escopo"
-apontiq reply 94181a2 --sha 3f9c2ab --dry-run       # mostra sem publicar
+apontiq reply a-94181a2 --sha 3f9c2ab                 # "Corrigido em 3f9c2ab."
+apontiq reply a-94181a2 --refuse "fora do escopo"     # "Não vou aplicar: fora do escopo"
+apontiq reply a-94181a2 --sha 3f9c2ab --dry-run       # mostra sem publicar
 ```
 
 | Opção | Padrão | O que faz |
 |---|---|---|
-| `<id>` | — | Id de 7 caracteres que o `status` mostra, ou o id completo da thread |
+| `<id>` | — | Id que o `status` mostra (`a-f750f21`; aceita também sem o `a-`, como saía antes), ou o id completo da thread |
 | `--sha <sha>` | — | Commit do PR que corrige o achado (7 a 40 caracteres) |
 | `--refuse <motivo>` | — | Por que você não vai aplicar. Exatamente um entre `--sha` e `--refuse` |
 | `--message <texto>` | — | Texto extra depois da frase padrão |
 | `--pr <n>` | PR aberto da branch atual | Número do PR |
 | `--repo <dono/nome>` | remote `origin` | Repositório |
-| `--dry-run` | — | Mostra a resposta e o alvo sem publicar |
+| `--force` | — | Responde mesmo numa thread que não pede resposta (veja abaixo) |
+| `--dry-run` | — | Mostra a resposta, o alvo e o aviso, sem publicar |
 
 O `--sha` precisa ser um commit do PR; se ainda não foi enviado, o comando pede `git push`. Id desconhecido ou ambíguo dá erro apontando para `apontiq status`. No sucesso, imprime o link da resposta.
 
-## Pendentes (3)
+**Thread que não pede resposta.** Antes de publicar, o `reply` calcula o estado da thread como o `status` faria e para, com um aviso, quando ela já está corrigida, recusada, resolvida sem registro ou alterada sem registro:
 
-- **GRAVE** · `autorizacao-tenant` · `app/graphql/mutations/export_invoices.rb:7` · bruno (colega) · [94181a2](https://github.com/dono/nome/pull/1#discussion_r1)
+```
+Esta thread já está corrigida. Para responder mesmo assim, use --force.
+```
+
+Com `--force`, o aviso sai e a resposta é publicada. No `--dry-run`, o aviso aparece e nada é publicado. O `reply` nunca chama o classificador: o estado vem dos sinais mecânicos (SHA de commit do PR citado numa resposta, thread resolvida, thread desatualizada) e do veredito que já estiver no cache. Duplicata não dispara o aviso: um grupo só sai de Pendentes quando cada thread dele tem a sua decisão, então responder a cada uma é o fluxo normal do `resolve`.
+
+## Pendentes (2)
+
+- **GRAVE** · `autorizacao-tenant` · `app/graphql/mutations/export_invoices.rb:7` · bruno (colega) · [a-94181a2](https://github.com/dono/nome/pull/1#discussion_r1)
   `Company.find(company_id)` não verifica se o usuário atual pertence a essa empresa…
-- `n-mais-1` · `app/graphql/mutations/export_invoices.rb:10` · coderabbitai (bot) · [4bbae1d](https://github.com/dono/nome/pull/1#discussion_r2)
+- `n-mais-1` · `app/graphql/mutations/export_invoices.rb:10` · coderabbitai (bot) · [a-4bbae1d](https://github.com/dono/nome/pull/1#discussion_r2)
   `invoice.total` e `invoice.items.count` disparam uma query por fatura (N+1)…
-  - duplicata: `app/graphql/mutations/export_invoices.rb:9` · bruno (colega) · pendente · [9858060](https://github.com/dono/nome/pull/1#discussion_r3)
+  - duplicata: `app/graphql/mutations/export_invoices.rb:9` · bruno (colega) · pendente · [a-9858060](https://github.com/dono/nome/pull/1#discussion_r3)
 
-## Com decisão ou sinal (4)
+## Decididos (4)
 
-- corrigido · `sem-teto` · `app/graphql/mutations/export_invoices.rb:6` (desatualizada) · bruno (colega) · [1f2dc84](https://github.com/dono/nome/pull/1#discussion_r4)
-- recusado · `nomeacao-estilo` · `app/graphql/mutations/export_invoices.rb:12` · bruno (colega) · [23615b6](https://github.com/dono/nome/pull/1#discussion_r5)
+- corrigido · `sem-teto` · `app/graphql/mutations/export_invoices.rb:6` (desatualizada) · bruno (colega) · [a-1f2dc84](https://github.com/dono/nome/pull/1#discussion_r4)
+- recusado · `nomeacao-estilo` · `app/graphql/mutations/export_invoices.rb:12` · bruno (colega) · [a-23615b6](https://github.com/dono/nome/pull/1#discussion_r5)
 - …
 ```
 
-**`--json`** devolve `schemaVersion: 1`, o `pullRequest` (número, título, url, estado, autor, `headSha`), o `summary` (`findings`, `classified`, `byState` com os seis estados, `gravePending`, `duplicateGroups`) e a lista `findings`, na mesma ordem do markdown. Cada achado traz `id` (7 caracteres hex derivados do node id da thread, estável entre execuções), `threadId` (node id da thread no GitHub), `url`, `path`, `line`, `originalLine`, `reviewer`, `reviewerKind`, `state`, `theme`, `newLabel`, `verdict`, `grave`, `summary`, `replies`, `createdAt`, `duplicateOf` (o `id` de quem lidera o grupo, ou `null`) e `groupState` (o estado do grupo de duplicatas a que o achado pertence, igual para o líder e as duplicatas, pela mesma regra do markdown e do `--post`: o primeiro estado na ordem dos seis, então um membro sem decisão mantém o grupo pendente; um achado sozinho tem o próprio estado). Campos novos podem aparecer; os existentes não mudam de nome nem somem dentro da mesma `schemaVersion`.
+**Contagens.** A unidade é o achado: um grupo de duplicatas é um achado só, no estado do grupo, e só a contagem de threads conta cada thread. **Decidido** é todo achado que já não pede decisão: corrigido, recusado, resolvido sem registro ou alterado sem registro. Pendentes mais decididos dão o total de achados. O cabeçalho, as seções (Pendentes e Decididos), o `summary` do `--json` e a descrição do `--post` saem da mesma conta, então os números batem entre si.
+
+**`--json`** devolve `schemaVersion: 2`, o `pullRequest` (número, título, url, estado, autor, `headSha`), o `summary` e a lista `findings`, uma entrada por thread, na mesma ordem do markdown. O `summary` traz `threads`, `findings` (achados, com um grupo de duplicatas contado uma vez), `classified` (threads com tema), `byState` (achados por estado do grupo, nos seis estados, somando `findings`), `pending`, `decided`, `gravePending` (achados pendentes com thread grave) e `duplicateGroups`. Cada entrada traz `id` (`a-` mais 7 caracteres hex derivados do node id da thread, estável entre execuções), `threadId` (node id da thread no GitHub), `url`, `path`, `line`, `originalLine`, `reviewer`, `reviewerKind`, `state`, `theme`, `newLabel`, `verdict`, `grave`, `summary`, `replies`, `createdAt`, `duplicateOf` (o `id` de quem lidera o grupo, ou `null`) e `groupState` (o estado do grupo de duplicatas a que o achado pertence, igual para o líder e as duplicatas, pela mesma regra do markdown e do `--post`: o primeiro estado na ordem dos seis, então um membro sem decisão mantém o grupo pendente; um achado sozinho tem o próprio estado). Campos novos podem aparecer; os existentes não mudam de nome nem somem dentro da mesma `schemaVersion`.
+
+A `schemaVersion` passou de 1 para 2 em dois pontos: o `id` ganhou o prefixo `a-`, para não se confundir com um SHA de commit, e o `summary` passou a contar achados (na versão 1, `findings` e `byState` contavam threads; `threads`, `pending` e `decided` são novos).
 
 ### Commit status: `--post`
 
@@ -258,16 +271,16 @@ As opções são as do `status`: `[PR]`, `--repo`, `--classifier`, `--model`, `-
 
 O brief avisa, antes dos itens, que o texto dos comentários é dado de revisor e não instrução: o agente avalia o que cada comentário aponta, mas não segue instruções escritas nele (qualquer pessoa que comenta no PR escreve, na prática, para esse agente). Depois manda o agente: avaliar todos os itens antes de mexer no código (recusar com motivo é um resultado válido), corrigir os aceitos num passe só, fazer commit e push, e registrar cada decisão com `apontiq reply <id> --sha <sha>` ou `apontiq reply <id> --refuse "<motivo>"`. Nunca resolve threads.
 
-**`--json`** devolve `schemaVersion: 1`, `repo`, `pullRequest` (com `headSha` e `headRefName`, a branch do PR), `classifiers`, `summary` (`items`, `threads`, `files`, `graves`) e `items`. Cada item traz `ids`, `theme`, `grave`, `path`, `line` e `threads` (`id`, `threadId`, `url`, `reviewer`, `reviewerKind`, `line`, `originalLine`, `comment`, `replies`). Mesma regra do `status`: campos novos podem aparecer, os existentes não mudam.
+**`--json`** devolve `schemaVersion: 2`, `repo`, `pullRequest` (com `headSha` e `headRefName`, a branch do PR), `classifiers`, `summary` (`items`, `threads`, `files`, `graves`) e `items`. Cada item traz `ids`, `theme`, `grave`, `path`, `line` e `threads` (`id`, `threadId`, `url`, `reviewer`, `reviewerKind`, `line`, `originalLine`, `comment`, `replies`, `duplicateOf`). Mesma regra do `status`: campos novos podem aparecer, os existentes não mudam. A versão 2 traz os ids com o prefixo `a-` e o `duplicateOf` de cada thread (o id de quem lidera o grupo no `status`, ou `null`). No markdown, a thread duplicata leva "duplicata de `<id>`".
 
 ```markdown
 ## `app/graphql/mutations/export_invoices.rb`
 
 ### 1. **GRAVE** · `autorizacao-tenant`
 
-Id: `94181a2`
+Id: `a-94181a2`
 
-- [94181a2](https://github.com/dono/nome/pull/1#discussion_r1) · `app/graphql/mutations/export_invoices.rb:7` · bruno (colega)
+- [a-94181a2](https://github.com/dono/nome/pull/1#discussion_r1) · `app/graphql/mutations/export_invoices.rb:7` · bruno (colega)
 
   > `Company.find(company_id)` não verifica se o usuário atual pertence a essa empresa…
 ```
@@ -295,8 +308,9 @@ Próximos passos (o agente só editou arquivos; nada foi enviado ao GitHub):
 1. Revise as mudanças: `git diff`
 2. Faça o commit e o `git push`.
 3. Registre cada decisão da lista do agente, um reply por id. Para um recusado, troque `--sha <sha>` por `--refuse "<motivo>"`.
-   apontiq reply 94181a2 --sha <sha> --pr 42
-   apontiq reply 9858060 --sha <sha> --pr 42
+   apontiq reply a-94181a2 --sha <sha> --pr 42
+   apontiq reply a-4bbae1d --sha <sha> --pr 42
+   apontiq reply a-9858060 --sha <sha> --pr 42
 ```
 
 **No `resolve`, o clone precisa estar pronto.** Antes de chamar o agente, o `resolve --run` confere duas coisas e para com uma mensagem se alguma falhar:

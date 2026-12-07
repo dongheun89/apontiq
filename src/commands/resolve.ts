@@ -55,7 +55,7 @@ Não resolve threads. Um PR mergeado não tem o que resolver.
   --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);
                        no codex é opcional (padrão: o do próprio codex)
   --no-classify        só o fechamento mecânico e o cache, sem chamar o classificador
-  --json               saída em JSON (formato estável, schemaVersion 1)
+  --json               saída em JSON (formato estável, schemaVersion 2)
   --run [claude|codex] entrega o brief ao agente (claude -p ou codex exec), que
                        só edita os arquivos; commit, push e os \`apontiq reply\`
                        ficam com você, e o comando imprime os próximos passos

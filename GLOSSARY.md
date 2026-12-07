@@ -9,8 +9,11 @@ Conversa ancorada numa linha do diff de um PR, formada por um comentário de abe
 _Avoid_: comentário, que pode ser tanto a abertura quanto a thread inteira
 
 **Achado**:
-O que uma thread aponta, tratado como algo que pede uma decisão. Cada thread de review é um achado.
+O que uma thread aponta, tratado como algo que pede uma decisão. Em geral, uma thread é um achado; as duplicatas de um PR apontam o mesmo achado, então um grupo de duplicatas é um achado só, no estado do grupo. As contagens do `status` são de achados; quando contam threads, dizem "threads".
 _Avoid_: finding, apontamento, issue
+
+**Id do achado**:
+O que se digita no `apontiq reply`: `a-` mais 7 caracteres hexadecimais derivados da thread (`a-f750f21`). Cada thread tem o seu, inclusive as duplicatas. O prefixo existe para o id nunca se confundir com um SHA de commit.
 
 **Revisor**:
 Quem abriu a thread. Há três tipos: bot, colega e o próprio autor do PR.
@@ -71,8 +74,12 @@ Achado que chegou ao merge ainda pendente.
 **Decisão registrada**:
 Corrigido ou recusado: a própria thread diz o que foi feito.
 
+**Decidido**:
+Achado que já não pede decisão: corrigido, recusado, resolvido sem registro ou alterado sem registro. Todo achado é pendente (ignorado, depois do merge) ou decidido.
+_Avoid_: com decisão ou sinal, fechado
+
 **Duplicata**:
-Achado do mesmo PR que aponta a mesma coisa que outro, em geral vindo de outro revisor.
+Thread do mesmo PR que aponta a mesma coisa que outra, em geral vinda de outro revisor. As duplicatas formam um grupo, liderado pela thread mais antiga, e o grupo conta como um achado.
 
 ## Previsão
 

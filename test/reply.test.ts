@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { runReply, type ReplyOptions } from "../src/commands/reply.ts";
 import { closureOf } from "../src/domain/closure.ts";
@@ -6,8 +9,9 @@ import { findingShortId } from "../src/domain/finding.ts";
 import { findThread, matchPrCommit, replyBody } from "../src/domain/reply.ts";
 import type { GraphQL } from "../src/github/graphql.ts";
 import { main } from "../src/main.ts";
-import { comment, thread, fakeContext } from "./fixtures.ts";
-import { prNode, threadNode } from "./fixtures.ts";
+import { TAXONOMY_VERSION } from "../src/domain/taxonomy.ts";
+import { createCache } from "../src/store/cache.ts";
+import { comment, fakeContext, prNode, thread, threadNode } from "./fixtures.ts";
 
 const REPO = { owner: "acme", name: "api" };
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
@@ -99,6 +103,14 @@ describe("findThread", () => {
     assert.deepEqual(findThread(threads, "T_A"), { kind: "found", thread: threads[0] });
   });
 
+  it("accepts the short id with or without the a- prefix, in any case", () => {
+    const id = findingShortId("T_B");
+    assert.match(id, /^a-[0-9a-f]{7}$/);
+    assert.deepEqual(findThread(threads, id.slice(2)), { kind: "found", thread: threads[1] }, "the id of older versions");
+    assert.deepEqual(findThread(threads, id.toUpperCase()), { kind: "found", thread: threads[1] });
+    assert.equal(findThread(threads, `b-${id.slice(2)}`).kind, "unknown");
+  });
+
   it("reports ambiguity when two threads share a short id", () => {
     const twin = [threads[0]!, { ...threads[0]!, id: "T_A" }];
     const lookup = findThread(twin, findingShortId("T_A"));
@@ -106,7 +118,7 @@ describe("findThread", () => {
   });
 
   it("does not match prefixes shorter than the short id", () => {
-    assert.equal(findThread(threads, findingShortId("T_A").slice(0, 4)).kind, "unknown");
+    assert.equal(findThread(threads, findingShortId("T_A").slice(0, 6)).kind, "unknown");
   });
 });
 
@@ -129,7 +141,7 @@ describe("matchPrCommit and replyBody", () => {
 
 describe("apontiq reply (CLI)", () => {
   function context(graphql: GraphQL) {
-    return fakeContext({ graphql: async () => graphql });
+    return fakeContext({ graphql: async () => graphql, env: { APONTIQ_CACHE_DIR: join(tmpdir(), "apontiq-reply-none") } });
   }
 
   it("prints the reply URL after posting", async () => {
@@ -159,5 +171,98 @@ describe("apontiq reply (CLI)", () => {
     assert.equal(await main(["reply", "T_ONE", "--pr", "7", "--repo", "acme/api"], ctx), 1);
     assert.match(ctx.logs.join("\n"), /exatamente um entre --sha/);
     assert.equal(await main(["reply", "T_ONE", "--sha", "abcdef1", "--refuse", "x", "--pr", "7", "--repo", "acme/api"], ctx), 1);
+  });
+});
+
+describe("runReply on a thread that needs no reply", () => {
+  /** PR #8, open: a thread fixed by a cited SHA, a resolved one, a pending one, and a duplicate pair. */
+  function guardedGraphQL(calls: Call[]): GraphQL {
+    const placed = (id: string, bodies: Array<[string, string, string?]>, line: number, createdAt: string, flags: Record<string, unknown> = {}) => {
+      const node = threadNode(id, bodies);
+      return {
+        ...node,
+        path: "app/billing.rb",
+        line,
+        originalLine: line,
+        ...flags,
+        comments: { nodes: node.comments.nodes.map((c, i) => ({ ...c, createdAt: i === 0 ? createdAt : c.createdAt })) },
+      };
+    };
+    const node = prNode(8, "2026-12-01T00:00:00Z", [
+      placed("T_FIXED", [["coderabbitai", "**N+1**", "Bot"], ["ana", `Corrigido em ${SHA.slice(0, 7)}.`]], 100, "2026-12-01T01:00:00Z"),
+      placed("T_RESOLVED", [["bruno", "log faltando"]], 200, "2026-12-01T01:00:00Z", { isResolved: true }),
+      placed("T_OPEN", [["bruno", "sem limite"]], 300, "2026-12-01T01:00:00Z"),
+      placed("T_LEAD", [["bruno", "vaza tenant"]], 400, "2026-12-01T01:00:00Z"),
+      placed("T_DUP", [["coderabbitai", "**Escopo de tenant**", "Bot"]], 404, "2026-12-01T02:00:00Z"),
+    ]);
+    return (async (query: string, variables: Record<string, unknown>) => {
+      calls.push({ query, variables });
+      if (query.includes("addPullRequestReviewThreadReply")) return { addPullRequestReviewThreadReply: { comment: { url: REPLY_URL } } };
+      return { repository: { pullRequest: { ...node, state: "OPEN", mergedAt: null } } };
+    }) as GraphQL;
+  }
+
+  async function withThemes(fn: (cache: ReturnType<typeof createCache>) => Promise<void>): Promise<void> {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-reply-"));
+    try {
+      const cache = createCache(dir);
+      const cached = { theme: "autorizacao-tenant", newLabel: null, verdict: "sem_resposta" as const, classifier: "fake", taxonomyVersion: TAXONOMY_VERSION, classifiedAt: "2026-12-01T00:00:00Z" };
+      await cache.saveClassifications({ T_LEAD: cached, T_DUP: cached });
+      await fn(cache);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  const guarded = (id: string, extra: Partial<ReplyOptions> = {}): ReplyOptions => ({ ...base, number: 8, id: findingShortId(id), ...extra });
+
+  it("refuses a thread already fixed or resolved, saying why, and posts nothing", async () => {
+    const calls: Call[] = [];
+    await assert.rejects(runReply(guarded("T_FIXED"), { graphql: guardedGraphQL(calls), log: () => {} }), /Esta thread já está corrigida\..*--force/);
+    await assert.rejects(runReply(guarded("T_RESOLVED"), { graphql: guardedGraphQL(calls), log: () => {} }), /Esta thread já está resolvida sem registro\..*--force/);
+    assert.equal(mutations(calls).length, 0);
+  });
+
+  it("lets every thread of a duplicate group through: each one needs its reply for the group to close", async () => {
+    await withThemes(async (cache) => {
+      for (const id of ["T_LEAD", "T_DUP"]) {
+        const result = await runReply(guarded(id), { graphql: guardedGraphQL([]), log: () => {}, cache });
+        assert.equal(result.url, REPLY_URL);
+        assert.deepEqual(result.warnings, []);
+      }
+    });
+  });
+
+  it("posts with --force, after the warning", async () => {
+    const calls: Call[] = [];
+    const logs: string[] = [];
+    const result = await runReply(guarded("T_FIXED", { force: true }), { graphql: guardedGraphQL(calls), log: (line) => logs.push(line) });
+    assert.equal(result.url, REPLY_URL);
+    assert.match(logs.join("\n"), /Esta thread já está corrigida\./);
+  });
+
+  it("shows the warning on --dry-run too, without failing", async () => {
+    const calls: Call[] = [];
+    const logs: string[] = [];
+    const result = await runReply(guarded("T_RESOLVED", { dryRun: true }), { graphql: guardedGraphQL(calls), log: (line) => logs.push(line) });
+    assert.equal(result.url, null);
+    assert.deepEqual(result.warnings, ["Esta thread já está resolvida sem registro."]);
+    assert.match(logs.join("\n"), /Esta thread já está resolvida sem registro\. Sem --force, o reply não seria publicado\./);
+  });
+
+  it("lets a pending thread through without --force", async () => {
+    const result = await runReply(guarded("T_OPEN"), { graphql: guardedGraphQL([]), log: () => {} });
+    assert.equal(result.url, REPLY_URL);
+    assert.deepEqual(result.warnings, []);
+  });
+
+  it("takes --force on the command line", async () => {
+    const calls: Call[] = [];
+    const ctx = fakeContext({ graphql: async () => guardedGraphQL(calls), env: { APONTIQ_CACHE_DIR: join(tmpdir(), "apontiq-reply-none") } });
+    const args = ["reply", findingShortId("T_FIXED"), "--sha", SHA.slice(0, 7), "--pr", "8", "--repo", "acme/api"];
+    assert.equal(await main(args, ctx), 1);
+    assert.match(ctx.logs.join("\n"), /já está corrigida/);
+    assert.equal(await main([...args, "--force"], ctx), 0, ctx.logs.join("\n"));
+    assert.equal(mutations(calls).length, 1);
   });
 });

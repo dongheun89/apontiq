@@ -6,7 +6,7 @@ import type { GraphQL } from "../github/graphql.ts";
 import { fetchPullRequest } from "../github/pull-requests.ts";
 import { formatRepo } from "../github/repo.ts";
 import type { Rest } from "../github/rest.ts";
-import { closureCounts, commitStatusPayload, STATUS_CONTEXT, type CommitStatusPayload } from "../report/commit-status.ts";
+import { commitStatusPayload, STATUS_CONTEXT, type CommitStatusPayload } from "../report/commit-status.ts";
 import { renderStatusMarkdown } from "../report/status-markdown.ts";
 import { buildStatusReport, type StatusReport } from "../report/status.ts";
 import { cacheDir, createCache, type Cache } from "../store/cache.ts";
@@ -71,7 +71,7 @@ export interface PostedStatus extends CommitStatusPayload {
 
 /** Publishes `apontiq/fechamento` on the PR head, as the logged-in dev. `dryRun` builds the payload without calling the API. */
 export async function postClosureStatus(report: StatusReport, deps: { rest: Rest }, options: { dryRun: boolean }): Promise<PostedStatus> {
-  const { state, description } = commitStatusPayload(closureCounts(report));
+  const { state, description } = commitStatusPayload(report.summary);
   const { headSha: sha, url } = report.pullRequest;
   const body = { state, context: STATUS_CONTEXT, description, target_url: url };
   if (!options.dryRun) await deps.rest("POST", `/repos/${report.repo}/statuses/${sha}`, body);
@@ -102,7 +102,7 @@ scan: só threads novas chamam o classificador.
   --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);
                        no codex é opcional (padrão: o do próprio codex)
   --no-classify        só o fechamento mecânico e o cache, sem chamar o classificador
-  --json               saída em JSON (formato estável, schemaVersion 1)
+  --json               saída em JSON (formato estável, schemaVersion 2)
   --post               publica o commit status apontiq/fechamento no head do PR
                        (failure com algum grave pendente, senão success); só PR aberto
   --dry-run            com --post, mostra o que seria publicado sem publicar
@@ -142,8 +142,8 @@ export const statusCommand: Command = {
     context.stdout(values.json ? `${JSON.stringify(report, null, 2)}\n` : renderStatusMarkdown(report));
 
     if (values.post) {
-      const unclassified = report.summary.findings - report.summary.classified;
-      if (unclassified > 0) context.log(`${unclassified} achados sem tema: o status pode subestimar os graves.`);
+      const unclassified = report.summary.threads - report.summary.classified;
+      if (unclassified > 0) context.log(`${unclassified} threads sem tema: o status pode subestimar os graves.`);
       const dryRun = values["dry-run"];
       const posted = await postClosureStatus(report, { rest: dryRun ? failingRest : await context.rest() }, { dryRun });
       // stdout carries the JSON report with --json, so the confirmation goes to stderr then.

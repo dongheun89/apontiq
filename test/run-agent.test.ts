@@ -118,12 +118,13 @@ describe("run mode text", () => {
   });
 
   it("gives the dev one reply per id after the resolve run", () => {
-    const steps = resolveNextSteps({ number: 7, ids: ["94181a2", "9858060"], repoFlag: "acme/api" });
+    const steps = resolveNextSteps({ number: 7, ids: ["a-94181a2", "a-9858060"], repoFlag: "acme/api" });
     assert.match(steps, /`git diff`/);
     assert.match(steps, /commit e o `git push`/);
-    assert.match(steps, /\n {3}apontiq reply 94181a2 --sha <sha> --pr 7 --repo acme\/api\n {3}apontiq reply 9858060 --sha <sha> --pr 7 --repo acme\/api\n/);
+    assert.match(steps, /\n {3}apontiq reply a-94181a2 --sha <sha> --pr 7 --repo acme\/api\n {3}apontiq reply a-9858060 --sha <sha> --pr 7 --repo acme\/api\n/);
     assert.match(steps, /--refuse "<motivo>"/);
-    assert.doesNotMatch(resolveNextSteps({ number: 7, ids: ["94181a2"] }), /--repo/);
+    assert.doesNotMatch(steps, /--force/);
+    assert.doesNotMatch(resolveNextSteps({ number: 7, ids: ["a-94181a2"] }), /--repo/);
   });
 
   it("ends the preflight run with opening the PR", () => {

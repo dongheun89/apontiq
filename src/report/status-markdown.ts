@@ -1,4 +1,4 @@
-import { FINDING_STATES, groupStateOf, needsDecision, type FindingState } from "../domain/finding.ts";
+import { FINDING_STATES, needsDecision, type FindingState } from "../domain/finding.ts";
 import type { PullRequestState, ReviewerKind } from "../domain/types.ts";
 import type { StatusFinding, StatusReport } from "./status.ts";
 
@@ -41,14 +41,23 @@ function theme(finding: StatusFinding): string {
   return finding.theme === null ? "_sem tema_" : `\`${finding.theme}\``;
 }
 
+/** Findings (a duplicate group counts once) by group state: pending first, then the decided ones broken down. */
 function summaryLine(report: StatusReport): string {
   const { summary } = report;
-  const parts = FINDING_STATES.filter((state) => summary.byState[state] > 0).map((state) => {
-    const text = count(summary.byState[state], STATE_LABEL[state]);
-    return needsDecision(state) && summary.gravePending > 0 ? `${text} (${count(summary.gravePending, ["grave", "graves"])})` : text;
-  });
+  const parts: string[] = [];
+  const pendingState = report.pullRequest.state === "MERGED" ? "ignorado" : "pendente";
+  if (summary.pending > 0) {
+    const graves = summary.gravePending > 0 ? ` (${count(summary.gravePending, ["grave", "graves"])})` : "";
+    parts.push(`${count(summary.pending, STATE_LABEL[pendingState])}${graves}`);
+  }
+  if (summary.decided > 0) {
+    const breakdown = FINDING_STATES.filter((state) => !needsDecision(state) && summary.byState[state] > 0)
+      .map((state) => count(summary.byState[state], STATE_LABEL[state]))
+      .join(", ");
+    parts.push(`${count(summary.decided, ["decidido", "decididos"])} (${breakdown})`);
+  }
   if (summary.duplicateGroups > 0) parts.push(count(summary.duplicateGroups, ["grupo de duplicatas", "grupos de duplicatas"]));
-  return `${count(summary.findings, ["achado", "achados"])}: ${parts.join(" · ")}`;
+  return `${count(summary.findings, ["achado", "achados"])} em ${count(summary.threads, ["thread", "threads"])}: ${parts.join(" · ")}`;
 }
 
 /** Findings regrouped under the leader of each duplicate group, in report order. */
@@ -68,7 +77,7 @@ function duplicateLines(group: readonly StatusFinding[]): string[] {
 /** Group line: the group's state up front; the leader's own state, when it differs, sits before its link as on a member line. */
 function groupHead(group: readonly StatusFinding[], showGrave: boolean): string[] {
   const leader = group[0]!;
-  const state = groupStateOf(group.map((finding) => finding.state));
+  const state = leader.groupState;
   return [
     ...(showGrave && group.some((finding) => finding.grave) ? ["**GRAVE**"] : []),
     ...(needsDecision(state) ? [] : [stateLabel(state)]),
@@ -101,23 +110,22 @@ export function renderStatusMarkdown(report: StatusReport): string {
   }
   out.push(summaryLine(report), "");
   if (report.classifiers.length > 0) out.push(`Temas por ${report.classifiers.join(", ")}.`, "");
-  if (summary.classified < summary.findings) {
-    out.push(`_${summary.findings - summary.classified} achado(s) sem tema: sem classificação não há marca de grave nem duplicata._`, "");
+  if (summary.classified < summary.threads) {
+    out.push(`_${summary.threads - summary.classified} thread(s) sem tema: sem classificação não há marca de grave nem duplicata._`, "");
   }
 
+  // One item per finding, so each section's count is the header's.
   const all = groups(report.findings);
-  const open = all.filter((group) => group.some((finding) => needsDecision(finding.state)));
-  const decided = all.filter((group) => !open.includes(group));
-  const openCount = report.findings.filter((finding) => needsDecision(finding.state)).length;
-  const decidedCount = decided.reduce((sum, group) => sum + group.length, 0);
+  const open = all.filter((group) => needsDecision(group[0]!.groupState));
+  const decided = all.filter((group) => !needsDecision(group[0]!.groupState));
 
   if (open.length > 0) {
-    out.push(`## ${pr.state === "MERGED" ? "Ignorados no merge" : "Pendentes"} (${openCount})`, "");
+    out.push(`## ${pr.state === "MERGED" ? "Ignorados no merge" : "Pendentes"} (${summary.pending})`, "");
     for (const group of open) out.push(...pendingItem(group));
     out.push("");
   }
   if (decided.length > 0) {
-    out.push(`## Com decisão ou sinal (${decidedCount})`, "");
+    out.push(`## Decididos (${summary.decided})`, "");
     for (const group of decided) out.push(...decidedItem(group));
     out.push("");
   }

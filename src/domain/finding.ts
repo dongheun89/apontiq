@@ -36,12 +36,72 @@ export function findingStateOf(
   return closure === "ignorado" && pr.state !== "MERGED" ? "pendente" : closure;
 }
 
+/** Prefix of the short id: the hyphen keeps it from reading as a commit SHA next to `--sha <sha>`. */
+export const SHORT_ID_PREFIX = "a-";
+
 /**
- * Short id a person can type (`apontiq reply <id>`): first 7 hex chars of the
- * SHA-256 of the thread node id. Same thread, same id, on every run.
+ * Short id a person can type (`apontiq reply <id>`): `a-` plus the first 7 hex
+ * chars of the SHA-256 of the thread node id. Same thread, same id, on every
+ * run; the hex part is the whole id of older versions, which `findThread` still accepts.
  */
 export function findingShortId(threadId: string): string {
-  return createHash("sha256").update(threadId).digest("hex").slice(0, 7);
+  return SHORT_ID_PREFIX + createHash("sha256").update(threadId).digest("hex").slice(0, 7);
+}
+
+/** What `countFindings` reads of a thread: its own state and the duplicate group it belongs to. */
+export interface CountableThread {
+  id: string;
+  /** Id of the thread leading the duplicate group; null for a leader or a thread on its own. */
+  duplicateOf: string | null;
+  state: FindingState;
+  grave: boolean;
+}
+
+/**
+ * The counts every output of `status` shows (header, sections, `--json`, the
+ * `--post` description). Unit: the finding, where a duplicate group is ONE
+ * finding in its group state (`groupStateOf`). Only `threads` counts threads.
+ */
+export interface FindingCounts {
+  threads: number;
+  findings: number;
+  /** Findings by group state; adds up to `findings`. */
+  byState: Record<FindingState, number>;
+  /** Findings that still need a decision (`needsDecision` of the group state). */
+  pending: number;
+  /** Findings with a recorded decision or a signal: every finding not pending. */
+  decided: number;
+  /** Pending findings with a grave thread. */
+  gravePending: number;
+  /** Findings with two threads or more. */
+  duplicateGroups: number;
+}
+
+export function countFindings(threads: readonly CountableThread[]): FindingCounts {
+  const groups = new Map<string, CountableThread[]>();
+  for (const thread of threads) {
+    const key = thread.duplicateOf ?? thread.id;
+    groups.set(key, [...(groups.get(key) ?? []), thread]);
+  }
+  const byState = Object.fromEntries(FINDING_STATES.map((state) => [state, 0])) as Record<FindingState, number>;
+  let pending = 0;
+  let gravePending = 0;
+  for (const group of groups.values()) {
+    const state = groupStateOf(group.map((thread) => thread.state));
+    byState[state] += 1;
+    if (!needsDecision(state)) continue;
+    pending += 1;
+    if (group.some((thread) => thread.grave)) gravePending += 1;
+  }
+  return {
+    threads: threads.length,
+    findings: groups.size,
+    byState,
+    pending,
+    decided: groups.size - pending,
+    gravePending,
+    duplicateGroups: [...groups.values()].filter((group) => group.length > 1).length,
+  };
 }
 
 const MAX_SUMMARY = 120;

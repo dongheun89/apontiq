@@ -12,6 +12,7 @@ import type { GraphQL } from "../src/github/graphql.ts";
 import type { PullRequestNode } from "../src/github/pull-requests.ts";
 import { main } from "../src/main.ts";
 import { renderResolveMarkdown } from "../src/report/resolve-markdown.ts";
+import type { ResolveBrief } from "../src/report/resolve.ts";
 import { createCache } from "../src/store/cache.ts";
 import { CODERABBIT_BODY, CODERABBIT_SUGGESTION_BODY, fakeContext, prNode, threadNode } from "./fixtures.ts";
 
@@ -187,6 +188,8 @@ describe("renderResolveMarkdown", () => {
       assert.match(markdown, /Duplicata: as 2 threads abaixo/);
       assert.match(markdown, /  > ```suggestion/);
       assert.match(markdown, new RegExp(`- \\[${findingShortId("T_N1_DUP")}\\]\\(https://github.com/acme/api/pull/1#T_N1_DUP\\)`));
+      assert.match(markdown, new RegExp(`\\[${findingShortId("T_N1_DUP")}\\]\\([^)]*\\) · .* · duplicata de ${findingShortId("T_N1")}\\n`));
+      assert.doesNotMatch(markdown, /--force/, "replying to each thread of a group is the normal flow");
     });
   });
 
@@ -216,7 +219,8 @@ describe("apontiq resolve (CLI)", () => {
       const ctx = context(dir, fakeGraphQL(openPr()));
       assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--json"], ctx), 0, ctx.logs.join("\n"));
       const brief = JSON.parse(ctx.out.join(""));
-      assert.equal(brief.schemaVersion, 1);
+      assert.equal(brief.schemaVersion, 2);
+      assert.ok((brief as ResolveBrief).items.flatMap((item) => item.ids).every((id) => /^a-[0-9a-f]{7}$/.test(id)), "ids carry the a- prefix");
       assert.deepEqual(Object.keys(brief), ["schemaVersion", "repo", "pullRequest", "classifiers", "summary", "items"]);
       assert.deepEqual(Object.keys(brief.items[0]), ["ids", "theme", "grave", "path", "line", "threads"]);
     });
@@ -312,7 +316,7 @@ describe("apontiq resolve --run", () => {
       assert.doesNotMatch(out, /# Resolver o PR/, "the brief goes to the agent, not to the terminal");
       assert.match(out, /Próximos passos/);
       for (const id of ["T_LIMIT", "T_N1", "T_N1_DUP", "T_TENANT", "T_TENANT_OLD"].map(findingShortId)) {
-        assert.match(out, new RegExp(`apontiq reply ${id} --sha <sha> --pr 7 --repo acme/api`));
+        assert.match(out, new RegExp(`apontiq reply ${id} --sha <sha> --pr 7 --repo acme/api\n`));
       }
     });
   });

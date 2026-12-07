@@ -28,7 +28,7 @@ Se o \`preflight\` disser que não há cache do scan, avise o dev que falta roda
 - Um reply por id. Um item do \`resolve\` com várias threads tem vários ids, e cada um pede o seu.
 - Deixe as threads abertas: quem marca uma thread como resolvida é o revisor.
 
-Os ids de 7 caracteres vêm do \`resolve\` ou do \`apontiq status\`, que também mostra o que ainda está pendente.
+Os ids (como \`a-f750f21\`, nunca um SHA) vêm do \`resolve\` ou do \`apontiq status\`, que também mostra o que ainda está pendente.
 `;
 
 const SKILL_DESCRIPTION =

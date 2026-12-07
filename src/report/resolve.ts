@@ -16,6 +16,8 @@ export interface ResolveThread {
   /** Opening comment, cleaned by `cleanCommentText` and cut at `COMMENT_LIMIT`. */
   comment: string;
   replies: number;
+  /** Id of the thread leading the duplicate group in `status`; null for a leader or a thread on its own. */
+  duplicateOf: string | null;
 }
 
 /** One decision to take: a finding, or a duplicate group that counts once. */
@@ -35,8 +37,9 @@ export interface ResolveItem {
  * `apontiq resolve --json`. The shape is a contract, same rule as the status
  * report: add fields; never rename or drop one within a `schemaVersion`.
  */
+/** v2: ids carry the `a-` prefix of `findingShortId`. */
 export interface ResolveBrief {
-  schemaVersion: 1;
+  schemaVersion: 2;
   repo: string;
   pullRequest: { number: number; title: string; url: string; state: PullRequestState; author: string; headSha: string; headRefName: string };
   classifiers: string[];
@@ -85,6 +88,7 @@ export function buildResolveBrief(report: StatusReport, pr: Pick<PullRequest, "t
         originalLine: member.originalLine,
         comment: cleanCommentText(bodies.get(member.threadId) ?? "", COMMENT_LIMIT, { keepSuggestions: true }),
         replies: member.replies,
+        duplicateOf: member.duplicateOf,
       })),
     };
   });
@@ -100,7 +104,7 @@ export function buildResolveBrief(report: StatusReport, pr: Pick<PullRequest, "t
 
   const { pullRequest } = report;
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     repo: report.repo,
     pullRequest: {
       number: pullRequest.number,
