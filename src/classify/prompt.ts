@@ -10,6 +10,7 @@ export interface ThreadToClassify {
 
 const OPENING_LIMIT = 1500;
 const REPLY_LIMIT = 500;
+/** The most recent replies are sent: a decision usually closes the conversation. */
 const MAX_REPLIES = 3;
 
 const ROLE: Record<ReviewerKind, string> = {
@@ -83,7 +84,7 @@ export function buildBatchPrompt(batch: readonly ThreadToClassify[]): BatchPromp
     const [opening, ...replies] = thread.comments;
     const lines = [`### id: ${shortId}`, `arquivo: ${thread.path}`];
     if (opening) lines.push(`C (${ROLE[reviewerKind(opening, prAuthor)]}):`, indentCommentText(cleanCommentText(opening.body, OPENING_LIMIT)));
-    for (const reply of replies.slice(0, MAX_REPLIES)) {
+    for (const reply of replies.slice(-MAX_REPLIES)) {
       lines.push(`R (${ROLE[reviewerKind(reply, prAuthor)]}):`, indentCommentText(cleanCommentText(reply.body, REPLY_LIMIT)));
     }
     return lines.join("\n");

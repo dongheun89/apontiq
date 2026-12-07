@@ -406,10 +406,12 @@ describe("runPreflight", () => {
   });
 
   it("says plainly when nothing is predicted", async () => {
-    await withCache(async (_dir, cache) => {
+    await withCache(async (dir, cache) => {
       const { prs, classifications } = seededHistory();
       await cache.savePullRequests(prs);
       await cache.saveClassifications(classifications);
+      const unclassified = createCache(join(dir, "unclassified"));
+      await unclassified.savePullRequests(prs);
       const elsewhere = { ...GIT, "-c core.quotePath=false diff --name-only base0000": "app/models/a.rb", "-c core.quotePath=false ls-files --others --exclude-standard": "" };
       const none = renderBrief(await runPreflight(OPTIONS, { git: fakeGit(elsewhere), cwd: "/work/api", cache }));
       assert.match(none, /Nenhum tema passa do corte \(lift ≥ 2 e pelo menos 3 threads\)/);
@@ -417,8 +419,7 @@ describe("runPreflight", () => {
       const empty = { ...GIT, "-c core.quotePath=false diff --name-only base0000": "", "-c core.quotePath=false ls-files --others --exclude-standard": "" };
       assert.match(renderBrief(await runPreflight(OPTIONS, { git: fakeGit(empty), cwd: "/work/api", cache })), /O diff contra `origin\/trunk` está vazio/);
 
-      await cache.saveClassifications({});
-      assert.match(renderBrief(await runPreflight(OPTIONS, { git: fakeGit(GIT), cwd: "/work/api", cache })), /não tem threads classificadas/);
+      assert.match(renderBrief(await runPreflight(OPTIONS, { git: fakeGit(GIT), cwd: "/work/api", cache: unclassified })), /não tem threads classificadas/);
     });
   });
 
