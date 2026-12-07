@@ -1,5 +1,6 @@
 import { CLOSURES, type Closure, type ReviewerKind } from "../domain/types.ts";
 import type { ClosureCounts, ScanReport } from "./aggregate.ts";
+import { renderPreflight } from "./preflight-markdown.ts";
 import type { TeamRulesSection } from "./team-rules.ts";
 
 const CLOSURE_LABEL: Record<Closure, string> = {
@@ -164,5 +165,6 @@ function teamRulesLines(section: TeamRulesSection): string[] {
 export function renderMarkdown(report: ScanReport): string {
   const out = scanSections(report);
   if (report.teamRules) out.push(...teamRulesLines(report.teamRules));
+  out.push(renderPreflight(report.preflight, report));
   return out.join("\n");
 }

@@ -1,4 +1,5 @@
 import { closureOf, reviewerKind } from "../domain/closure.ts";
+import { measurePreflight, type MeasuredRun, type PreflightMeasure } from "../domain/preflight-measure.ts";
 import { pathPriors, type PathPrior } from "../domain/priors.ts";
 import { isGrave } from "../domain/taxonomy.ts";
 import { CLOSURES, type Classification, type Closure, type PullRequest, type ReviewerKind } from "../domain/types.ts";
@@ -66,6 +67,7 @@ export interface ScanReport {
   themes: ThemeStat[];
   newLabels: Array<{ label: string; threads: number }>;
   pathPriors: PathPrior[];
+  preflight: PreflightMeasure;
   /** Absent when the scan ran without reading the rules history. */
   teamRules?: TeamRulesSection;
 }
@@ -92,6 +94,8 @@ export function buildReport(input: {
   classifiers: string[];
   /** Extra grave themes from `.apontiq.json`. */
   graveThemes?: readonly string[];
+  /** Recorded `apontiq preflight` runs of the repository. */
+  preflightRuns?: readonly MeasuredRun[];
 }): ScanReport {
   const { rows } = input;
   const extraGrave = new Set(input.graveThemes ?? []);
@@ -143,5 +147,6 @@ export function buildReport(input: {
     themes,
     newLabels,
     pathPriors: pathPriors(rows),
+    preflight: measurePreflight(input.prs, rows, input.preflightRuns ?? []),
   };
 }

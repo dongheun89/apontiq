@@ -131,4 +131,42 @@ describe("runScan", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("measures the preflight runs recorded in the cache", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-scan-"));
+    try {
+      const graphql = fakeGraphQL([[prNode(2, "2026-11-20T00:00:00Z", [threadNode("T1", [["coderabbitai", "N+1 no loop", "Bot"]])])]]);
+      const classifier: Classifier = {
+        name: "fake:model",
+        async classify(batch) {
+          return new Map(batch.map((item) => [item.thread.id, { theme: "n-mais-1", newLabel: null, verdict: "sem_resposta" } as Classification]));
+        },
+      };
+      const cache = createCache(dir);
+      await cache.appendPreflightRun({
+        at: "2026-11-19T00:00:00Z",
+        branch: "feature-2",
+        headSha: "f".repeat(40),
+        base: "origin/main",
+        themes: ["n-mais-1"],
+        predictions: [{ theme: "n-mais-1", prefix: "app/models" }],
+      });
+      const options = {
+        repo: { owner: "acme", name: "api" },
+        since: new Date("2026-06-01T00:00:00Z"),
+        until: new Date("2026-12-06T00:00:00Z"),
+        batchSize: 10,
+        concurrency: 1,
+        reclassify: false,
+      };
+
+      const report = await runScan(options, { graphql, classifier, cache, log: () => {} });
+
+      assert.equal(report.preflight.runs, 1);
+      assert.deepEqual(report.preflight.withPreflight.map((pr) => [pr.number, pr.hits]), [[2, ["n-mais-1"]]]);
+      assert.deepEqual(report.preflight.themes[0]!.withPreflight, { prs: 1, appeared: 1 });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

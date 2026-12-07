@@ -64,6 +64,7 @@ export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<Sca
     rows: toRows(prs, classifications),
     classifiers,
     graveThemes: options.graveThemes,
+    preflightRuns: await deps.cache.loadPreflightRuns(),
   });
   if (!deps.rules) return report;
 

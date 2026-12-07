@@ -197,7 +197,7 @@ Id: `94181a2`
 
 **Review previsto por caminho.** Lista os temas que aparecem pelo menos 2× mais num diretório do que no repositório todo, por exemplo "em `db/migrate`, 64% das threads são sobre migration". O caminho precisa de pelo menos 10 threads, e o tema de pelo menos 3. É a base do `apontiq preflight`.
 
-**Regras do time.** É a última seção, e só aparece completa quando o scan roda dentro de um clone local do repositório analisado (o remote `origin` precisa ser o mesmo do `--repo`). Fora do clone, a seção diz que precisa dele, e o resto do relatório sai igual.
+**Regras do time.** Vem depois do review previsto, e só aparece completa quando o scan roda dentro de um clone local do repositório analisado (o remote `origin` precisa ser o mesmo do `--repo`). Fora do clone, a seção diz que precisa dele, e o resto do relatório sai igual.
 
 - **De onde vêm as regras.** Do histórico git do `CLAUDE.md`, do `AGENTS.md` (na raiz ou em subpastas) e das skills em `.claude/skills/**/SKILL.md`. Cada bullet, item numerado ou parágrafo que um commit adiciona ou edita vira uma regra, com a data e o SHA curto do commit. Títulos, blocos de código, tabelas, links soltos, chaves de front matter e linhas curtas ficam de fora. Uma regra editada conta como regra nova na data da edição, e a versão anterior fica marcada como removida.
 - **Tema da regra.** Uma chamada estruturada ao mesmo classificador do scan (`claude -p` ou `codex exec`, com o mesmo modelo), separada da classificação das threads e em lotes de 40 regras, liga cada regra a um tema da taxonomia, a um rótulo novo (`outro`) ou a nenhum (`nenhum`, para descrições de comando e contexto). O resultado fica no cache, pelo hash do texto da regra e pela versão da taxonomia: a segunda execução não reclassifica regras iguais. Com `--no-classify`, só aparece o que já estava no cache.
@@ -212,6 +212,27 @@ Regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico 
 ```
 
 Quando nenhuma regra tem threads suficientes, a seção diz isso: "_Nenhuma regra com dados suficientes: cada janela precisa de pelo menos 20 threads classificadas._". No `--json`, o campo `teamRules` traz todas as regras, com `file`, `sha`, `addedAt`, `removedAt`, `theme`, `newLabel` e `effect` (`windowDays`, `before` e `after` com `threads`, `themeThreads` e `share`).
+
+**Preflight.** É a última seção e mede o `apontiq preflight`: os temas previstos ainda caem no review? O scan lê as execuções registradas em `preflight-runs.json` no cache e liga cada PR mergeado da janela à execução mais recente antes do merge, pela branch de origem do PR ou por um head SHA que seja um dos commits do PR (o nome da branch sobrevive a um rebase; o SHA, a uma branch renomeada). Para esses PRs, compara os temas previstos com os temas das threads classificadas que o PR recebeu.
+
+- **Previstos que caíram.** Quantos dos temas previstos apareceram no review mesmo assim, somando os PRs com preflight.
+- **Por tema previsto.** Em quantos PRs com preflight o tema ainda apareceu numa thread dos caminhos previstos, contra a linha de base: os PRs sem preflight que receberam threads classificadas nesses mesmos caminhos, e em quantos deles o tema apareceu. Toda porcentagem vem com a contagem ao lado. Como o scan não lê os arquivos dos PRs, a linha de base só enxerga PRs que receberam alguma thread no caminho.
+- **Poucos dados.** Com menos de 5 PRs de algum lado, a linha leva "poucos dados"; com menos de 5 PRs com preflight no total, a seção avisa que ainda não dá para concluir.
+
+```
+## Preflight
+
+7 de 120 PRs mergeados passaram por preflight: [#812](https://github.com/dono/nome/pull/812), [#809](https://github.com/dono/nome/pull/809), …
+
+**Previstos que caíram:** 3 de 11 temas previstos (27%) apareceram no review mesmo assim.
+
+| Tema | Caminhos | Com preflight | Sem preflight (linha de base) | |
+|---|---|---|---|---|
+| migration-schema | `db/migrate` | 1 de 5 PRs (20%) | 14 de 22 PRs (64%) | |
+| autorizacao-tenant | `app/graphql/mutations` | 2 de 4 PRs (50%) | 9 de 17 PRs (53%) | poucos dados |
+```
+
+Sem nenhuma execução registrada, a seção é uma linha só, dizendo para rodar o `apontiq preflight` antes de abrir os PRs. Com execuções mas nenhum PR mergeado casado, ela diz isso em vez de mostrar números vazios. No `--json`, o campo `preflight` traz `runs`, `pullRequests`, `withPreflight` (por PR: `number`, `url`, `runAt`, `predicted`, `received`, `hits`), `predicted`, `hits`, `themes` (por tema: `theme`, `prefixes`, `withPreflight` e `baseline` com `prs` e `appeared`, e `enoughData`) e `minSample`.
 
 ## Review previsto: `apontiq preflight`
 
@@ -237,7 +258,7 @@ Como funciona:
 - **Previsão:** um tema entra quando aparece pelo menos 2× mais no prefixo do que no repositório todo (lift), com pelo menos 3 threads do tema no prefixo e 10 no prefixo, contando só os PRs mergeados na janela. A probabilidade histórica é a fatia das threads do prefixo que tiveram aquele tema.
 - **Sem rede e sem LLM:** só lê o git local e o cache. Sem cache do scan, o comando sai com erro e manda rodar `apontiq scan` primeiro. Quando nenhum tema passa do corte, o brief diz isso em uma linha.
 - **Regras do time:** dentro de um clone do repositório, lê o histórico das Regras do time (CLAUDE.md, AGENTS.md, skills) e mostra, sob cada tema previsto, as regras em vigor que o `scan` já ligou àquele tema: o texto (cortado em 300 caracteres), o arquivo e desde quando existe, com o aviso "este time já escreveu estas regras sobre o tema; confira antes de abrir o PR". Só usa as classificações do cache (`rule-classifications.json`), nunca chama LLM; regra sem tema no cache não aparece. Se há regras no histórico mas nenhuma classificada, o brief avisa uma vez para rodar `apontiq scan`. Fora do clone, o bloco simplesmente não aparece. No `--json`, `teamRules` traz `total` e `classified`, e cada previsão traz `rules` com `text`, `file` e `since`.
-- **Registro:** cada execução grava branch, head SHA, base, temas previstos e horário em `preflight-runs.json`, no cache do repositório (fora do repositório analisado). É o que vai permitir medir se os temas previstos caíram no review.
+- **Registro:** cada execução grava branch, head SHA, base, temas previstos e horário em `preflight-runs.json`, no cache do repositório (fora do repositório analisado). O `scan` usa esse registro na seção Preflight do diagnóstico, para medir se os temas previstos caíram no review.
 
 Exemplo de saída:
 
@@ -315,9 +336,9 @@ src/
   config.ts, git.ts        .apontiq.json e acesso ao git
   github/                  GraphQL (token, retry), PRs mergeados, PR aberto, remote origin
   classify/                prompt + schema, adaptadores claude -p e codex exec, fábrica, lotes, cache de classificação (threads e regras)
-  domain/                  tipos, taxonomia, regras de fechamento, janela de tempo, priors por caminho, review previsto, extração e efeito das Regras do time
+  domain/                  tipos, taxonomia, regras de fechamento, janela de tempo, priors por caminho, review previsto, medição do preflight, extração e efeito das Regras do time
   rules/                   Regras do time a partir do histórico git do clone local
-  report/                  agregados (fechamento, temas, Regras do time) e markdown do relatório e do brief
+  report/                  agregados (fechamento, temas, Regras do time, Preflight) e markdown do relatório e do brief
   store/cache.ts           cache por repositório fora do repo
 test/                      um arquivo por área, com fakes de GitHub e do classificador
 ```
