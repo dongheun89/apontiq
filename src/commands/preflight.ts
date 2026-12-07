@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { parseRunFlag } from "../agent/run.ts";
-import { predictReview, type PreflightBrief, type PreflightThread } from "../domain/preflight.ts";
+import { predictReview, rulesByPath, type PreflightBrief, type PreflightThread } from "../domain/preflight.ts";
 import { DEFAULT_PRIOR_OPTIONS, type PriorOptions } from "../domain/priors.ts";
 import { parseSince } from "../domain/since.ts";
 import { TAXONOMY_VERSION } from "../domain/taxonomy.ts";
@@ -101,6 +101,8 @@ export async function runPreflight(options: PreflightOptions, deps: PreflightDep
   const teamRules = await cachedTeamRules(options, deps);
   const predictions = predictReview(history.threads, files, options.prior, options.graveThemes, teamRules);
 
+  const byPath = rulesByPath(teamRules, files, predictions.map((prediction) => prediction.theme));
+
   await deps.cache.appendPreflightRun({
     at: options.now.toISOString(),
     branch,
@@ -127,6 +129,7 @@ export async function runPreflight(options: PreflightOptions, deps: PreflightDep
     files,
     teamRules: { total: teamRules.length, classified: teamRules.filter((rule) => rule.classified).length },
     predictions,
+    ...byPath,
   };
 }
 
@@ -141,6 +144,10 @@ probabilidade histórica e exemplos de comentários passados.
 Quando o diretório é um clone do repositório, liga cada tema previsto às
 Regras do time (CLAUDE.md, AGENTS.md, skills) que o \`apontiq scan\` já
 classificou naquele tema.
+
+Também mostra as Regras do time em vigor cujo texto cita um caminho do diff
+(arquivo, diretório ou nome de arquivo), mesmo sem tema previsto, e conta as
+demais.
 
 Não chama LLM nem a rede, a não ser com --run. Cada execução fica
 registrada no cache do repositório, para medir depois se os temas previstos

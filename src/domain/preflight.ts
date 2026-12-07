@@ -2,6 +2,7 @@ import { cleanCommentText } from "./comment-text.ts";
 import type { ClassifiedTeamRule } from "./team-rules.ts";
 import { rulesForTheme } from "./team-rules.ts";
 import { pathPrefix, pathPriors, type PriorOptions, type ThemedPath } from "./priors.ts";
+import { pathsCitedBy } from "./rule-paths.ts";
 import { isGrave, THEMES } from "./taxonomy.ts";
 
 /** The opening comment of a past thread, with the theme the scan gave it. */
@@ -39,6 +40,19 @@ export interface PredictedRule {
   since: string;
 }
 
+/** A Regra do time in force whose text cites a path of the diff, whatever its theme. */
+export interface PathRule extends PredictedRule {
+  /** What the rule cites, as it wrote it: a touched file, one of its directories or its basename. */
+  paths: string[];
+}
+
+export interface PathRules {
+  /** At most `MAX_PATH_RULES`, the most specific citation first. */
+  rules: PathRule[];
+  /** Rules that cite the diff but did not fit under the cap. */
+  omitted: number;
+}
+
 /** The Brief, also the `--json` output: keep the shape stable, agents parse it. */
 export interface PreflightBrief {
   repo: string;
@@ -54,8 +68,13 @@ export interface PreflightBrief {
   /** Regras do time in force in the git history, and how many of them the scan has already linked to a theme. */
   teamRules: { total: number; classified: number };
   predictions: PredictedTheme[];
+  /** Rules in force that cite a touched path and are not already shown under a predicted theme. */
+  pathRules: PathRules;
+  /** Rules in force the diff does not touch: neither under a predicted theme nor citing a touched path. */
+  otherRules: number;
 }
 
+export const MAX_PATH_RULES = 10;
 export const MAX_EXAMPLES = 2;
 export const EXAMPLE_LENGTH = 240;
 export const RULE_LENGTH = 300;
@@ -114,4 +133,28 @@ function truncate(text: string, max: number): string {
   const cut = flat.slice(0, max);
   const space = cut.lastIndexOf(" ");
   return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/**
+ * Splits the rules in force that the predicted themes do not already show: those that cite a touched
+ * path (capped at `limit`) and the count of the rest. Needs no theme, so unclassified rules match too.
+ */
+export function rulesByPath(
+  teamRules: readonly ClassifiedTeamRule[],
+  touchedFiles: readonly string[],
+  predictedThemes: readonly string[],
+  limit: number = MAX_PATH_RULES,
+): { pathRules: PathRules; otherRules: number } {
+  const shown = new Set(predictedThemes);
+  const cited: PathRule[] = [];
+  let other = 0;
+  for (const rule of teamRules) {
+    if (rule.removedAt !== null || (rule.theme !== null && shown.has(rule.theme))) continue;
+    const paths = pathsCitedBy(rule.text, touchedFiles);
+    if (paths.length === 0) other++;
+    else cited.push({ text: truncate(rule.text, RULE_LENGTH), file: rule.file, since: rule.addedAt, paths });
+  }
+  const longest = (rule: PathRule) => Math.max(...rule.paths.map((path) => path.length));
+  cited.sort((a, b) => longest(b) - longest(a) || a.since.localeCompare(b.since) || a.text.localeCompare(b.text));
+  return { pathRules: { rules: cited.slice(0, limit), omitted: Math.max(0, cited.length - limit) }, otherRules: other };
 }

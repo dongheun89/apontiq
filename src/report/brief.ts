@@ -1,4 +1,4 @@
-import type { PredictedTheme, PreflightBrief } from "../domain/preflight.ts";
+import type { PathRule, PredictedTheme, PreflightBrief } from "../domain/preflight.ts";
 import { percent, plural } from "./markdown.ts";
 
 function day(iso: string): string {
@@ -50,6 +50,27 @@ function unclassifiedRulesNote(brief: PreflightBrief): string[] {
   return [`O histórico do clone tem ${brief.teamRules.total} Regras do time, mas nenhuma está ligada a um tema ainda. Rode \`apontiq scan\` para classificá-las; o próximo preflight as mostra sob cada tema.`, ""];
 }
 
+function pathRulesBlock(brief: PreflightBrief): string[] {
+  const { rules, omitted } = brief.pathRules;
+  if (rules.length === 0) return [];
+  const out = [
+    "## Regras do time que citam este diff",
+    "",
+    "Estas regras em vigor citam um caminho que o diff toca, mesmo sem um tema previsto; confira antes de abrir o PR.",
+    "",
+    ...rules.map((rule: PathRule) => `- ${rule.text} (\`${rule.file}\`, desde ${day(rule.since)}; cita ${code(rule.paths)})`),
+  ];
+  if (omitted > 0) out.push(`- … e mais ${omitted} ${omitted === 1 ? "regra" : "regras"} que citam o diff, fora do limite de ${rules.length} deste bloco.`);
+  out.push("");
+  return out;
+}
+
+function otherRulesLine(brief: PreflightBrief): string[] {
+  if (brief.otherRules === 0) return [];
+  const n = brief.otherRules;
+  return [`${n} ${n === 1 ? "regra do time em vigor não ligada" : "regras do time em vigor não ligadas"} a este diff. Veja a seção "Regras do time" do relatório do \`apontiq scan\`.`, ""];
+}
+
 /** The Brief in markdown, written to the dev's agent (Claude Code, Codex) before it opens the PR. */
 export function renderBrief(brief: PreflightBrief): string {
   const out: string[] = [];
@@ -65,7 +86,7 @@ export function renderBrief(brief: PreflightBrief): string {
   );
 
   if (brief.predictions.length === 0) {
-    out.push(nothingPredicted(brief), "", ...unclassifiedRulesNote(brief));
+    out.push(nothingPredicted(brief), "", ...pathRulesBlock(brief), ...otherRulesLine(brief), ...unclassifiedRulesNote(brief));
     return out.join("\n");
   }
 
@@ -76,6 +97,6 @@ export function renderBrief(brief: PreflightBrief): string {
     "",
   );
   brief.predictions.forEach((item, index) => out.push(...prediction(item, index)));
-  out.push(...unclassifiedRulesNote(brief));
+  out.push(...pathRulesBlock(brief), ...otherRulesLine(brief), ...unclassifiedRulesNote(brief));
   return out.join("\n");
 }
