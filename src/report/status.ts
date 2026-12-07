@@ -11,6 +11,7 @@ import {
   type FindingCounts,
   type FindingState,
 } from "../domain/finding.ts";
+import { isTopSeverity, openingSeverity, type BotSeverity } from "../domain/bot-severity.ts";
 import { isGrave } from "../domain/taxonomy.ts";
 import type { Classification, PullRequest, PullRequestState, ReplyVerdict, ReviewerKind } from "../domain/types.ts";
 
@@ -36,7 +37,10 @@ export interface StatusFinding {
   theme: string | null;
   newLabel: string | null;
   verdict: ReplyVerdict | null;
+  /** Grave theme, or the top severity a bot wrote (ADR-0007). */
   grave: boolean;
+  /** Severity the bot wrote in the opening comment; null for a person's comment or a bot that writes none. */
+  severity: BotSeverity | null;
   summary: string;
   replies: number;
   createdAt: string;
@@ -76,6 +80,7 @@ function toFindings(pr: PullRequest, classifications: ReadonlyMap<string, Classi
     const opening = thread.comments[0];
     if (!opening) continue;
     const classification = classifications.get(thread.id);
+    const severity = openingSeverity(opening, pr.author);
     findings.push({
       id: findingShortId(thread.id),
       threadId: thread.id,
@@ -89,7 +94,8 @@ function toFindings(pr: PullRequest, classifications: ReadonlyMap<string, Classi
       theme: classification?.theme ?? null,
       newLabel: classification?.newLabel ?? null,
       verdict: classification?.verdict ?? null,
-      grave: classification ? grave(classification.theme) : false,
+      grave: (classification ? grave(classification.theme) : false) || isTopSeverity(severity),
+      severity,
       summary: findingSummary(opening.body),
       replies: thread.comments.length - 1,
       createdAt: opening.createdAt,

@@ -22,7 +22,8 @@ function thread(path: string, entry: ResolveThread): string[] {
 function item(index: number, entry: ResolveItem): string[] {
   const label = entry.theme === null ? "_sem tema_" : `\`${entry.theme}\``;
   const ids = entry.ids.map((id) => `\`${id}\``).join(", ");
-  const out = [`### ${index}. ${entry.grave ? "**GRAVE** · " : ""}${label}`, "", `${entry.ids.length === 1 ? "Id" : "Ids"}: ${ids}`];
+  const severity = entry.severity ? ` · severidade ${entry.severity.label}` : "";
+  const out = [`### ${index}. ${entry.grave ? "**GRAVE** · " : ""}${label}${severity}`, "", `${entry.ids.length === 1 ? "Id" : "Ids"}: ${ids}`];
   if (entry.threads.length > 1) {
     out.push(`Duplicata: as ${entry.threads.length} threads abaixo apontam o mesmo problema. Decida uma vez e registre cada id.`);
   }

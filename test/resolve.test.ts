@@ -181,7 +181,7 @@ describe("renderResolveMarkdown", () => {
         "### 1. **GRAVE** · `autorizacao-tenant`",
         "### 2. **GRAVE** · `sem-teto`",
         "## `app/b.rb`",
-        "### 3. `n-mais-1`",
+        "### 3. `n-mais-1` · severidade alta (Major)",
       ]);
 
       assert.match(markdown, new RegExp(`Ids: \`${findingShortId("T_N1")}\`, \`${findingShortId("T_N1_DUP")}\``));
@@ -222,7 +222,7 @@ describe("apontiq resolve (CLI)", () => {
       assert.equal(brief.schemaVersion, 2);
       assert.ok((brief as ResolveBrief).items.flatMap((item) => item.ids).every((id) => /^a-[0-9a-f]{7}$/.test(id)), "ids carry the a- prefix");
       assert.deepEqual(Object.keys(brief), ["schemaVersion", "repo", "pullRequest", "classifiers", "summary", "items"]);
-      assert.deepEqual(Object.keys(brief.items[0]), ["ids", "theme", "grave", "path", "line", "threads"]);
+      assert.deepEqual(Object.keys(brief.items[0]), ["ids", "theme", "grave", "severity", "path", "line", "threads"]);
     });
   });
 

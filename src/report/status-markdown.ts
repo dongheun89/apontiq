@@ -1,3 +1,4 @@
+import { highestSeverity } from "../domain/bot-severity.ts";
 import { FINDING_STATES, needsDecision, type FindingState } from "../domain/finding.ts";
 import type { PullRequestState, ReviewerKind } from "../domain/types.ts";
 import type { StatusFinding, StatusReport } from "./status.ts";
@@ -31,6 +32,12 @@ function where(finding: StatusFinding): string {
 
 function who(finding: StatusFinding): string {
   return `${finding.reviewer} (${KIND_LABEL[finding.reviewerKind]})`;
+}
+
+/** The highest severity a bot wrote in the group, as a head part. */
+function severityOf(group: readonly StatusFinding[]): string[] {
+  const severity = highestSeverity(group.map((finding) => finding.severity));
+  return severity ? [`severidade ${severity.label}`] : [];
 }
 
 function link(finding: StatusFinding): string {
@@ -82,6 +89,7 @@ function groupHead(group: readonly StatusFinding[], showGrave: boolean): string[
     ...(showGrave && group.some((finding) => finding.grave) ? ["**GRAVE**"] : []),
     ...(needsDecision(state) ? [] : [stateLabel(state)]),
     theme(leader),
+    ...severityOf(group),
     where(leader),
     who(leader),
     ...(leader.state === state ? [] : [stateLabel(leader.state)]),

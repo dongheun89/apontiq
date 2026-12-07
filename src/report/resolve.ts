@@ -1,3 +1,4 @@
+import { highestSeverity, type BotSeverity } from "../domain/bot-severity.ts";
 import { cleanCommentText } from "../domain/comment-text.ts";
 import { needsDecision } from "../domain/finding.ts";
 import type { PullRequest, PullRequestState, ReviewerKind } from "../domain/types.ts";
@@ -16,6 +17,8 @@ export interface ResolveThread {
   /** Opening comment, cleaned by `cleanCommentText` and cut at `COMMENT_LIMIT`. */
   comment: string;
   replies: number;
+  /** Severity the bot wrote in this thread's opening comment, if any. */
+  severity: BotSeverity | null;
   /** Id of the thread leading the duplicate group in `status`; null for a leader or a thread on its own. */
   duplicateOf: string | null;
 }
@@ -26,6 +29,8 @@ export interface ResolveItem {
   ids: string[];
   theme: string | null;
   grave: boolean;
+  /** The highest severity a bot wrote among the item's threads. */
+  severity: BotSeverity | null;
   path: string;
   /** Current line of the leader, else the line its thread was opened on. */
   line: number | null;
@@ -76,6 +81,7 @@ export function buildResolveBrief(report: StatusReport, pr: Pick<PullRequest, "t
       ids: members.map((member) => member.id),
       theme: leader.theme,
       grave: members.some((member) => member.grave),
+      severity: highestSeverity(members.map((member) => member.severity)),
       path: leader.path,
       line: lineOf(leader),
       threads: members.map((member) => ({
@@ -88,6 +94,7 @@ export function buildResolveBrief(report: StatusReport, pr: Pick<PullRequest, "t
         originalLine: member.originalLine,
         comment: cleanCommentText(bodies.get(member.threadId) ?? "", COMMENT_LIMIT, { keepSuggestions: true }),
         replies: member.replies,
+        severity: member.severity,
         duplicateOf: member.duplicateOf,
       })),
     };

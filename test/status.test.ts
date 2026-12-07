@@ -220,7 +220,7 @@ describe("renderStatusMarkdown", () => {
 
       const head = lines.findIndex((line) => line.includes(`[${findingShortId("T_BOT_FIXED")}]`));
       assert.ok(head > lines.indexOf("## Pendentes (1)"), "a group with a pending member is pending");
-      assert.match(lines[head]!, /^- `logica-incorreta` · `app\/graphql\/mutations\/export_invoices\.rb:12` · coderabbitai \(bot\) · corrigido · \[/);
+      assert.match(lines[head]!, /^- `logica-incorreta` · severidade alta \(Major\) · `app\/graphql\/mutations\/export_invoices\.rb:12` · coderabbitai \(bot\) · corrigido · \[/);
       assert.equal(lines[head + 1], "  The invoice export never reaches GraphQL clients.");
       assert.match(lines[head + 2]!, /^  - duplicata: `app\/graphql\/mutations\/export_invoices\.rb:14` · bruno \(colega\) · pendente · \[/);
       assert.ok(!lines[head]!.startsWith("- corrigido"), "the leader's own state does not label the group");

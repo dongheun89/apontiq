@@ -71,7 +71,7 @@ export async function runAction(env: NodeJS.ProcessEnv, deps: ActionDeps): Promi
   if (fromFork) {
     deps.log("PR vindo de um fork: sem secrets e com token somente leitura, o apontiq/fechamento não é publicado. O fechamento aparece só neste log.");
   } else if (!hasToken) {
-    deps.log("CLAUDE_CODE_OAUTH_TOKEN ausente: rodando com --no-classify. Os graves não são detectados sem classificação; o status traz só as contagens do fechamento mecânico.");
+    deps.log("CLAUDE_CODE_OAUTH_TOKEN ausente: rodando com --no-classify. Os graves não são detectados sem classificação, salvo pela severidade que o bot escreveu; o status traz só as contagens do fechamento mecânico.");
   }
 
   return deps.run(argv);
