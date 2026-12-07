@@ -248,6 +248,9 @@ describe("runPreflight", () => {
         graphql: async () => {
           throw new Error("preflight must not touch GitHub");
         },
+        rest: async () => {
+          throw new Error("preflight must not touch GitHub");
+        },
       };
 
       assert.equal(await main(["preflight", "--repo", "acme/api"], context), 1);

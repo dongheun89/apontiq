@@ -4,6 +4,7 @@ import type { RuleClassifier } from "../classify/rules.ts";
 import { loadConfig, type ApontiqConfig } from "../config.ts";
 import { currentBranch, git, repoRoot, type Git } from "../git.ts";
 import { createGraphQL, resolveGitHubToken, type GraphQL } from "../github/graphql.ts";
+import { createRest, type Rest } from "../github/rest.ts";
 import { findOpenPullRequestForBranch } from "../github/pull-requests.ts";
 import { parseRepoSlug, repoFromGitRemote } from "../github/repo.ts";
 import type { RepoRef } from "../domain/types.ts";
@@ -19,6 +20,8 @@ export interface CommandContext {
   git: Git;
   /** Lazy: commands that never touch GitHub never look up a token. */
   graphql: () => Promise<GraphQL>;
+  /** Lazy, like `graphql`; for what GraphQL cannot do (commit statuses). */
+  rest: () => Promise<Rest>;
 }
 
 export interface Command {
@@ -32,6 +35,7 @@ export interface Command {
 
 export function defaultContext(): CommandContext {
   let graphql: Promise<GraphQL> | undefined;
+  let rest: Promise<Rest> | undefined;
   return {
     cwd: process.cwd(),
     env: process.env,
@@ -40,6 +44,7 @@ export function defaultContext(): CommandContext {
     log: (line) => process.stderr.write(`${line}\n`),
     git,
     graphql: () => (graphql ??= resolveGitHubToken().then((token) => createGraphQL(token))),
+    rest: () => (rest ??= resolveGitHubToken().then((token) => createRest(token))),
   };
 }
 

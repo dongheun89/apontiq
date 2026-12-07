@@ -22,6 +22,9 @@ function fakeContext(overrides: Partial<CommandContext> = {}): CommandContext & 
     graphql: async () => {
       throw new Error("no network in tests");
     },
+    rest: async () => {
+      throw new Error("no network in tests");
+    },
     out,
     logs,
     ...overrides,

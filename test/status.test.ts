@@ -8,10 +8,13 @@ import { runStatus } from "../src/commands/status.ts";
 import { findingShortId } from "../src/domain/finding.ts";
 import type { Classification } from "../src/domain/types.ts";
 import type { GraphQL } from "../src/github/graphql.ts";
+import { createRest, type Rest } from "../src/github/rest.ts";
+import { commitStatusPayload } from "../src/report/commit-status.ts";
 import type { PullRequestNode } from "../src/github/pull-requests.ts";
 import { main } from "../src/main.ts";
 import { renderStatusMarkdown } from "../src/report/status-markdown.ts";
 import { createCache } from "../src/store/cache.ts";
+import { TAXONOMY_VERSION } from "../src/domain/taxonomy.ts";
 import { prNode, threadNode } from "./fixtures.ts";
 
 const REPO = { owner: "acme", name: "api" };
@@ -237,6 +240,9 @@ describe("apontiq status (CLI)", () => {
         return git(args);
       },
       graphql: async () => graphql,
+      rest: async () => {
+        throw new Error("no network in tests");
+      },
     };
   }
 
@@ -274,5 +280,145 @@ describe("apontiq status (CLI)", () => {
       assert.equal(await main(["status", "--repo", "acme/api", "--no-classify"], ctx), 1);
       assert.match(ctx.logs.join("\n"), /Nenhum PR aberto para a branch "sem-pr"/);
     });
+  });
+});
+
+describe("commitStatusPayload", () => {
+  it("fails with a pending grave and counts it in the pt-BR description", () => {
+    assert.deepEqual(commitStatusPayload({ gravePending: 2, pending: 5, decided: 8 }), {
+      state: "failure",
+      description: "2 graves pendentes · 5 pendentes · 8 decididos",
+    });
+    assert.equal(commitStatusPayload({ gravePending: 1, pending: 1, decided: 1 }).description, "1 grave pendente · 1 pendente · 1 decidido");
+  });
+
+  it("succeeds without pending graves, even with other findings pending", () => {
+    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 3, decided: 0 }), { state: "success", description: "3 pendentes · 0 decididos" });
+  });
+
+  it("never exceeds the 140 characters the API accepts", () => {
+    const big = commitStatusPayload({ gravePending: 10 ** 150, pending: 1, decided: 1 });
+    assert.ok(big.description.length <= 140);
+  });
+});
+
+describe("apontiq status --post", () => {
+  interface Call {
+    method: string;
+    path: string;
+    body: unknown;
+  }
+
+  function postContext(dir: string, node: PullRequestNode, calls: Call[]) {
+    const out: string[] = [];
+    const logs: string[] = [];
+    return {
+      out,
+      logs,
+      cwd: "/work/api",
+      env: { APONTIQ_CACHE_DIR: dir },
+      now: () => new Date("2026-12-07T00:00:00Z"),
+      stdout: (text: string) => out.push(text),
+      log: (line: string) => logs.push(line),
+      git: async (args: string[]) => {
+        if (args.includes("--show-toplevel")) throw new Error("not a repo");
+        return "";
+      },
+      graphql: async () => fakeGraphQL(node),
+      rest: async () =>
+        (async (method: string, path: string, body?: unknown) => {
+          calls.push({ method, path, body });
+          return {};
+        }) as Rest,
+    };
+  }
+
+  const ARGS = ["status", "7", "--repo", "acme/api", "--no-classify", "--post"];
+
+  it("counts a duplicate group once and posts the status on the head SHA", async () => {
+    await withCacheDir(async (dir) => {
+      const calls: Call[] = [];
+      const ctx = postContext(dir, openPr(), calls);
+      await createCache(join(dir, "acme", "api")).saveClassifications(
+        Object.fromEntries(Object.entries(THEMES).map(([id, c]) => [id, { ...c, classifier: "fake:model", taxonomyVersion: TAXONOMY_VERSION, classifiedAt: "2026-12-01T00:00:00Z" }])),
+      );
+      assert.equal(await main(ARGS, ctx), 0, ctx.logs.join("\n"));
+      assert.deepEqual(calls, [
+        {
+          method: "POST",
+          path: `/repos/acme/api/statuses/${SHA}`,
+          body: {
+            state: "failure",
+            context: "apontiq/fechamento",
+            description: "1 grave pendente · 3 pendentes · 2 decididos",
+            target_url: "https://github.com/acme/api/pull/7",
+          },
+        },
+      ]);
+      assert.match(ctx.out.join(""), /Status publicado em a1b2c3d: apontiq\/fechamento · failure · 1 grave pendente · 3 pendentes · 2 decididos/);
+    });
+  });
+
+  it("--dry-run prints the payload and calls nothing", async () => {
+    await withCacheDir(async (dir) => {
+      const calls: Call[] = [];
+      const ctx = postContext(dir, openPr(), calls);
+      assert.equal(await main([...ARGS, "--dry-run"], ctx), 0, ctx.logs.join("\n"));
+      assert.deepEqual(calls, []);
+      assert.match(ctx.out.join(""), /Status que seria publicado \(--dry-run\) em a1b2c3d: apontiq\/fechamento · success/);
+    });
+  });
+
+  it("--dry-run alone is an error", async () => {
+    await withCacheDir(async (dir) => {
+      const ctx = postContext(dir, openPr(), []);
+      assert.equal(await main(["status", "7", "--repo", "acme/api", "--dry-run"], ctx), 1);
+      assert.match(ctx.logs.join("\n"), /--dry-run só vale junto com --post/);
+    });
+  });
+
+  it("refuses a merged or closed PR before classifying or posting", async () => {
+    await withCacheDir(async (dir) => {
+      for (const [state, text] of [["MERGED", /está mergeado/], ["CLOSED", /está fechado sem merge/]] as const) {
+        const calls: Call[] = [];
+        const ctx = postContext(dir, { ...openPr(), state, mergedAt: state === "MERGED" ? "2026-12-02T00:00:00Z" : null }, calls);
+        assert.equal(await main(ARGS, ctx), 1);
+        assert.match(ctx.logs.join("\n"), text);
+        assert.match(ctx.logs.join("\n"), /não há o que proteger/);
+        assert.deepEqual(calls, []);
+      }
+    });
+  });
+});
+
+describe("createRest", () => {
+  it("posts JSON with the token and retries on 5xx", async () => {
+    const seen: Array<{ url: string; init: RequestInit }> = [];
+    const responses = [new Response("boom", { status: 502 }), new Response(JSON.stringify({ id: 1 }), { status: 201 })];
+    const rest = createRest("tok", {
+      fetch: (async (url: string, init: RequestInit) => {
+        seen.push({ url, init });
+        return responses.shift()!;
+      }) as unknown as typeof fetch,
+      sleep: async () => {},
+    });
+    assert.deepEqual(await rest("POST", "/repos/acme/api/statuses/abc", { state: "success" }), { id: 1 });
+    assert.equal(seen.length, 2);
+    assert.equal(seen[1]!.url, "https://api.github.com/repos/acme/api/statuses/abc");
+    assert.equal((seen[1]!.init.headers as Record<string, string>).authorization, "bearer tok");
+    assert.equal(seen[1]!.init.body, JSON.stringify({ state: "success" }));
+  });
+
+  it("fails on 4xx without retrying", async () => {
+    let calls = 0;
+    const rest = createRest("tok", {
+      fetch: (async () => {
+        calls += 1;
+        return new Response("nope", { status: 422 });
+      }) as unknown as typeof fetch,
+      sleep: async () => {},
+    });
+    await assert.rejects(rest("POST", "/x", {}), /422/);
+    assert.equal(calls, 1);
   });
 });

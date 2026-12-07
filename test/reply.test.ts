@@ -6,7 +6,7 @@ import { findingShortId } from "../src/domain/finding.ts";
 import { findThread, matchPrCommit, replyBody } from "../src/domain/reply.ts";
 import type { GraphQL } from "../src/github/graphql.ts";
 import { main } from "../src/main.ts";
-import { comment, thread } from "./fixtures.ts";
+import { comment, thread, fakeContext } from "./fixtures.ts";
 import { prNode, threadNode } from "./fixtures.ts";
 
 const REPO = { owner: "acme", name: "api" };
@@ -129,19 +129,7 @@ describe("matchPrCommit and replyBody", () => {
 
 describe("apontiq reply (CLI)", () => {
   function context(graphql: GraphQL) {
-    const out: string[] = [];
-    const logs: string[] = [];
-    return {
-      out,
-      logs,
-      cwd: "/work/api",
-      env: {},
-      now: () => new Date("2026-12-07T00:00:00Z"),
-      stdout: (text: string) => out.push(text),
-      log: (line: string) => logs.push(line),
-      git: async () => "",
-      graphql: async () => graphql,
-    };
+    return fakeContext({ graphql: async () => graphql });
   }
 
   it("prints the reply URL after posting", async () => {

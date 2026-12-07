@@ -71,6 +71,8 @@ apontiq status 42 --json              # para scripts e agentes
 | `--model <modelo>` | como no scan | Modelo do classificador |
 | `--no-classify` | — | Só o fechamento mecânico e o que já está no cache |
 | `--json` | — | Saída em JSON, formato estável |
+| `--post` | — | Publica o commit status `apontiq/fechamento` no head do PR (veja abaixo) |
+| `--dry-run` | — | Com `--post`, mostra o que seria publicado, sem publicar |
 
 O fechamento segue as mesmas regras do scan ([ADR-0005](docs/adr/0005-fechamento-mecanico-primeiro.md)), com uma diferença: num PR que ainda não foi mergeado, o achado sem decisão é **pendente**, não ignorado. Grave é um tema grave da taxonomia ou um dos `graveThemes` do `.apontiq.json`. Tema e veredito usam o mesmo cache do scan, então só threads novas chamam o classificador.
 
@@ -124,6 +126,30 @@ O `--sha` precisa ser um commit do PR; se ainda não foi enviado, o comando pede
 ```
 
 **`--json`** devolve `schemaVersion: 1`, o `pullRequest` (número, título, url, estado, autor, `headSha`), o `summary` (`findings`, `classified`, `byState` com os seis estados, `gravePending`, `duplicateGroups`) e a lista `findings`, na mesma ordem do markdown. Cada achado traz `id` (7 caracteres hex derivados do node id da thread, estável entre execuções), `threadId` (node id da thread no GitHub), `url`, `path`, `line`, `originalLine`, `reviewer`, `reviewerKind`, `state`, `theme`, `newLabel`, `verdict`, `grave`, `summary`, `replies`, `createdAt` e `duplicateOf` (o `id` de quem lidera o grupo, ou `null`). Campos novos podem aparecer; os existentes não mudam de nome nem somem dentro da mesma `schemaVersion`.
+
+### Commit status: `--post`
+
+`apontiq status --post` publica, pela sua conta (o `gh` ou `GH_TOKEN`), um commit status com o contexto `apontiq/fechamento` no commit mais recente do PR. O estado é `failure` quando há ao menos um achado grave pendente e `success` caso contrário. Duplicatas contam uma vez. A descrição traz as contagens, e o link do status abre o PR:
+
+```
+$ apontiq status 42 --post
+…
+Status publicado em a1b2c3d: apontiq/fechamento · failure · 2 graves pendentes · 5 pendentes · 8 decididos
+```
+
+- Só PR aberto: num PR mergeado ou fechado não há o que proteger, e o comando recusa com uma mensagem.
+- `--dry-run` mostra o estado e a descrição sem chamar a API.
+- Um novo push muda o head do PR, e o status anterior fica para trás. Rode o comando de novo depois de cada push ou de cada decisão.
+- Sem tema (`--no-classify` e cache vazio), o grave não é detectado e o status pode sair `success`. O comando avisa quando isso acontece.
+
+**Aviso ou bloqueio.** O comando publica os mesmos estados nos dois modos de `check.mode`. O que muda é o time marcar ou não o status como obrigatório. Para o **bloqueio**:
+
+1. No repositório, abra **Settings → Branches** (ou **Rules → Rulesets**) e edite a regra da branch base, por exemplo `main`.
+2. Marque **Require status checks to pass before merging**.
+3. Em **Status checks that are required**, busque `apontiq/fechamento` e adicione. O nome só aparece na busca depois que algum PR do repositório já recebeu o status.
+4. Salve. Um PR com `failure` passa a ficar com o merge bloqueado.
+
+Para o **aviso**, deixe o status fora da lista de obrigatórios: ele aparece como falha nas checagens do PR, sem impedir o merge.
 
 ## O que o relatório mostra
 

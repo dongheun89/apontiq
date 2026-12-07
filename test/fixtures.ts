@@ -1,3 +1,4 @@
+import type { CommandContext } from "../src/commands/command.ts";
 import type { PullRequest, ReviewThread, ThreadComment } from "../src/domain/types.ts";
 import type { PullRequestNode } from "../src/github/pull-requests.ts";
 
@@ -84,3 +85,28 @@ export function threadNode(id: string, bodies: Array<[string, string, string?]>)
   };
 }
 
+
+/**
+ * A CommandContext with no network, no git and captured output. Build every
+ * test context from this one so a new context field only needs a default here.
+ */
+export function fakeContext(overrides: Partial<CommandContext> = {}): CommandContext & { out: string[]; logs: string[] } {
+  const out: string[] = [];
+  const logs: string[] = [];
+  const offline = async (): Promise<never> => {
+    throw new Error("no network in tests");
+  };
+  return {
+    cwd: "/work/api",
+    env: {},
+    now: () => new Date("2026-12-07T00:00:00Z"),
+    stdout: (text) => void out.push(text),
+    log: (line) => void logs.push(line),
+    git: async () => "",
+    graphql: offline,
+    rest: offline,
+    out,
+    logs,
+    ...overrides,
+  };
+}
