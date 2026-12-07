@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { matchPreflightRun, measurePreflight, type MeasuredRun } from "../src/domain/preflight-measure.ts";
-import { buildReport } from "../src/report/aggregate.ts";
+import { buildReport, toRows } from "../src/report/aggregate.ts";
 import { renderMarkdown } from "../src/report/markdown.ts";
 import { renderPreflight } from "../src/report/preflight-markdown.ts";
-import { pullRequest } from "./fixtures.ts";
+import { comment, pullRequest, thread } from "./fixtures.ts";
 
 function run(overrides: Partial<MeasuredRun> = {}): MeasuredRun {
   return {
@@ -124,8 +124,8 @@ describe("measurePreflight", () => {
   });
 
   it("closes the scan markdown, also when nothing is classified", () => {
-    const prs = [pullRequest(1, [])];
-    const report = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs, rows: [], classifiers: [], preflightRuns: [run()] });
+    const prs = [pullRequest(1, [thread([comment("bruno", "Falta validar o tenant aqui.")])])];
+    const report = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs, rows: toRows(prs, new Map()), classifiers: [], preflightRuns: [run()] });
     const markdown = renderMarkdown(report);
     assert.match(markdown, /## Fechamento[\s\S]*Sem classificação[\s\S]*## Preflight/);
   });

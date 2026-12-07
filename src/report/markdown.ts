@@ -60,6 +60,10 @@ function scanSections(report: ScanReport): string[] {
     out.push(`_${report.threads - report.classified} threads sem classificação: nas que têm resposta sem SHA, o estado vem só das flags resolvida/desatualizada._`, "");
   }
 
+  if (report.threads === 0) {
+    out.push("_Nenhuma thread de review nos PRs desta janela: não há temas para mostrar. Aumente `--since` ou `--max-prs`._", "");
+    return out;
+  }
   if (report.classified === 0) {
     out.push("_Sem classificação: rode sem `--no-classify` para ver temas e o review previsto por caminho._", "");
     return out;

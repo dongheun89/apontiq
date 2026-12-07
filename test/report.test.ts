@@ -97,6 +97,14 @@ describe("buildReport + renderMarkdown", () => {
     assert.match(markdown, /Sem classificação/);
     assert.doesNotMatch(markdown, /## Temas/);
   });
+
+  it("says the window has no review threads instead of blaming --no-classify", () => {
+    const quiet = [pullRequest(9, [])];
+    const empty = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs: quiet, rows: toRows(quiet, new Map()), classifiers: [] });
+    const markdown = renderMarkdown(empty);
+    assert.match(markdown, /Nenhuma thread de review/);
+    assert.doesNotMatch(markdown, /--no-classify/);
+  });
 });
 
 describe("renderMarkdown: Regras do time", () => {
