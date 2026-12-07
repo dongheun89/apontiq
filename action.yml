@@ -1,0 +1,69 @@
+name: Apontiq fechamento
+description: Publica o commit status apontiq/fechamento (achados de review sem decisão) num pull request.
+author: douglaskurotaki
+
+inputs:
+  pull-request:
+    description: Número do PR. Por padrão, o do evento (pull_request, pull_request_review e pull_request_review_comment).
+    required: false
+    default: ${{ github.event.pull_request.number }}
+  claude-code-oauth-token:
+    description: >-
+      Token da assinatura do Claude Code, gerado com `claude setup-token`. Com ele as threads novas são
+      classificadas pelo `claude -p`. Sem ele a Action roda com --no-classify e publica só as contagens.
+    required: false
+    default: ""
+  model:
+    description: Modelo do Claude Code usado na classificação.
+    required: false
+    default: haiku
+  github-token:
+    description: Token que publica o status (precisa de statuses com escrita e pull-requests com leitura).
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    # O Apontiq não tem dependências de runtime (ADR-0003) e o Node 24 roda o .ts direto:
+    # a fonte desta Action é o próprio CLI, sem npm install nem build.
+    - name: Instalar o Claude Code
+      if: inputs.claude-code-oauth-token != ''
+      shell: bash
+      run: npm install --global @anthropic-ai/claude-code
+
+    - name: Preparar o cache de classificação
+      shell: bash
+      run: mkdir -p "$RUNNER_TEMP/apontiq-cache"
+
+    # Chave rolante: cada execução salva uma entrada nova e restaura a mais recente do mesmo repositório.
+    - name: Restaurar o cache de classificação
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/apontiq-cache
+        key: apontiq-${{ github.repository }}-pr${{ inputs.pull-request }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          apontiq-${{ github.repository }}-pr${{ inputs.pull-request }}-
+          apontiq-${{ github.repository }}-
+
+    - name: Publicar apontiq/fechamento
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude-code-oauth-token }}
+        INPUT_PULL_REQUEST: ${{ inputs.pull-request }}
+        INPUT_MODEL: ${{ inputs.model }}
+        APONTIQ_CACHE_DIR: ${{ runner.temp }}/apontiq-cache
+      run: node --disable-warning=ExperimentalWarning "$GITHUB_ACTION_PATH/src/action/main.ts"
+
+    # always(): o que já foi classificado fica salvo mesmo quando o passo acima falha.
+    - name: Salvar o cache de classificação
+      if: always()
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/apontiq-cache
+        key: apontiq-${{ github.repository }}-pr${{ inputs.pull-request }}-${{ github.run_id }}-${{ github.run_attempt }}

@@ -15,5 +15,6 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - `apontiq resolve`: brief com os achados pendentes de um PR, para o agente do dev.
 - `apontiq reply`: registra a decisão (SHA ou recusa) na thread de um achado.
 - `apontiq init`: cria o `.apontiq.json` com os padrões, instala a skill do Claude Code e escreve um bloco marcado no AGENTS.md, com o fluxo de `preflight`, `resolve` e `reply` para os agentes.
+- GitHub Action reutilizável (`uses: douglaskurotaki/apontiq@<ref>`) que publica o `apontiq/fechamento` em cada PR, com cache de classificação e `CLAUDE_CODE_OAUTH_TOKEN` opcional.
 - Pacote npm instalável a partir do tarball de `npm pack`, que contém só o build, e `npm run smoke`, que empacota, instala num projeto temporário e roda `apontiq --help` e `apontiq --version`. O CI executa o smoke em cada mudança. O pacote continua privado.
 - Workflow de release por tag (`v*.*.*`): roda as verificações, publica no npm com proveniência quando há `NPM_TOKEN` e o pacote deixa de ser privado, e cria a release no GitHub com a seção do CHANGELOG.

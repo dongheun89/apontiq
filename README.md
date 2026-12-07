@@ -12,7 +12,7 @@ O Apontiq não é mais um revisor de IA e não exige nenhuma entrada manual. O d
 
 ## Status
 
-Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Em seguida, `apontiq preflight`, o review previsto para o diff local antes de abrir o PR. Em andamento (M2): `apontiq status`, a lista de achados de um PR, com `--post` para publicar o commit status de fechamento. Também em M2: `apontiq resolve`, o brief com os achados pendentes para o agente do dev, e `apontiq reply`, que registra a decisão na thread. Para os agentes: `apontiq init`, que instala a skill do Claude Code e o bloco do AGENTS.md.
+Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Em seguida, `apontiq preflight`, o review previsto para o diff local antes de abrir o PR. Em andamento (M2): `apontiq status`, a lista de achados de um PR, com `--post` para publicar o commit status de fechamento. Também em M2: `apontiq resolve`, o brief com os achados pendentes para o agente do dev, e `apontiq reply`, que registra a decisão na thread. Para os agentes: `apontiq init`, que instala a skill do Claude Code e o bloco do AGENTS.md. A Action `douglaskurotaki/apontiq` publica o `apontiq/fechamento` em cada PR sem instalar nada.
 
 ## Requisitos
 
@@ -180,6 +180,67 @@ Status publicado em a1b2c3d: apontiq/fechamento · failure · 2 graves pendentes
 4. Salve. Um PR com `failure` passa a ficar com o merge bloqueado.
 
 Para o **aviso**, deixe o status fora da lista de obrigatórios: ele aparece como falha nas checagens do PR, sem impedir o merge.
+
+## GitHub Action: o fechamento em cada PR, sem instalar nada
+
+Para ter o `apontiq/fechamento` publicado a cada revisão, comentário ou commit, sem rodar nada na máquina, sem servidor e sem crédito de API, use a Action deste repositório. A cada disparo ela instala o Apontiq pela fonte, restaura o cache de classificação, roda `apontiq status <PR> --post` e salva o cache. O status sai em nome do `github-actions[bot]`.
+
+Crie `.github/workflows/apontiq.yml` no repositório do time:
+
+```yaml
+name: Apontiq
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  pull_request_review_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  statuses: write
+  pull-requests: read
+  contents: read
+
+concurrency:
+  group: apontiq-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fechamento:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: douglaskurotaki/apontiq@main
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
+Troque `@main` por uma tag ou um SHA quando houver uma versão que você queira fixar.
+
+| Entrada | Padrão | O que faz |
+|---|---|---|
+| `claude-code-oauth-token` | — | Token da assinatura do Claude Code. Com ele, as threads novas são classificadas pelo `claude -p`. Sem ele, a Action roda com `--no-classify` |
+| `model` | `haiku` | Modelo usado na classificação |
+| `github-token` | `${{ github.token }}` | Token que publica o status |
+| `pull-request` | número do PR do evento | Só mude para chamar a Action fora dos eventos de PR |
+
+**Permissões.** `statuses: write` publica o commit status; `pull-requests: read` lê as threads de review; `contents: read` é o mínimo para o workflow existir. Nada mais.
+
+**Token da assinatura.** A classificação usa a sua assinatura do Claude Code, não uma chave de API ([ADR-0002](docs/adr/0002-classificacao-pela-assinatura-do-claude-code.md)); a Action nunca lê `ANTHROPIC_API_KEY`. Quem é dono do repositório gera o token uma vez:
+
+1. Na sua máquina, com o Claude Code instalado, rode `claude setup-token` e copie o token (`sk-ant-oat01-…`).
+2. No repositório, abra **Settings → Secrets and variables → Actions → New repository secret**, com o nome `CLAUDE_CODE_OAUTH_TOKEN`, e cole o token.
+
+O token fica na sua conta: quem roda a classificação gasta o limite da sua assinatura. Por isso o `model` padrão é o `haiku`.
+
+**Sem o secret.** A Action funciona do mesmo jeito, com `--no-classify`: o status traz só as contagens do fechamento mecânico, e o log avisa que os graves não são detectados sem classificação (o status pode sair `success` mesmo com um grave pendente).
+
+**Cache.** O cache de classificação fica no `actions/cache`, com uma chave rolante por repositório e PR (`apontiq-<dono>/<nome>-pr<N>-<execução>`): cada execução restaura a entrada mais recente e salva uma nova, mesmo quando o passo falha, e só threads novas chamam o `claude`. O Actions só deixa um PR restaurar o cache criado por ele mesmo ou pela branch padrão.
+
+**Modo aviso.** O status é um aviso: o merge só fica bloqueado se o time marcar `apontiq/fechamento` como obrigatório (veja “Aviso ou bloqueio” em Commit status). Se um lote de classificação falhar, as contagens saem do mesmo jeito, com o que já estava no cache.
+
+**Limitação: PR vindo de um fork.** O GitHub não entrega secrets nem escrita ao `pull_request` de um fork. Nesse caso a Action roda com `--no-classify` e, como o token é somente leitura, não publica o status: o fechamento aparece só no log do job. Não troque o gatilho por `pull_request_target` para contornar isso: ele roda com secrets e escrita sobre código que não é do time.
 
 ## Resolver os achados de um PR: `apontiq resolve`
 
