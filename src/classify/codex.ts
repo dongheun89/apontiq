@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { childEnv } from "../child-env.ts";
 import { runCommand, type RunCommand, type RunResult } from "./claude-code.ts";
 import { ClassifierError, parseItems, type Classifier } from "./classifier.ts";
 import { buildBatchPrompt, OUTPUT_SCHEMA, SYSTEM_PROMPT } from "./prompt.ts";
@@ -20,11 +21,7 @@ function structuredCall(options: CodexOptions): (instructions: string, schema: u
   const bin = options.bin ?? "codex";
   const run = options.run ?? runCommand;
 
-  // API keys in the environment take precedence over the ChatGPT login and
-  // would bill API credits instead.
-  const env = { ...(options.env ?? process.env) };
-  delete env.OPENAI_API_KEY;
-  delete env.CODEX_API_KEY;
+  const env = childEnv(options.env ?? process.env, ["OPENAI_API_KEY", "CODEX_API_KEY"]);
 
   return async (instructions, schema, input) => {
     const dir = await mkdtemp(join(tmpdir(), "apontiq-codex-"));

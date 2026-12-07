@@ -1,4 +1,7 @@
 import { spawn } from "node:child_process";
+import { childEnv } from "../child-env.ts";
+import { isSensitivePath, porcelainPaths } from "../domain/sensitive-paths.ts";
+import type { Git } from "../git.ts";
 
 export const RUN_AGENTS = ["claude", "codex"] as const;
 export type RunAgent = (typeof RUN_AGENTS)[number];
@@ -28,18 +31,33 @@ interface Invocation {
   missing: string;
 }
 
-// Editing only, never anything that leaves the machine (ADR-0006): no permission
-// bypass for claude, and codex's workspace-write sandbox keeps the network off.
+// Editing only, never anything that leaves the machine (ADR-0006). claude: restricted
+// mode ignores the dev's and the PR's settings (allow lists, hooks), --strict-mcp-config
+// drops MCP servers, and --tools leaves only reading and editing files. codex: no user
+// config or execpolicy rules, and the network forced off over any config file.
 const INVOCATIONS: Record<RunAgent, Invocation> = {
   claude: {
     bin: "claude",
-    args: ["-p", "--permission-mode", "acceptEdits"],
+    args: [
+      "-p",
+      "--restricted",
+      "--strict-mcp-config",
+      "--tools", "Read,Edit,Write,Glob,Grep",
+      "--permission-mode", "acceptEdits",
+    ],
     apiKeys: ["ANTHROPIC_API_KEY"],
     missing: "Não achei o `claude` no PATH. Instale o Claude Code e rode `claude` uma vez para entrar com a sua conta.",
   },
   codex: {
     bin: "codex",
-    args: ["exec", "--sandbox", "workspace-write", "-"],
+    args: [
+      "exec",
+      "--ignore-user-config",
+      "--ignore-rules",
+      "--sandbox", "workspace-write",
+      "-c", "sandbox_workspace_write.network_access=false",
+      "-",
+    ],
     apiKeys: ["OPENAI_API_KEY", "CODEX_API_KEY"],
     missing: "Não achei o `codex` no PATH. Instale o Codex CLI e rode `codex login` para entrar com a sua conta do ChatGPT.",
   },
@@ -61,14 +79,30 @@ export interface RunAgentDeps {
 /** Runs the brief with the dev's own agent, output streamed to the terminal; returns its exit code. */
 export async function runAgent(options: RunAgentOptions, deps: RunAgentDeps): Promise<number> {
   const invocation = INVOCATIONS[options.agent];
-  const env = { ...deps.env };
-  for (const key of invocation.apiKeys) delete env[key];
+  const env = childEnv(deps.env, invocation.apiKeys);
   try {
     return (await deps.spawn(invocation.bin, invocation.args, options.brief, { env, cwd: options.root })) ?? 1;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Error(invocation.missing);
     throw error;
   }
+}
+
+/**
+ * What the agent could change in the working tree, path → state: each line of
+ * `git status`, plus a content hash for sensitive files that were already dirty
+ * (the line alone would not change) and the local git config under `.git/config`
+ * (hooksPath, fsmonitor), which `git status` never shows.
+ */
+export async function snapshotWorktree(git: Git, root: string): Promise<Map<string, string>> {
+  const snapshot = new Map(porcelainPaths(await git(["status", "--porcelain", "--untracked-files=all"], root)));
+  const orEmpty = (args: string[]) => git(args, root).catch(() => "");
+  for (const [path, line] of snapshot) {
+    // A deleted file, or the old side of a rename, has no content to hash.
+    if (isSensitivePath(path)) snapshot.set(path, `${line} ${await orEmpty(["hash-object", "--", path])}`);
+  }
+  snapshot.set(".git/config", await orEmpty(["config", "--local", "--list"]));
+  return snapshot;
 }
 
 function invalid(value: string): Error {

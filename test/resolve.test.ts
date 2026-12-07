@@ -321,6 +321,44 @@ describe("apontiq resolve --run", () => {
     });
   });
 
+  it("warns when the agent touched hooks, CI, agent settings or package scripts", async () => {
+    await withCacheDir(async (dir) => {
+      let ran = false;
+      const status = { before: "", after: [" M app/z.rb", " M package.json", "?? .husky/pre-commit"].join("\n") };
+      const ctx = fakeContext({
+        env: { APONTIQ_CACHE_DIR: dir },
+        git: async (args: string[]) => {
+          const key = args.join(" ");
+          if (key === "rev-parse --show-toplevel") return "/work/api";
+          if (key === "rev-parse --abbrev-ref HEAD") return "feature-7";
+          if (key === "status --porcelain --untracked-files=all") return ran ? status.after : status.before;
+          if (key === "config --local --list") return ran ? "core.hookspath=.husky" : "";
+          return "";
+        },
+        graphql: async () => fakeGraphQL(openPr()),
+        spawnAgent: async () => {
+          ran = true;
+          return 0;
+        },
+      });
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "claude"], ctx), 0, ctx.logs.join("\n"));
+
+      const warning = ctx.logs.join("\n");
+      assert.match(warning, /caminhos sensíveis/);
+      assert.match(warning, /\n {2}\.git\/config\n {2}\.husky\/pre-commit\n {2}package\.json/);
+      assert.doesNotMatch(warning, /app\/z\.rb/);
+      assert.match(ctx.out.join(""), /`git status`[\s\S]*`git diff`/);
+    });
+  });
+
+  it("does not warn when the agent only touched ordinary code", async () => {
+    await withCacheDir(async (dir) => {
+      const { ctx } = context(dir, openPr());
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "claude"], ctx), 0);
+      assert.doesNotMatch(ctx.logs.join("\n"), /caminhos sensíveis/);
+    });
+  });
+
   it("uses run.agent of .apontiq.json for a bare --run, and exits with the agent's code", async () => {
     await withCacheDir(async (dir) => {
       const { ctx, calls } = context(dir, openPr(), 2);

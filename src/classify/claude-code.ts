@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
+import { childEnv } from "../child-env.ts";
 import { ClassifierError, parseItems, type Classifier } from "./classifier.ts";
 import { buildBatchPrompt, OUTPUT_SCHEMA, SYSTEM_PROMPT } from "./prompt.ts";
 import { buildRulePrompt, parseRuleItems, RULE_OUTPUT_SCHEMA, RULE_SYSTEM_PROMPT, type RuleClassifier } from "./rules.ts";
@@ -58,10 +59,7 @@ function structuredCall(options: ClaudeCodeOptions): (systemPrompt: string, sche
   const run = options.run ?? runCommand;
   const effort = options.effort ?? "low";
 
-  // An ANTHROPIC_API_KEY in the environment takes precedence over the
-  // subscription login and would bill API credits instead.
-  const env = { ...(options.env ?? process.env) };
-  delete env.ANTHROPIC_API_KEY;
+  const env = childEnv(options.env ?? process.env, ["ANTHROPIC_API_KEY"]);
 
   return async (systemPrompt, schema, input) => {
     const args = [

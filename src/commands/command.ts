@@ -1,4 +1,6 @@
-import { runAgent, streamCommand, type RunAgent, type StreamCommand } from "../agent/run.ts";
+import { runAgent, snapshotWorktree, streamCommand, type RunAgent, type StreamCommand } from "../agent/run.ts";
+import { touchedSensitivePaths } from "../domain/sensitive-paths.ts";
+import { sensitivePathsWarning } from "../report/run-mode.ts";
 import type { Classifier } from "../classify/classifier.ts";
 import { createClassifier, createRuleClassifier, isClassifierProvider, type ClassifierProvider } from "../classify/factory.ts";
 import type { RuleClassifier } from "../classify/rules.ts";
@@ -126,7 +128,10 @@ export async function runBriefWithAgent(agent: RunAgent, brief: string, nextStep
   const root = await repoRoot(context.git, context.cwd);
   if (!root) throw new Error("--run edita a árvore de trabalho: rode o comando dentro de um clone do repositório.");
   context.log(`Executando o brief com o ${agent} em ${root}. Ele só edita arquivos; nada é enviado ao GitHub.`);
+  const before = await snapshotWorktree(context.git, root);
   const code = await runAgent({ agent, brief, root }, { spawn: context.spawnAgent, env: context.env });
+  const touched = touchedSensitivePaths(before, await snapshotWorktree(context.git, root));
+  if (touched.length > 0) context.log(sensitivePathsWarning(touched));
   if (code !== 0) {
     context.log(`O ${agent} terminou com código ${code}. Revise as mudanças antes de seguir.`);
     return code;

@@ -492,7 +492,14 @@ describe("runPreflight", () => {
         calls.push({ bin, args, input, cwd: options.cwd });
         return 0;
       };
-      const context = fakeContext({ env: { APONTIQ_CACHE_DIR: base }, now: () => NOW, git: fakeGit(GIT), spawnAgent });
+      // A preflight tree is often dirty already: a sensitive file the agent left as it was is no warning.
+      const git = fakeGit({
+        ...GIT,
+        "status --porcelain --untracked-files=all": " M package.json\n?? app/new.rb",
+        "hash-object -- package.json": "abc123",
+        "config --local --list": "core.bare=false",
+      });
+      const context = fakeContext({ env: { APONTIQ_CACHE_DIR: base }, now: () => NOW, git, spawnAgent });
       const cache = createCache(join(base, "acme", "api"));
       const { prs, classifications } = seededHistory();
       await cache.savePullRequests(prs);
@@ -506,8 +513,9 @@ describe("runPreflight", () => {
       assert.equal(calls.length, 1);
       const [call] = calls;
       assert.equal(call!.bin, "claude");
-      assert.deepEqual(call!.args, ["-p", "--permission-mode", "acceptEdits"]);
+      assert.ok(call!.args.includes("--restricted"));
       assert.equal(call!.cwd, "/work/api");
+      assert.doesNotMatch(context.logs.join("\n"), /caminhos sensíveis/);
       assert.match(call!.input, /^# Review previsto: feat-index/);
       assert.match(call!.input, /## Execução pelo `apontiq preflight --run`[\s\S]*não abra o PR/);
       assert.doesNotMatch(context.out.join(""), /# Review previsto/);

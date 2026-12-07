@@ -1,5 +1,6 @@
 import { OTHER_THEME, THEME_SLUGS } from "../domain/taxonomy.ts";
 import { cleanCommentText, indentCommentText } from "../domain/comment-text.ts";
+import { parseNewLabel } from "./classifier.ts";
 import { taxonomyText } from "./prompt.ts";
 
 /** A Regra do time to map to a theme. `key` is the cache key, echoed back in the result. */
@@ -76,7 +77,7 @@ export function parseRuleItems(items: unknown, ids: Map<string, string>): Map<st
   for (const item of items as Array<{ id?: unknown; tema?: unknown; novo_rotulo?: unknown }>) {
     const key = typeof item.id === "string" ? ids.get(item.id) : undefined;
     if (!key || typeof item.tema !== "string" || !VALID_THEMES.has(item.tema)) continue;
-    const newLabel = item.tema === OTHER_THEME && typeof item.novo_rotulo === "string" && item.novo_rotulo.trim() ? item.novo_rotulo.trim() : null;
+    const newLabel = item.tema === OTHER_THEME ? parseNewLabel(item.novo_rotulo) : null;
     result.set(key, { theme: item.tema === NO_THEME ? null : item.tema, newLabel });
   }
   return result;

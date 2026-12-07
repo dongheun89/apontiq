@@ -464,7 +464,7 @@ A saída do agente vai para o terminal, e o código de saída do `apontiq` é o 
 
 ```text
 Próximos passos (o agente só editou arquivos; nada foi enviado ao GitHub):
-1. Revise as mudanças: `git diff`
+1. Revise as mudanças: `git status` (arquivos novos) e `git diff`.
 2. Faça o commit e o `git push`.
 3. Registre cada decisão da lista do agente, um reply por id. Para um recusado, troque `--sha <sha>` por `--refuse "<motivo>"`.
    apontiq reply a-94181a2 --sha <sha> --pr 42
@@ -474,9 +474,17 @@ Próximos passos (o agente só editou arquivos; nada foi enviado ao GitHub):
 
 **O agente só edita arquivos** ([ADR-0006](docs/adr/0006-run-so-edita.md)). O brief traz o texto dos comentários de review, que qualquer um pode escrever, então o agente roda sem nada que saia da máquina:
 
-- `claude -p --permission-mode acceptEdits`: aceita edições de arquivo; outros comandos só rodam se as suas configurações do Claude Code já os permitirem;
-- `codex exec --sandbox workspace-write -`: escreve só no repositório, sem rede;
-- a partir da raiz do repositório, com o brief no stdin, sem `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` e `CODEX_API_KEY` no ambiente (a conta usada é a da assinatura).
+- `claude -p --restricted --strict-mcp-config --tools Read,Edit,Write,Glob,Grep --permission-mode acceptEdits`: só lê e edita arquivos. O modo restrito ignora as suas configurações de usuário, de projeto e locais (lista de comandos permitidos, hooks), inclusive as que o próprio PR trouxer; não há servidores MCP, terminal nem WebFetch; e escrever em arquivos de configuração, do git ou de hooks é recusado sem alguém para aprovar;
+- `codex exec --ignore-user-config --ignore-rules --sandbox workspace-write -c sandbox_workspace_write.network_access=false -`: escreve só no repositório, com a rede desligada mesmo que um arquivo de configuração tente religá-la;
+- a partir da raiz do repositório, com o brief no stdin, sem `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` e `CODEX_API_KEY` no ambiente (a conta usada é a da assinatura) e sem os tokens do GitHub (`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`). O login da assinatura, inclusive o `CLAUDE_CODE_OAUTH_TOKEN`, fica.
+
+Depois que o agente sai, o Apontiq compara o `git status` (e a configuração local do git) de antes e de depois. Se o agente mexeu em algo que roda código ou muda permissões no seu próximo commit, push ou install (`.git/`, `.github/`, `.husky/`, `.claude/`, `.codex/`, `package.json` ou um lockfile), ele avisa antes dos próximos passos:
+
+```text
+Atenção: o agente mexeu em caminhos sensíveis, que rodam código ou mudam permissões no seu próximo commit, push, install ou sessão de agente. Revise cada um antes de seguir:
+  .husky/pre-commit
+  package.json
+```
 
 O brief ganha uma seção final para o agente: não fazer commit nem push, não rodar `apontiq reply`, não resolver threads e terminar com a decisão de cada id (`<id>: corrigir` ou `<id>: recusar: <motivo>`).
 
@@ -627,6 +635,8 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 - **A chamada `codex exec` também roda isolada.** Ela usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.
 - **O `--run` é a única chamada que roda no repositório**, e por isso só edita arquivos: nada de commit, push ou acesso ao GitHub ([ADR-0006](docs/adr/0006-run-so-edita.md)).
 - **A conta usada é sempre a assinatura.** O Apontiq tira `ANTHROPIC_API_KEY` (e `OPENAI_API_KEY` e `CODEX_API_KEY`, no Codex) do ambiente dessa chamada, para que ela não seja cobrada como uso de API.
+- **Nenhum modelo ou agente recebe o token do GitHub.** `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` e `GITHUB_ENTERPRISE_TOKEN` saem do ambiente dos classificadores e do agente do `--run`: o texto dos comentários chega ao modelo e não pode usá-lo para alcançar o GitHub.
+- **O rótulo novo sugerido é um slug.** O `novo_rotulo` que o classificador devolve só entra no cache e no relatório em kebab-case, com até 40 caracteres; fora disso, o achado fica com o tema `outro` sem rótulo.
 
 ## Release
 

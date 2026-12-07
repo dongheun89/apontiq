@@ -31,10 +31,21 @@ export function parseItems(items: unknown, ids: Map<string, string>): Map<string
     const threadId = typeof item.id === "string" ? ids.get(item.id) : undefined;
     if (!threadId || typeof item.tema !== "string" || !VALID_THEMES.has(item.tema)) continue;
     if (typeof item.resposta !== "string" || !VALID_VERDICTS.has(item.resposta)) continue;
-    const newLabel = item.tema === OTHER_THEME && typeof item.novo_rotulo === "string" && item.novo_rotulo.trim()
-      ? item.novo_rotulo.trim()
-      : null;
+    const newLabel = item.tema === OTHER_THEME ? parseNewLabel(item.novo_rotulo) : null;
     result.set(threadId, { theme: item.tema, newLabel, verdict: item.resposta as ReplyVerdict });
   }
   return result;
+}
+
+const NEW_LABEL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const NEW_LABEL_MAX = 40;
+
+/**
+ * The model's free-text `novo_rotulo`, kept only as a short kebab-case slug: it
+ * goes to the cache and the report, and comment text can steer what the model writes.
+ */
+export function parseNewLabel(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const label = value.trim();
+  return label.length <= NEW_LABEL_MAX && NEW_LABEL.test(label) ? label : null;
 }

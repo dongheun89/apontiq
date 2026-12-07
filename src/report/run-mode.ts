@@ -29,7 +29,15 @@ export function runModeSection(command: RunModeCommand): string {
 const HEADER = "Próximos passos (o agente só editou arquivos; nada foi enviado ao GitHub):";
 
 function reviewAndPush(): string[] {
-  return ["1. Revise as mudanças: `git diff`", "2. Faça o commit e o `git push`."];
+  return ["1. Revise as mudanças: `git status` (arquivos novos) e `git diff`.", "2. Faça o commit e o `git push`."];
+}
+
+/** Logged after the agent exits when it touched hooks, CI, agent settings or package scripts. */
+export function sensitivePathsWarning(paths: readonly string[]): string {
+  return [
+    "Atenção: o agente mexeu em caminhos sensíveis, que rodam código ou mudam permissões no seu próximo commit, push, install ou sessão de agente. Revise cada um antes de seguir:",
+    ...paths.map((path) => `  ${path}`),
+  ].join("\n");
 }
 
 /** What the dev runs after `resolve --run`: one `apontiq reply` per id, SHA left as a placeholder. */

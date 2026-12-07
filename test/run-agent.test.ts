@@ -22,10 +22,23 @@ function recorder(code: number | null = 0): { spawn: StreamCommand; calls: Call[
   };
 }
 
-const ENV = { PATH: "/usr/bin", HOME: "/home/ana", ANTHROPIC_API_KEY: "sk-ant", OPENAI_API_KEY: "sk-oa", CODEX_API_KEY: "sk-cx" };
+const ENV = {
+  PATH: "/usr/bin",
+  HOME: "/home/ana",
+  ANTHROPIC_API_KEY: "sk-ant",
+  OPENAI_API_KEY: "sk-oa",
+  CODEX_API_KEY: "sk-cx",
+  CLAUDE_CODE_OAUTH_TOKEN: "oauth-assinatura",
+  GH_TOKEN: "ghp-a",
+  GITHUB_TOKEN: "ghp-b",
+  GH_ENTERPRISE_TOKEN: "ghp-c",
+  GITHUB_ENTERPRISE_TOKEN: "ghp-d",
+};
+
+const GITHUB_TOKENS = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
 
 describe("runAgent", () => {
-  it("runs claude -p in acceptEdits mode, brief on stdin, from the repo root, without the Anthropic key", async () => {
+  it("runs claude -p restricted, without MCP servers, with only the read and edit tools, brief on stdin, from the repo root, without the Anthropic key", async () => {
     const { spawn, calls } = recorder();
     const code = await runAgent({ agent: "claude", brief: "# Brief", root: "/work/api" }, { spawn, env: ENV });
 
@@ -33,7 +46,13 @@ describe("runAgent", () => {
     assert.equal(calls.length, 1);
     const [call] = calls;
     assert.equal(call!.bin, "claude");
-    assert.deepEqual(call!.args, ["-p", "--permission-mode", "acceptEdits"]);
+    assert.deepEqual(call!.args, [
+      "-p",
+      "--restricted",
+      "--strict-mcp-config",
+      "--tools", "Read,Edit,Write,Glob,Grep",
+      "--permission-mode", "acceptEdits",
+    ]);
     assert.equal(call!.input, "# Brief");
     assert.equal(call!.cwd, "/work/api");
     assert.equal(call!.env.ANTHROPIC_API_KEY, undefined, "the key would bill API credits instead of the subscription");
@@ -41,13 +60,20 @@ describe("runAgent", () => {
     assert.equal(ENV.ANTHROPIC_API_KEY, "sk-ant", "the caller's env is not mutated");
   });
 
-  it("runs codex exec in the workspace-write sandbox, brief on stdin, without the OpenAI keys", async () => {
+  it("runs codex exec without the user config, in the workspace-write sandbox with the network forced off, without the OpenAI keys", async () => {
     const { spawn, calls } = recorder();
     await runAgent({ agent: "codex", brief: "# Brief", root: "/work/api" }, { spawn, env: ENV });
 
     const [call] = calls;
     assert.equal(call!.bin, "codex");
-    assert.deepEqual(call!.args, ["exec", "--sandbox", "workspace-write", "-"]);
+    assert.deepEqual(call!.args, [
+      "exec",
+      "--ignore-user-config",
+      "--ignore-rules",
+      "--sandbox", "workspace-write",
+      "-c", "sandbox_workspace_write.network_access=false",
+      "-",
+    ]);
     assert.equal(call!.input, "# Brief");
     assert.equal(call!.cwd, "/work/api");
     assert.equal(call!.env.OPENAI_API_KEY, undefined);
@@ -55,12 +81,23 @@ describe("runAgent", () => {
     assert.equal(call!.env.HOME, "/home/ana");
   });
 
+  it("keeps the GitHub tokens out of either agent, and the subscription login in", async () => {
+    const { spawn, calls } = recorder();
+    await runAgent({ agent: "claude", brief: "x", root: "/r" }, { spawn, env: ENV });
+    await runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn, env: ENV });
+    for (const call of calls) {
+      for (const key of GITHUB_TOKENS) assert.equal(call.env[key], undefined, `${call.bin}: ${key}`);
+      assert.equal(call.env.CLAUDE_CODE_OAUTH_TOKEN, "oauth-assinatura", "the Claude Code subscription login in CI");
+    }
+    assert.equal(ENV.GH_TOKEN, "ghp-a", "the caller's env is not mutated");
+  });
+
   it("never asks for permission bypass or a full-access sandbox", async () => {
     const { spawn, calls } = recorder();
     await runAgent({ agent: "claude", brief: "x", root: "/r" }, { spawn, env: {} });
     await runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn, env: {} });
     const args = calls.flatMap((call) => call.args).join(" ");
-    assert.doesNotMatch(args, /dangerously|bypass|danger-full-access|allowedTools|allowed-tools/);
+    assert.doesNotMatch(args, /dangerously|bypass|danger-full-access|allowedTools|allowed-tools|Bash|WebFetch|WebSearch|network_access=true/);
   });
 
   it("returns the agent's exit code", async () => {
