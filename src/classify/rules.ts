@@ -1,5 +1,6 @@
 import { OTHER_THEME, THEME_SLUGS } from "../domain/taxonomy.ts";
-import { cleanBody, taxonomyText } from "./prompt.ts";
+import { cleanCommentText } from "../domain/comment-text.ts";
+import { taxonomyText } from "./prompt.ts";
 
 /** A Regra do time to map to a theme. `key` is the cache key, echoed back in the result. */
 export interface RuleToClassify {
@@ -59,7 +60,7 @@ export function buildRulePrompt(batch: readonly RuleToClassify[]): { user: strin
   const blocks = batch.map((rule, index) => {
     const shortId = `r${index + 1}`;
     ids.set(shortId, rule.key);
-    return `### id: ${shortId}\norigem: ${rule.file}\nregra: ${cleanBody(rule.text, RULE_LIMIT)}`;
+    return `### id: ${shortId}\norigem: ${rule.file}\nregra: ${cleanCommentText(rule.text, RULE_LIMIT)}`;
   });
   return { user: blocks.join("\n\n"), ids };
 }

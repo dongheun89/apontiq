@@ -1,3 +1,4 @@
+import { cleanCommentText } from "./comment-text.ts";
 import type { ClassifiedTeamRule } from "./team-rules.ts";
 import { rulesForTheme } from "./team-rules.ts";
 import { pathPrefix, pathPriors, type PriorOptions, type ThemedPath } from "./priors.ts";
@@ -23,7 +24,7 @@ export interface PredictedTheme {
   lift: number;
   threads: number;
   prefixThreads: number;
-  /** Up to two cleaned openings from past threads on this prefix and theme. */
+  /** Up to two openings from past threads on this prefix and theme, cleaned by `cleanCommentText`. */
   examples: string[];
   /** Regras do time still in force that the scan linked to the theme, oldest first. */
   rules: PredictedRule[];
@@ -100,32 +101,11 @@ function examplesFor(threads: readonly PreflightThread[], prefix: string, theme:
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const examples: string[] = [];
   for (const thread of newestFirst) {
-    const cleaned = cleanComment(thread.body);
+    const cleaned = cleanCommentText(thread.body, EXAMPLE_LENGTH);
     if (cleaned && !examples.includes(cleaned)) examples.push(cleaned);
     if (examples.length === MAX_EXAMPLES) break;
   }
   return examples;
-}
-
-/** Plain one-line prose from a review comment: no HTML, collapsed sections, code blocks, links or handles. */
-export function cleanComment(body: string, max: number = EXAMPLE_LENGTH): string {
-  let text = body.replace(/<!--[\s\S]*?-->/g, "");
-  let previous: string;
-  do {
-    previous = text;
-    text = text.replace(/<details>(?:(?!<details>)[\s\S])*?<\/details>/gi, "");
-  } while (text !== previous);
-  text = text
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\*\*|__/g, "")
-    .replace(/(?<!\w)_|_(?!\w)/g, "")
-    .replace(/(?<![\w.])@[A-Za-z0-9-]+/g, "@…")
-    .replace(/\s+/g, " ")
-    .trim();
-  return truncate(text, max);
 }
 
 function truncate(text: string, max: number): string {

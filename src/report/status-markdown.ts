@@ -1,4 +1,4 @@
-import { FINDING_STATES, needsDecision, type FindingState } from "../domain/finding.ts";
+import { FINDING_STATES, groupStateOf, needsDecision, type FindingState } from "../domain/finding.ts";
 import type { PullRequestState, ReviewerKind } from "../domain/types.ts";
 import type { StatusFinding, StatusReport } from "./status.ts";
 
@@ -65,24 +65,30 @@ function duplicateLines(group: readonly StatusFinding[]): string[] {
   return group.slice(1).map((finding) => `  - duplicata: ${where(finding)} · ${who(finding)} · ${stateLabel(finding.state)} · ${link(finding)}`);
 }
 
-function pendingItem(group: readonly StatusFinding[]): string[] {
+/** Group line: the group's state up front; the leader's own state, when it differs, sits before its link as on a member line. */
+function groupHead(group: readonly StatusFinding[], showGrave: boolean): string[] {
   const leader = group[0]!;
-  const head = [
-    ...(group.some((finding) => finding.grave) ? ["**GRAVE**"] : []),
-    ...(needsDecision(leader.state) ? [] : [stateLabel(leader.state)]),
+  const state = groupStateOf(group.map((finding) => finding.state));
+  return [
+    ...(showGrave && group.some((finding) => finding.grave) ? ["**GRAVE**"] : []),
+    ...(needsDecision(state) ? [] : [stateLabel(state)]),
     theme(leader),
     where(leader),
     who(leader),
+    ...(leader.state === state ? [] : [stateLabel(leader.state)]),
     link(leader),
   ];
-  const lines = [`- ${head.join(" · ")}`];
+}
+
+function pendingItem(group: readonly StatusFinding[]): string[] {
+  const leader = group[0]!;
+  const lines = [`- ${groupHead(group, true).join(" · ")}`];
   if (leader.summary) lines.push(`  ${leader.summary}`);
   return [...lines, ...duplicateLines(group)];
 }
 
 function decidedItem(group: readonly StatusFinding[]): string[] {
-  const leader = group[0]!;
-  return [`- ${stateLabel(leader.state)} · ${theme(leader)} · ${where(leader)} · ${who(leader)} · ${link(leader)}`, ...duplicateLines(group)];
+  return [`- ${groupHead(group, false).join(" · ")}`, ...duplicateLines(group)];
 }
 
 export function renderStatusMarkdown(report: StatusReport): string {

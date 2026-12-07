@@ -15,7 +15,7 @@ import { main } from "../src/main.ts";
 import { renderStatusMarkdown } from "../src/report/status-markdown.ts";
 import { createCache } from "../src/store/cache.ts";
 import { TAXONOMY_VERSION } from "../src/domain/taxonomy.ts";
-import { prNode, threadNode } from "./fixtures.ts";
+import { CODERABBIT_BODY, prNode, threadNode } from "./fixtures.ts";
 
 const REPO = { owner: "acme", name: "api" };
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
@@ -65,6 +65,8 @@ const THEMES: Record<string, Classification> = {
   T_TENANT_OLD: { theme: "autorizacao-tenant", newLabel: null, verdict: "sem_resposta" },
   T_LIMIT: { theme: "sem-teto", newLabel: null, verdict: "sem_resposta" },
   T_RESOLVED: { theme: "log-metrica", newLabel: null, verdict: "sem_resposta" },
+  T_BOT_FIXED: { theme: "logica-incorreta", newLabel: null, verdict: "aceite" },
+  T_BOT_DUP: { theme: "logica-incorreta", newLabel: null, verdict: "sem_resposta" },
 };
 
 function fakeClassifier(calls: string[][]): Classifier {
@@ -201,6 +203,28 @@ describe("renderStatusMarkdown", () => {
       assert.ok(tenantLine < limitLine && limitLine < styleLine, "graves on top of the pending list");
 
       assert.match(markdown.slice(decided), /\n- corrigido · `n-mais-1` · `app\/a\.rb:5` · coderabbitai \(bot\) · \[/);
+    });
+  });
+
+  it("shows the group's state on a duplicate group line and each member's own state on its line", async () => {
+    await withCacheDir(async (dir) => {
+      const node = {
+        ...prNode(7, "2026-12-01T00:00:00Z", [
+          at(threadNode("T_BOT_FIXED", [["coderabbitai", CODERABBIT_BODY, "Bot"], ["ana", `feito em ${SHA.slice(0, 7)}`]]), "app/graphql/mutations/export_invoices.rb", 12, "2026-12-01T01:00:00Z"),
+          at(threadNode("T_BOT_DUP", [["bruno", "o payload não expõe `rows`"]]), "app/graphql/mutations/export_invoices.rb", 14, "2026-12-01T02:00:00Z"),
+        ]),
+        state: "OPEN" as const,
+        mergedAt: null,
+      };
+      const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(node), classifier: fakeClassifier([]), cache: createCache(dir), log: () => {} });
+      const lines = renderStatusMarkdown(report).split("\n");
+
+      const head = lines.findIndex((line) => line.includes(`[${findingShortId("T_BOT_FIXED")}]`));
+      assert.ok(head > lines.indexOf("## Pendentes (1)"), "a group with a pending member is pending");
+      assert.match(lines[head]!, /^- `logica-incorreta` · `app\/graphql\/mutations\/export_invoices\.rb:12` · coderabbitai \(bot\) · corrigido · \[/);
+      assert.equal(lines[head + 1], "  The invoice export never reaches GraphQL clients.");
+      assert.match(lines[head + 2]!, /^  - duplicata: `app\/graphql\/mutations\/export_invoices\.rb:14` · bruno \(colega\) · pendente · \[/);
+      assert.ok(!lines[head]!.startsWith("- corrigido"), "the leader's own state does not label the group");
     });
   });
 

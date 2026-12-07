@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { findingShortId, findingStateOf, findingSummary, groupDuplicates } from "../src/domain/finding.ts";
-import { comment, pullRequest, thread } from "./fixtures.ts";
+import { CODERABBIT_BODY, comment, pullRequest, thread } from "./fixtures.ts";
 
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 
@@ -88,6 +88,14 @@ describe("findingSummary", () => {
   it("prefers the bold title bots put under their badge line", () => {
     const body = "_⚠️ Potential issue_ | _🟠 Major_\n\n**Valide o `--since` antes de buscar.**\n\nTexto longo.";
     assert.equal(findingSummary(body), "Valide o `--since` antes de buscar.");
+  });
+
+  it("skips the badge line of a CodeRabbit comment and takes its bold title, not HTML", () => {
+    assert.equal(findingSummary(CODERABBIT_BODY), "The invoice export never reaches GraphQL clients.");
+  });
+
+  it("skips lines left with no text once badges are gone", () => {
+    assert.equal(findingSummary('<img src="x.svg">\n\nUse `includes` aqui.'), "Use `includes` aqui.");
   });
 
   it("falls back to the first line with text, without markdown markers", () => {

@@ -1,4 +1,4 @@
-import { cleanBody } from "../classify/prompt.ts";
+import { cleanCommentText } from "../domain/comment-text.ts";
 import { needsDecision } from "../domain/finding.ts";
 import type { PullRequest, PullRequestState, ReviewerKind } from "../domain/types.ts";
 import type { StatusFinding, StatusReport } from "./status.ts";
@@ -13,7 +13,7 @@ export interface ResolveThread {
   reviewerKind: ReviewerKind;
   line: number | null;
   originalLine: number | null;
-  /** Opening comment, without hidden HTML and cut at `COMMENT_LIMIT`. */
+  /** Opening comment, cleaned by `cleanCommentText` and cut at `COMMENT_LIMIT`. */
   comment: string;
   replies: number;
 }
@@ -46,14 +46,6 @@ export interface ResolveBrief {
 }
 
 export const COMMENT_LIMIT = 1200;
-
-/** Comment text for the agent: no hidden HTML, cut at the limit, never leaving a code fence open. */
-export function cleanComment(body: string, limit: number = COMMENT_LIMIT): string {
-  // Bot severity badges are `<picture>` icons: noise for an agent.
-  const text = cleanBody(body.replace(/<picture>[\s\S]*?<\/picture>\s*/g, ""), limit);
-  const fences = text.match(/^\s*```/gm)?.length ?? 0;
-  return fences % 2 === 1 ? `${text}\n\`\`\`` : text;
-}
 
 function lineOf(finding: StatusFinding): number | null {
   return finding.line ?? finding.originalLine;
@@ -91,7 +83,7 @@ export function buildResolveBrief(report: StatusReport, pr: Pick<PullRequest, "t
         reviewerKind: member.reviewerKind,
         line: member.line,
         originalLine: member.originalLine,
-        comment: cleanComment(bodies.get(member.threadId) ?? ""),
+        comment: cleanCommentText(bodies.get(member.threadId) ?? "", COMMENT_LIMIT),
         replies: member.replies,
       })),
     };

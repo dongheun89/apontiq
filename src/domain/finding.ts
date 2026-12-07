@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { closureOf } from "./closure.ts";
+import { cleanCommentText } from "./comment-text.ts";
 import type { Closure, PullRequest, ReplyVerdict, ReviewThread } from "./types.ts";
 
 /** Closure of a finding at any point of the PR's life: `pendente` exists only before the merge. */
@@ -18,6 +19,11 @@ export const FINDING_STATES: readonly FindingState[] = [
 /** States that still ask for a decision: `pendente` before the merge, `ignorado` after it. */
 export function needsDecision(state: FindingState): boolean {
   return state === "pendente" || state === "ignorado";
+}
+
+/** State of a duplicate group: the first of its members' states in `FINDING_STATES` order, so one undecided member keeps the group undecided. */
+export function groupStateOf(states: readonly FindingState[]): FindingState {
+  return FINDING_STATES.find((state) => states.includes(state)) ?? "pendente";
 }
 
 /** ADR-0005 closure, except that a finding of a PR not merged yet is `pendente` rather than `ignorado`. */
@@ -39,14 +45,19 @@ export function findingShortId(threadId: string): string {
 }
 
 const MAX_SUMMARY = 120;
-const BOLD_LINE = /^\*\*(.+)\*\*$/;
+/** A line that is one bold span: a title. A badge line has several (`**Major** · **Quick win**`). */
+const BOLD_TITLE = /^\*\*((?:(?!\*\*).)+)\*\*$/;
+const HAS_TEXT = /[\p{L}\p{N}]/u;
 
 /** One line saying what the finding is about, taken from the opening comment. */
 export function findingSummary(body: string): string {
-  const lines = body.split("\n").map((line) => line.trim()).filter(Boolean);
+  const lines = cleanCommentText(body, body.length)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => HAS_TEXT.test(line));
   // Bots (CodeRabbit and the like) open with a badge line and put the title in bold below it.
-  const bold = lines.slice(0, 5).find((line) => BOLD_LINE.test(line));
-  const line = bold ? bold.replace(BOLD_LINE, "$1") : (lines[0] ?? "").replace(/^[#>*\-\s]+/, "").replace(/\*\*/g, "");
+  const bold = lines.slice(0, 5).find((line) => BOLD_TITLE.test(line));
+  const line = bold ? bold.replace(BOLD_TITLE, "$1") : (lines[0] ?? "").replace(/^[#>*\-\s]+/, "").replace(/\*\*/g, "");
   return line.length > MAX_SUMMARY ? `${line.slice(0, MAX_SUMMARY - 1)}…` : line;
 }
 
