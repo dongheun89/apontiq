@@ -133,8 +133,12 @@ export function buildReport(input: {
   prs: readonly PullRequest[];
   rows: readonly FindingRow[];
   classifiers: string[];
+  /** Extra grave themes from `.apontiq.json`. */
+  graveThemes?: readonly string[];
 }): ScanReport {
   const { rows } = input;
+  const extraGrave = new Set(input.graveThemes ?? []);
+  const grave = (theme: string) => isGrave(theme) || extraGrave.has(theme);
   const classified = rows.filter((row) => row.theme !== null);
 
   const themes: ThemeStat[] = [];
@@ -142,7 +146,7 @@ export function buildReport(input: {
     const themeRows = classified.filter((row) => row.theme === theme);
     themes.push({
       theme,
-      grave: isGrave(theme),
+      grave: grave(theme),
       threads,
       share: threads / classified.length,
       ignored: themeRows.filter((row) => row.closure === "ignorado").length,
@@ -151,7 +155,7 @@ export function buildReport(input: {
   }
   themes.sort((a, b) => b.threads - a.threads || a.theme.localeCompare(b.theme));
 
-  const graveRows = classified.filter((row) => isGrave(row.theme!));
+  const graveRows = classified.filter((row) => grave(row.theme!));
   const graveIgnoredRows = graveRows.filter((row) => row.closure === "ignorado");
   const gravePrs = new Map(graveIgnoredRows.map((row) => [row.pr, row.prUrl]));
 

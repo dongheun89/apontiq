@@ -25,17 +25,22 @@ O código precisa rodar com type stripping, então só vale sintaxe apagável: n
 ## Arquitetura
 
 ```
-cli.ts → main.ts (parseArgs, valida flags antes de qualquer rede)
-       → commands/scan.ts  runScan(options, deps)
-           github/pull-requests.ts   PRs mergeados + threads (GraphQL, paginação até --since)
-           store/cache.ts            classifications.json / pull-requests.json fora do repo
+cli.ts → main.ts            despacha para o COMMANDS (registro); help geral sai do registro
+       → commands/command.ts  Command { name, summary, help, run(args, context) } + helpers
+                              (resolveRepo, resolveConfig, resolvePullRequestNumber, positiveInt)
+       → commands/scan.ts     scanCommand (flags) → runScan(options, deps)
+           github/pull-requests.ts   PRs mergeados, um PR por número, PR aberto de uma branch
+           classify/cached.ts        classifyWithCache: só classifica o que falta no cache
            classify/run-batches.ts   1º lote sozinho (falha rápido), depois em paralelo
            classify/claude-code.ts   spawn `claude -p` com JSON schema
            report/aggregate.ts       toRows → buildReport (fechamento, temas, priors)
            report/markdown.ts        renderização pt-BR
+       config.ts  .apontiq.json (classifier.model, graveThemes, check.mode) com padrões
+       git.ts     Git injetável: branch atual, raiz do repo
 ```
 
-- **Injeção de dependência.** O `runScan` recebe `graphql`, `classifier`, `cache` e `log` por parâmetro. Os testes usam fakes. Não leia `process.env` nem chame rede fora de `main.ts`, `github/graphql.ts` e `classify/claude-code.ts`.
+- **Comando novo:** é um módulo em `commands/` que exporta um `Command`, mais uma linha no `COMMANDS` de `main.ts`.
+- **Efeitos de processo** (cwd, env, relógio, stdout, log, git, GraphQL) chegam pelo `CommandContext`. Os testes passam fakes. O `context.graphql()` é preguiçoso: comando que não fala com o GitHub nunca procura token. A lógica testável fica em funções `run<Algo>(options, deps)`, como o `runScan`.
 - **A interface `Classifier`** (`classify/classifier.ts`) é o ponto de troca de provedor. Um adaptador novo (Codex, Claude API) implementa `classify(batch) → Map<threadId, Classification>`. Ids que o modelo pulou ficam de fora do mapa, e a próxima execução tenta de novo.
 - **O estado de fechamento é mecânico primeiro** (`domain/closure.ts`). Uma resposta que cita SHA de commit do PR vence tudo. O veredito do classificador só decide respostas sem SHA. Depois vêm as flags `isResolved` e `isOutdated`, nessa ordem.
 - **A taxonomia** fica em `domain/taxonomy.ts`. Se mudar o sentido de um slug ou de uma descrição, incremente o `TAXONOMY_VERSION`: o cache considera obsoleto o que foi classificado com outra versão. O enum do JSON schema e o system prompt saem da mesma lista.

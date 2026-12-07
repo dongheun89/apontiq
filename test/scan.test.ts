@@ -8,38 +8,8 @@ import { runScan } from "../src/commands/scan.ts";
 import type { Classification } from "../src/domain/types.ts";
 import { createGraphQL, resolveGitHubToken, type GraphQL } from "../src/github/graphql.ts";
 import { fetchMergedPullRequests, type PullRequestNode } from "../src/github/pull-requests.ts";
+import { prNode, threadNode } from "./fixtures.ts";
 import { createCache } from "../src/store/cache.ts";
-
-function prNode(number: number, createdAt: string, threads: PullRequestNode["reviewThreads"]["nodes"] = []): PullRequestNode {
-  return {
-    number,
-    title: `PR ${number}`,
-    url: `https://github.com/acme/api/pull/${number}`,
-    createdAt,
-    mergedAt: createdAt,
-    author: { login: "ana", __typename: "User" },
-    commits: { nodes: [{ commit: { oid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678" } }] },
-    reviewThreads: { nodes: threads },
-  };
-}
-
-function threadNode(id: string, bodies: Array<[string, string, string?]>) {
-  return {
-    id,
-    isResolved: false,
-    isOutdated: false,
-    path: "app/models/user.rb",
-    line: 3,
-    comments: {
-      nodes: bodies.map(([login, body, typename]) => ({
-        url: `https://github.com/acme/api/pull/1#${id}`,
-        body,
-        createdAt: "2026-11-01T00:00:00Z",
-        author: { login, __typename: typename ?? "User" },
-      })),
-    },
-  };
-}
 
 /** Serves pages of PR nodes, newest first, and records the cursors asked for. */
 function fakeGraphQL(pages: PullRequestNode[][]): GraphQL & { cursors: unknown[] } {

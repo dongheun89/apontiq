@@ -69,6 +69,24 @@ Para referência de tempo: 80 PRs de um repositório público grande deram 289 t
 
 **Review previsto por caminho.** Lista os temas que aparecem pelo menos 2× mais num diretório do que no repositório todo, por exemplo "em `db/migrate`, 64% das threads são sobre migration". O caminho precisa de pelo menos 10 threads, e o tema de pelo menos 3. É a base do futuro `apontiq preflight`.
 
+## Configuração
+
+Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags têm precedência sobre ele.
+
+```json
+{
+  "classifier": { "model": "sonnet" },
+  "graveThemes": ["n-mais-1"],
+  "check": { "mode": "aviso" }
+}
+```
+
+| Chave | Padrão | O que faz |
+|---|---|---|
+| `classifier.model` | `sonnet` | Modelo do `claude -p` |
+| `graveThemes` | `[]` | Temas que este time também trata como graves, além dos da taxonomia |
+| `check.mode` | `aviso` | `aviso` ou `bloqueio`, para o check de fechamento |
+
 ## Privacidade e custo
 
 - **Nada é gravado no repositório analisado.** O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos e as classificações. Rodar de novo só classifica as threads novas.
@@ -89,10 +107,11 @@ Não há dependências de runtime; `typescript` e `@types/node` são só de dese
 
 ```
 src/
-  cli.ts, main.ts          entrada e parse de argumentos
-  commands/scan.ts         orquestra busca → cache → classificação → relatório
-  github/                  GraphQL (token, retry), PRs mergeados, remote origin
-  classify/                prompt + schema, adaptador claude -p, lotes em paralelo
+  cli.ts, main.ts          entrada e registro de comandos
+  commands/                um módulo por comando (scan) + contexto e helpers comuns
+  config.ts, git.ts        .apontiq.json e acesso ao git
+  github/                  GraphQL (token, retry), PRs mergeados, PR aberto, remote origin
+  classify/                prompt + schema, adaptador claude -p, lotes, cache de classificação
   domain/                  tipos, taxonomia, regras de fechamento, janela de tempo
   report/                  agregados (fechamento, temas, priors por caminho) e markdown
   store/cache.ts           cache por repositório fora do repo

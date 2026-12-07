@@ -1,13 +1,17 @@
+import { writeFile } from "node:fs/promises";
+import { parseArgs } from "node:util";
+import { classifyWithCache } from "../classify/cached.ts";
 import type { Classifier } from "../classify/classifier.ts";
-import type { ThreadToClassify } from "../classify/prompt.ts";
-import { runBatches } from "../classify/run-batches.ts";
-import { TAXONOMY_VERSION } from "../domain/taxonomy.ts";
-import type { Classification, RepoRef } from "../domain/types.ts";
+import { createClaudeCodeClassifier } from "../classify/claude-code.ts";
+import { parseSince } from "../domain/since.ts";
+import type { RepoRef } from "../domain/types.ts";
 import type { GraphQL } from "../github/graphql.ts";
 import { fetchMergedPullRequests } from "../github/pull-requests.ts";
 import { formatRepo } from "../github/repo.ts";
 import { buildReport, toRows, type ScanReport } from "../report/aggregate.ts";
-import type { Cache } from "../store/cache.ts";
+import { renderMarkdown } from "../report/markdown.ts";
+import { cacheDir, createCache, type Cache } from "../store/cache.ts";
+import { positiveInt, resolveConfig, resolveRepo, type Command } from "./command.ts";
 
 export interface ScanOptions {
   repo: RepoRef;
@@ -17,6 +21,7 @@ export interface ScanOptions {
   batchSize: number;
   concurrency: number;
   reclassify: boolean;
+  graveThemes?: readonly string[];
 }
 
 export interface ScanDeps {
@@ -37,48 +42,14 @@ export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<Sca
   });
   await deps.cache.savePullRequests(prs);
 
-  const cache = await deps.cache.loadClassifications();
-  const pending: ThreadToClassify[] = [];
-  for (const pr of prs) {
-    for (const thread of pr.threads) {
-      const stale = cache[thread.id]?.taxonomyVersion !== TAXONOMY_VERSION;
-      if (options.reclassify || stale) pending.push({ thread, prAuthor: pr.author });
-    }
-  }
-
-  const { classifier } = deps;
-  if (classifier && pending.length > 0) {
-    const batches = Math.ceil(pending.length / options.batchSize);
-    deps.log(`Classificando ${pending.length} threads em ${batches} lote(s) com ${classifier.name}…`);
-    // Saves run one at a time: parallel batches would otherwise race on the cache file.
-    let saving = Promise.resolve();
-    const failed = await runBatches(classifier, pending, {
-      batchSize: options.batchSize,
-      concurrency: options.concurrency,
-      onBatch: async (results, done, total) => {
-        const classifiedAt = new Date().toISOString();
-        for (const [id, classification] of results) {
-          cache[id] = { ...classification, classifier: classifier.name, taxonomyVersion: TAXONOMY_VERSION, classifiedAt };
-        }
-        saving = saving.then(() => deps.cache.saveClassifications(cache));
-        await saving;
-        deps.log(`  ${done}/${total} threads processadas`);
-      },
-      onBatchError: (error, index) => deps.log(`  lote ${index + 1} falhou e fica para a próxima execução: ${error.message}`),
-    });
-    if (failed > 0) deps.log(`${failed} lote(s) falharam. Rode o scan de novo para tentar só o que faltou.`);
-  }
-
-  const classifications = new Map<string, Classification>();
-  const classifiers = new Set<string>();
-  for (const pr of prs) {
-    for (const thread of pr.threads) {
-      const cached = cache[thread.id];
-      if (cached?.taxonomyVersion !== TAXONOMY_VERSION) continue;
-      classifications.set(thread.id, cached);
-      classifiers.add(cached.classifier);
-    }
-  }
+  const { classifications, classifiers } = await classifyWithCache(prs, {
+    classifier: deps.classifier,
+    cache: deps.cache,
+    batchSize: options.batchSize,
+    concurrency: options.concurrency,
+    reclassify: options.reclassify,
+    log: deps.log,
+  });
 
   return buildReport({
     repo,
@@ -86,6 +57,80 @@ export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<Sca
     until: options.until,
     prs,
     rows: toRows(prs, classifications),
-    classifiers: [...classifiers].sort(),
+    classifiers,
+    graveThemes: options.graveThemes,
   });
 }
+
+const HELP = `apontiq scan: diagnóstico de review a partir dos PRs mergeados
+
+Lê os PRs mergeados e as threads de review pela API do GitHub, classifica
+cada thread por tema com o seu Claude Code (claude -p, na sua assinatura)
+e imprime o relatório: fechamento dos achados, temas e review previsto
+por caminho.
+
+  --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
+  --since <janela>     90d, 6w, 6m ou AAAA-MM-DD (padrão: 6m)
+  --max-prs <n>        lê no máximo n PRs, dos mais novos para os mais antigos
+  --model <modelo>     modelo do claude -p: haiku, sonnet, opus...
+                       (padrão: .apontiq.json ou sonnet)
+  --batch-size <n>     threads por chamada ao claude -p (padrão: 30)
+  --concurrency <n>    chamadas em paralelo (padrão: 2)
+  --reclassify         classifica de novo, mesmo o que já está no cache
+  --no-classify        só busca e mede o fechamento, sem chamar o claude -p
+  --json               relatório em JSON no lugar de markdown
+  --out <arquivo>      grava o relatório no arquivo em vez de imprimir
+`;
+
+export const scanCommand: Command = {
+  name: "scan",
+  summary: "diagnóstico de review a partir dos PRs mergeados",
+  help: HELP,
+  async run(args, context) {
+    const { values } = parseArgs({
+      args,
+      allowNegative: true,
+      options: {
+        repo: { type: "string" },
+        since: { type: "string", default: "6m" },
+        "max-prs": { type: "string" },
+        model: { type: "string" },
+        "batch-size": { type: "string" },
+        concurrency: { type: "string" },
+        reclassify: { type: "boolean", default: false },
+        classify: { type: "boolean", default: true },
+        json: { type: "boolean", default: false },
+        out: { type: "string" },
+      },
+    });
+
+    // Every flag is validated before any network call or token lookup.
+    const now = context.now();
+    const options = {
+      since: parseSince(values.since, now),
+      until: now,
+      maxPrs: positiveInt(values["max-prs"], "--max-prs"),
+      batchSize: positiveInt(values["batch-size"], "--batch-size", 30),
+      concurrency: positiveInt(values.concurrency, "--concurrency", 2),
+      reclassify: values.reclassify,
+    };
+    const repo = await resolveRepo(values.repo, context);
+    const config = await resolveConfig(context);
+    const classifier = values.classify
+      ? createClaudeCodeClassifier({ model: values.model ?? config.classifier.model, env: context.env })
+      : null;
+
+    const report = await runScan(
+      { ...options, repo, graveThemes: config.graveThemes },
+      { graphql: await context.graphql(), classifier, cache: createCache(cacheDir(repo, context.env)), log: context.log },
+    );
+
+    const output = values.json ? `${JSON.stringify(report, null, 2)}\n` : renderMarkdown(report);
+    if (values.out) {
+      await writeFile(values.out, output, "utf8");
+      context.log(`Relatório gravado em ${values.out}`);
+    } else {
+      context.stdout(output);
+    }
+  },
+};

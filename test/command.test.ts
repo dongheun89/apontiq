@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { resolvePullRequestNumber, type CommandContext } from "../src/commands/command.ts";
+import { DEFAULT_CONFIG, loadConfig, parseConfig } from "../src/config.ts";
+import type { GraphQL } from "../src/github/graphql.ts";
+import { fetchPullRequest, findOpenPullRequestForBranch } from "../src/github/pull-requests.ts";
+import { main } from "../src/main.ts";
+import { prNode } from "./fixtures.ts";
+
+const REPO = { owner: "acme", name: "api" };
+
+function fakeContext(overrides: Partial<CommandContext> = {}): CommandContext & { out: string[]; logs: string[] } {
+  const out: string[] = [];
+  const logs: string[] = [];
+  return {
+    cwd: "/work/api",
+    env: {},
+    now: () => new Date("2026-12-07T00:00:00Z"),
+    stdout: (text) => out.push(text),
+    log: (line) => logs.push(line),
+    git: async () => "",
+    graphql: async () => {
+      throw new Error("no network in tests");
+    },
+    out,
+    logs,
+    ...overrides,
+  };
+}
+
+describe("parseConfig / loadConfig", () => {
+  it("fills defaults for missing keys", async () => {
+    assert.deepEqual(parseConfig({}), DEFAULT_CONFIG);
+    assert.deepEqual(await loadConfig(null), DEFAULT_CONFIG);
+    const missing = Object.assign(new Error("nope"), { code: "ENOENT" });
+    assert.deepEqual(await loadConfig("/repo", async () => Promise.reject(missing)), DEFAULT_CONFIG);
+  });
+
+  it("reads overrides", async () => {
+    const config = await loadConfig("/repo", async (file) => {
+      assert.equal(file, "/repo/.apontiq.json");
+      return JSON.stringify({ classifier: { model: "haiku" }, graveThemes: ["n-mais-1"], check: { mode: "bloqueio" } });
+    });
+    assert.deepEqual(config, { classifier: { model: "haiku" }, graveThemes: ["n-mais-1"], check: { mode: "bloqueio" } });
+  });
+
+  it("explains every problem at once, in pt-BR", async () => {
+    assert.throws(
+      () => parseConfig({ classifier: { model: 3 }, graveThemes: ["inventado"], check: { mode: "talvez" }, extra: true }),
+      (error: Error) =>
+        /chave desconhecida "extra"/.test(error.message) &&
+        /"classifier.model" precisa ser um texto/.test(error.message) &&
+        /tema desconhecido em "graveThemes": "inventado"/.test(error.message) &&
+        /"check.mode" precisa ser "aviso" ou "bloqueio"/.test(error.message),
+    );
+    await assert.rejects(loadConfig("/repo", async () => "{oops"), /não é um JSON válido/);
+  });
+});
+
+describe("open PR lookup", () => {
+  it("fetches one PR with its head and state", async () => {
+    const graphql = (async (_query: string, variables: Record<string, unknown>) => {
+      assert.equal(variables.number, 42);
+      return { repository: { pullRequest: { ...prNode(42, "2026-12-01T00:00:00Z"), state: "OPEN", mergedAt: null } } };
+    }) as GraphQL;
+    const pr = await fetchPullRequest(graphql, REPO, 42);
+    assert.equal(pr.number, 42);
+    assert.equal(pr.state, "OPEN");
+    assert.equal(pr.mergedAt, null);
+    assert.equal(pr.headRefName, "feature-42");
+    assert.equal(pr.headSha, "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678");
+  });
+
+  it("says when the PR does not exist", async () => {
+    const graphql = (async () => ({ repository: { pullRequest: null } })) as GraphQL;
+    await assert.rejects(fetchPullRequest(graphql, REPO, 7), /PR #7 não encontrado em acme\/api/);
+  });
+
+  it("finds the open PR of a branch", async () => {
+    const graphql = (async (_query: string, variables: Record<string, unknown>) => ({
+      repository: { pullRequests: { nodes: variables.branch === "feat-x" ? [{ number: 9 }] : [] } },
+    })) as GraphQL;
+    assert.equal(await findOpenPullRequestForBranch(graphql, REPO, "feat-x"), 9);
+    assert.equal(await findOpenPullRequestForBranch(graphql, REPO, "other"), null);
+  });
+
+  it("resolves the PR from the argument or the current branch", async () => {
+    const graphql = (async () => ({ repository: { pullRequests: { nodes: [{ number: 12 }] } } })) as GraphQL;
+    const context = fakeContext({ git: async () => "feat-x", graphql: async () => graphql });
+    assert.equal(await resolvePullRequestNumber("#31", REPO, context), 31);
+    assert.equal(await resolvePullRequestNumber(undefined, REPO, context), 12);
+    await assert.rejects(resolvePullRequestNumber("abc", REPO, context), /Número de PR inválido/);
+
+    const detached = fakeContext({ git: async () => "HEAD" });
+    await assert.rejects(resolvePullRequestNumber(undefined, REPO, detached), /HEAD destacado/);
+
+    const none = fakeContext({ git: async () => "feat-y", graphql: async () => (async () => ({ repository: { pullRequests: { nodes: [] } } })) as GraphQL });
+    await assert.rejects(resolvePullRequestNumber(undefined, REPO, none), /Nenhum PR aberto para a branch "feat-y"/);
+  });
+});
+
+describe("main dispatch", () => {
+  it("routes to commands and reports their errors on stderr", async () => {
+    const context = fakeContext();
+    assert.equal(await main(["scan", "--since", "banana"], context), 1);
+    assert.match(context.logs.join("\n"), /--since inválido/);
+    assert.equal(await main(["nope"], context), 2);
+    assert.equal(await main(["--help"], context), 0);
+    assert.match(context.out.join(""), /Comandos:\n  scan/);
+  });
+});

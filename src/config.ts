@@ -1,0 +1,89 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { OTHER_THEME, THEME_SLUGS } from "./domain/taxonomy.ts";
+
+export type CheckMode = "aviso" | "bloqueio";
+
+export interface ApontiqConfig {
+  classifier: { model: string };
+  /** Seed themes treated as grave on top of the taxonomy's own grave list. */
+  graveThemes: string[];
+  check: { mode: CheckMode };
+}
+
+export const CONFIG_FILE = ".apontiq.json";
+
+export const DEFAULT_CONFIG: ApontiqConfig = {
+  classifier: { model: "sonnet" },
+  graveThemes: [],
+  check: { mode: "aviso" },
+};
+
+export class ConfigError extends Error {
+  override name = "ConfigError";
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Validates a parsed `.apontiq.json`; missing keys fall back to the defaults. */
+export function parseConfig(raw: unknown): ApontiqConfig {
+  if (!isRecord(raw)) throw new ConfigError(`${CONFIG_FILE} precisa ser um objeto JSON.`);
+  const errors: string[] = [];
+  const known = new Set(["classifier", "graveThemes", "check"]);
+  for (const key of Object.keys(raw)) {
+    if (!known.has(key)) errors.push(`chave desconhecida "${key}"`);
+  }
+
+  const config: ApontiqConfig = structuredClone(DEFAULT_CONFIG);
+
+  if (raw.classifier !== undefined) {
+    if (!isRecord(raw.classifier)) errors.push('"classifier" precisa ser um objeto');
+    else if (raw.classifier.model !== undefined) {
+      if (typeof raw.classifier.model !== "string" || !raw.classifier.model.trim()) errors.push('"classifier.model" precisa ser um texto');
+      else config.classifier.model = raw.classifier.model.trim();
+    }
+  }
+
+  if (raw.graveThemes !== undefined) {
+    const valid = new Set(THEME_SLUGS);
+    if (!Array.isArray(raw.graveThemes)) errors.push('"graveThemes" precisa ser uma lista de temas');
+    else {
+      for (const theme of raw.graveThemes) {
+        if (typeof theme !== "string" || theme === OTHER_THEME || !valid.has(theme)) errors.push(`tema desconhecido em "graveThemes": ${JSON.stringify(theme)}`);
+        else config.graveThemes.push(theme);
+      }
+    }
+  }
+
+  if (raw.check !== undefined) {
+    if (!isRecord(raw.check)) errors.push('"check" precisa ser um objeto');
+    else if (raw.check.mode !== undefined) {
+      if (raw.check.mode !== "aviso" && raw.check.mode !== "bloqueio") errors.push('"check.mode" precisa ser "aviso" ou "bloqueio"');
+      else config.check.mode = raw.check.mode;
+    }
+  }
+
+  if (errors.length > 0) throw new ConfigError(`${CONFIG_FILE} inválido: ${errors.join("; ")}.`);
+  return config;
+}
+
+/** Reads `.apontiq.json` from `root`; absent file means defaults. */
+export async function loadConfig(root: string | null, read: (file: string) => Promise<string> = (file) => readFile(file, "utf8")): Promise<ApontiqConfig> {
+  if (!root) return structuredClone(DEFAULT_CONFIG);
+  let text: string;
+  try {
+    text = await read(join(root, CONFIG_FILE));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return structuredClone(DEFAULT_CONFIG);
+    throw error;
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new ConfigError(`${CONFIG_FILE} não é um JSON válido.`);
+  }
+  return parseConfig(raw);
+}

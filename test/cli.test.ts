@@ -20,7 +20,9 @@ describe("cli", () => {
   it("prints help and version", async () => {
     const help = await cli("--help");
     assert.equal(help.code, 0);
-    assert.match(help.stdout, /apontiq scan \[opções\]/);
+    assert.match(help.stdout, /apontiq <comando> \[opções\]/);
+    assert.match(help.stdout, /\n  scan +diagnóstico de review/);
+    assert.match((await cli("scan", "--help")).stdout, /--since <janela>/);
     assert.match((await cli("--version")).stdout, /^\d+\.\d+\.\d+\n$/);
   });
 

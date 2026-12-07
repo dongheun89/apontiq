@@ -39,13 +39,20 @@ export interface ReviewThread {
   comments: ThreadComment[];
 }
 
+export type PullRequestState = "OPEN" | "CLOSED" | "MERGED";
+
 export interface PullRequest {
   number: number;
   title: string;
   url: string;
   author: string;
+  state: PullRequestState;
   createdAt: string;
-  mergedAt: string;
+  /** null while the PR is open or was closed without merge. */
+  mergedAt: string | null;
+  headRefName: string;
+  headSha: string;
+  baseRefName: string;
   commitShas: string[];
   threads: ReviewThread[];
 }

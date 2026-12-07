@@ -1,4 +1,5 @@
 import type { PullRequest, ReviewThread, ThreadComment } from "../src/domain/types.ts";
+import type { PullRequestNode } from "../src/github/pull-requests.ts";
 
 let sequence = 0;
 
@@ -33,10 +34,51 @@ export function pullRequest(number: number, threads: ReviewThread[], overrides: 
     title: `PR ${number}`,
     url: `https://github.com/acme/api/pull/${number}`,
     author: "ana",
+    state: "MERGED",
     createdAt: "2026-11-01T10:00:00Z",
     mergedAt: "2026-11-02T10:00:00Z",
+    headRefName: `feature-${number}`,
+    headSha: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    baseRefName: "main",
     commitShas: ["a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"],
     threads,
     ...overrides,
   };
 }
+
+/** GraphQL node shapes, for tests that go through the GitHub layer. */
+export function prNode(number: number, createdAt: string, threads: PullRequestNode["reviewThreads"]["nodes"] = []): PullRequestNode {
+  return {
+    number,
+    title: `PR ${number}`,
+    url: `https://github.com/acme/api/pull/${number}`,
+    state: "MERGED",
+    createdAt,
+    mergedAt: createdAt,
+    headRefName: `feature-${number}`,
+    headRefOid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+    baseRefName: "main",
+    author: { login: "ana", __typename: "User" },
+    commits: { nodes: [{ commit: { oid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678" } }] },
+    reviewThreads: { nodes: threads },
+  };
+}
+
+export function threadNode(id: string, bodies: Array<[string, string, string?]>) {
+  return {
+    id,
+    isResolved: false,
+    isOutdated: false,
+    path: "app/models/user.rb",
+    line: 3,
+    comments: {
+      nodes: bodies.map(([login, body, typename]) => ({
+        url: `https://github.com/acme/api/pull/1#${id}`,
+        body,
+        createdAt: "2026-11-01T00:00:00Z",
+        author: { login, __typename: typename ?? "User" },
+      })),
+    },
+  };
+}
+

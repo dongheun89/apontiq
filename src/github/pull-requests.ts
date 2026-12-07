@@ -1,24 +1,42 @@
-import type { PullRequest, RepoRef, ReviewThread, ThreadComment } from "../domain/types.ts";
+import type { PullRequest, PullRequestState, RepoRef, ReviewThread, ThreadComment } from "../domain/types.ts";
 import type { GraphQL } from "./graphql.ts";
+
+/** Same shape for merged history (scan) and a single open PR (status, resolve). */
+const PULL_REQUEST_FIELDS = `
+  number title url state createdAt mergedAt headRefName headRefOid baseRefName
+  author { login __typename }
+  commits(last: 100) { nodes { commit { oid } } }
+  reviewThreads(first: 100) {
+    nodes {
+      id isResolved isOutdated path line
+      comments(first: 20) {
+        nodes { url body createdAt author { login __typename } }
+      }
+    }
+  }`;
 
 export const MERGED_PRS_QUERY = `
 query($owner: String!, $name: String!, $cursor: String, $pageSize: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequests(first: $pageSize, after: $cursor, states: MERGED, orderBy: {field: CREATED_AT, direction: DESC}) {
       pageInfo { hasNextPage endCursor }
-      nodes {
-        number title url createdAt mergedAt
-        author { login __typename }
-        commits(last: 100) { nodes { commit { oid } } }
-        reviewThreads(first: 100) {
-          nodes {
-            id isResolved isOutdated path line
-            comments(first: 10) {
-              nodes { url body createdAt author { login __typename } }
-            }
-          }
-        }
-      }
+      nodes { ${PULL_REQUEST_FIELDS} }
+    }
+  }
+}`;
+
+export const PULL_REQUEST_QUERY = `
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) { ${PULL_REQUEST_FIELDS} }
+  }
+}`;
+
+export const PULL_REQUEST_FOR_BRANCH_QUERY = `
+query($owner: String!, $name: String!, $branch: String!) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(headRefName: $branch, states: OPEN, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) {
+      nodes { number }
     }
   }
 }`;
@@ -48,8 +66,12 @@ export interface PullRequestNode {
   number: number;
   title: string;
   url: string;
+  state: PullRequestState;
   createdAt: string;
-  mergedAt: string;
+  mergedAt: string | null;
+  headRefName: string;
+  headRefOid: string;
+  baseRefName: string;
   author: Actor | null;
   commits: { nodes: Array<{ commit: { oid: string } }> };
   reviewThreads: { nodes: ThreadNode[] };
@@ -92,11 +114,19 @@ export function toPullRequest(node: PullRequestNode): PullRequest {
     title: node.title,
     url: node.url,
     author: node.author?.login ?? GHOST,
+    state: node.state,
     createdAt: node.createdAt,
     mergedAt: node.mergedAt,
+    headRefName: node.headRefName,
+    headSha: node.headRefOid.toLowerCase(),
+    baseRefName: node.baseRefName,
     commitShas: node.commits.nodes.map((entry) => entry.commit.oid.toLowerCase()),
     threads,
   };
+}
+
+function notFound(repo: RepoRef): Error {
+  return new Error(`Repositório não encontrado ou sem acesso: ${repo.owner}/${repo.name}`);
 }
 
 export interface FetchOptions {
@@ -119,7 +149,7 @@ export async function fetchMergedPullRequests(graphql: GraphQL, repo: RepoRef, o
       cursor,
       pageSize: options.pageSize ?? 20,
     });
-    if (!page.repository) throw new Error(`Repositório não encontrado ou sem acesso: ${repo.owner}/${repo.name}`);
+    if (!page.repository) throw notFound(repo);
 
     const { nodes, pageInfo } = page.repository.pullRequests;
     let reachedWindowStart = false;
@@ -136,4 +166,26 @@ export async function fetchMergedPullRequests(graphql: GraphQL, repo: RepoRef, o
     if (reachedWindowStart || !pageInfo.hasNextPage) return result;
     cursor = pageInfo.endCursor;
   }
+}
+
+/** One PR, in any state, with its threads and commits. */
+export async function fetchPullRequest(graphql: GraphQL, repo: RepoRef, number: number): Promise<PullRequest> {
+  const data = await graphql<{ repository: { pullRequest: PullRequestNode | null } | null }>(PULL_REQUEST_QUERY, {
+    owner: repo.owner,
+    name: repo.name,
+    number,
+  });
+  if (!data.repository) throw notFound(repo);
+  if (!data.repository.pullRequest) throw new Error(`PR #${number} não encontrado em ${repo.owner}/${repo.name}.`);
+  return toPullRequest(data.repository.pullRequest);
+}
+
+/** Number of the newest open PR whose head is `branch`, or null. */
+export async function findOpenPullRequestForBranch(graphql: GraphQL, repo: RepoRef, branch: string): Promise<number | null> {
+  const data = await graphql<{ repository: { pullRequests: { nodes: Array<{ number: number }> } } | null }>(
+    PULL_REQUEST_FOR_BRANCH_QUERY,
+    { owner: repo.owner, name: repo.name, branch },
+  );
+  if (!data.repository) throw notFound(repo);
+  return data.repository.pullRequests.nodes[0]?.number ?? null;
 }
