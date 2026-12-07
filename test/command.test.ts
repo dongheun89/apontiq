@@ -5,31 +5,9 @@ import { DEFAULT_CONFIG, loadConfig, parseConfig } from "../src/config.ts";
 import type { GraphQL } from "../src/github/graphql.ts";
 import { fetchPullRequest, findOpenPullRequestForBranch } from "../src/github/pull-requests.ts";
 import { main } from "../src/main.ts";
-import { prNode } from "./fixtures.ts";
+import { fakeContext, prNode } from "./fixtures.ts";
 
 const REPO = { owner: "acme", name: "api" };
-
-function fakeContext(overrides: Partial<CommandContext> = {}): CommandContext & { out: string[]; logs: string[] } {
-  const out: string[] = [];
-  const logs: string[] = [];
-  return {
-    cwd: "/work/api",
-    env: {},
-    now: () => new Date("2026-12-07T00:00:00Z"),
-    stdout: (text) => out.push(text),
-    log: (line) => logs.push(line),
-    git: async () => "",
-    graphql: async () => {
-      throw new Error("no network in tests");
-    },
-    rest: async () => {
-      throw new Error("no network in tests");
-    },
-    out,
-    logs,
-    ...overrides,
-  };
-}
 
 describe("parseConfig / loadConfig", () => {
   it("fills defaults for missing keys", async () => {
@@ -49,7 +27,9 @@ describe("parseConfig / loadConfig", () => {
       graveThemes: ["n-mais-1"],
       check: { mode: "bloqueio" },
       preflight: { window: "90d", minLift: 2, minSupport: 3 },
+      run: { agent: "claude" },
     });
+    assert.deepEqual(parseConfig({ run: { agent: "codex" } }).run, { agent: "codex" });
     assert.deepEqual(parseConfig({ preflight: { window: "30d", minLift: 1.5, minSupport: 5 } }).preflight, { window: "30d", minLift: 1.5, minSupport: 5 });
     assert.deepEqual(parseConfig({ preflight: { minLift: 3 } }).preflight, { window: "90d", minLift: 3, minSupport: 3 });
   });
@@ -67,6 +47,7 @@ describe("parseConfig / loadConfig", () => {
           graveThemes: ["inventado"],
           check: { mode: "talvez" },
           preflight: { window: "ontem", minLift: 0, minSupport: 1.5 },
+          run: { agent: "gemini" },
           extra: true,
         }),
       (error: Error) =>
@@ -77,8 +58,10 @@ describe("parseConfig / loadConfig", () => {
         /"check.mode" precisa ser "aviso" ou "bloqueio"/.test(error.message) &&
         /"preflight.window" inválido/.test(error.message) &&
         /"preflight.minLift" precisa ser um número positivo/.test(error.message) &&
-        /"preflight.minSupport" precisa ser um inteiro positivo/.test(error.message),
+        /"preflight.minSupport" precisa ser um inteiro positivo/.test(error.message) &&
+        /"run.agent" precisa ser "claude" ou "codex"/.test(error.message),
     );
+    assert.throws(() => parseConfig({ run: "claude" }), /"run" precisa ser um objeto/);
     await assert.rejects(loadConfig("/repo", async () => "{oops"), /não é um JSON válido/);
   });
 });

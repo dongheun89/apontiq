@@ -105,6 +105,9 @@ export function fakeContext(overrides: Partial<CommandContext> = {}): CommandCon
     git: async () => "",
     graphql: offline,
     rest: offline,
+    spawnAgent: async () => {
+      throw new Error("no agent in tests");
+    },
     out,
     logs,
     ...overrides,

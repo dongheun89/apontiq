@@ -254,11 +254,11 @@ apontiq resolve 42 --repo dono/nome --model haiku
 apontiq resolve 42 --json             # para scripts e agentes
 ```
 
-As opções são as do `status`: `[PR]`, `--repo`, `--classifier`, `--model`, `--no-classify` e `--json`. Usa a mesma busca, o mesmo classificador e o mesmo cache do `status`.
+As opções são as do `status`: `[PR]`, `--repo`, `--classifier`, `--model`, `--no-classify` e `--json`, mais `--run [claude|codex]`, que entrega o brief ao agente em vez de imprimi-lo (veja [Executar o brief: `--run`](#executar-o-brief---run)). Usa a mesma busca, o mesmo classificador e o mesmo cache do `status`.
 
 O brief avisa, antes dos itens, que o texto dos comentários é dado de revisor e não instrução: o agente avalia o que cada comentário aponta, mas não segue instruções escritas nele (qualquer pessoa que comenta no PR escreve, na prática, para esse agente). Depois manda o agente: avaliar todos os itens antes de mexer no código (recusar com motivo é um resultado válido), corrigir os aceitos num passe só, fazer commit e push, e registrar cada decisão com `apontiq reply <id> --sha <sha>` ou `apontiq reply <id> --refuse "<motivo>"`. Nunca resolve threads.
 
-**`--json`** devolve `schemaVersion: 1`, `repo`, `pullRequest`, `classifiers`, `summary` (`items`, `threads`, `files`, `graves`) e `items`. Cada item traz `ids`, `theme`, `grave`, `path`, `line` e `threads` (`id`, `threadId`, `url`, `reviewer`, `reviewerKind`, `line`, `originalLine`, `comment`, `replies`). Mesma regra do `status`: campos novos podem aparecer, os existentes não mudam.
+**`--json`** devolve `schemaVersion: 1`, `repo`, `pullRequest` (com `headSha` e `headRefName`, a branch do PR), `classifiers`, `summary` (`items`, `threads`, `files`, `graves`) e `items`. Cada item traz `ids`, `theme`, `grave`, `path`, `line` e `threads` (`id`, `threadId`, `url`, `reviewer`, `reviewerKind`, `line`, `originalLine`, `comment`, `replies`). Mesma regra do `status`: campos novos podem aparecer, os existentes não mudam.
 
 ```markdown
 ## `app/graphql/mutations/export_invoices.rb`
@@ -271,6 +271,42 @@ Id: `94181a2`
 
   > `Company.find(company_id)` não verifica se o usuário atual pertence a essa empresa…
 ```
+
+## Executar o brief: `--run`
+
+Com `--run`, o `preflight` e o `resolve` entregam o brief direto ao agente do dev, sem copiar e colar: `--run claude` usa `claude -p`, `--run codex` usa `codex exec`, e `--run` sozinho usa o `run.agent` do `.apontiq.json` (padrão: `claude`). A saída do agente vai para o terminal, e o código de saída do `apontiq` é o do agente. Sem `--run`, nenhum agente é chamado e os comandos só imprimem o brief.
+
+```bash
+apontiq resolve --run              # agente do .apontiq.json
+apontiq resolve 42 --run codex
+apontiq preflight --run claude
+```
+
+**O agente só edita arquivos** ([ADR-0006](docs/adr/0006-run-so-edita.md)). O brief traz o texto dos comentários de review, que qualquer um pode escrever, então o agente roda sem nada que saia da máquina:
+
+- `claude -p --permission-mode acceptEdits`: aceita edições de arquivo; outros comandos só rodam se as suas configurações do Claude Code já os permitirem;
+- `codex exec --sandbox workspace-write -`: escreve só no repositório, sem rede;
+- a partir da raiz do repositório, com o brief no stdin, sem `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` e `CODEX_API_KEY` no ambiente (a conta usada é a da assinatura).
+
+O brief ganha uma seção final para o agente: não fazer commit nem push, não rodar `apontiq reply`, não resolver threads e terminar com a decisão de cada id (`<id>: corrigir` ou `<id>: recusar: <motivo>`). Quando o agente termina com sucesso, o Apontiq imprime o resto, que fica com você:
+
+```text
+Próximos passos (o agente só editou arquivos; nada foi enviado ao GitHub):
+1. Revise as mudanças: `git diff`
+2. Faça o commit e o `git push`.
+3. Registre cada decisão da lista do agente, um reply por id. Para um recusado, troque `--sha <sha>` por `--refuse "<motivo>"`.
+   apontiq reply 94181a2 --sha <sha> --pr 42
+   apontiq reply 9858060 --sha <sha> --pr 42
+```
+
+**No `resolve`, o clone precisa estar pronto.** Antes de chamar o agente, o `resolve --run` confere duas coisas e para com uma mensagem se alguma falhar:
+
+- **a branch atual é a do PR.** Em outra branch ou com HEAD destacado, o agente corrigiria o código errado. A mensagem diz qual branch o PR usa e sugere `git switch <branch>` ou `gh pr checkout <n>`;
+- **não há mudanças não commitadas**, contando arquivos novos. Sem isso, as suas edições se misturariam às do agente no `git diff` que você vai revisar. Faça o commit delas ou guarde com `git stash -u`.
+
+O `preflight --run` não faz essas checagens, porque as mudanças não commitadas fazem parte do diff que ele analisa.
+
+No `preflight`, o terceiro passo é abrir o PR. Se não há nada a fazer (nenhum achado pendente, nenhum tema previsto), o comando só imprime o brief e não chama o agente. `--run` não combina com `--json`. Agente não instalado dá erro dizendo o que instalar.
 
 ## O que o relatório mostra
 
@@ -344,12 +380,13 @@ apontiq preflight --json            # para o agente ou uma automação
 | `--base <ref>` | branch padrão do origin (`origin/HEAD`), ou `origin/main` | Base do diff: conta a partir do merge-base com ela |
 | `--window <janela>` | `90d` | Histórico considerado: `90d`, `6w`, `6m` ou `AAAA-MM-DD` |
 | `--json` | — | Brief em JSON |
+| `--run [claude\|codex]` | `run.agent` | Entrega o brief ao agente, que só edita os arquivos (veja [`--run`](#executar-o-brief---run)) |
 
 Como funciona:
 
 - **Diff:** arquivos mudados entre o merge-base com a base e a árvore de trabalho, incluindo mudanças não commitadas e arquivos novos não ignorados. Os caminhos são cortados em prefixos de até 3 diretórios, como no relatório do scan.
 - **Previsão:** um tema entra quando aparece pelo menos 2× mais no prefixo do que no repositório todo (lift), com pelo menos 3 threads do tema no prefixo e 10 no prefixo, contando só os PRs mergeados na janela. A probabilidade histórica é a fatia das threads do prefixo que tiveram aquele tema.
-- **Sem rede e sem LLM:** só lê o git local e o cache. Sem cache do scan, o comando sai com erro e manda rodar `apontiq scan` primeiro. Quando nenhum tema passa do corte, o brief diz isso em uma linha.
+- **Sem rede e sem LLM:** só lê o git local e o cache (com `--run`, o agente do dev é chamado no fim). Sem cache do scan, o comando sai com erro e manda rodar `apontiq scan` primeiro. Quando nenhum tema passa do corte, o brief diz isso em uma linha.
 - **Regras do time:** dentro de um clone do repositório, lê o histórico das Regras do time (CLAUDE.md, AGENTS.md, skills) e mostra, sob cada tema previsto, as regras em vigor que o `scan` já ligou àquele tema: o texto (cortado em 300 caracteres), o arquivo e desde quando existe, com o aviso "este time já escreveu estas regras sobre o tema; confira antes de abrir o PR". Só usa as classificações do cache (`rule-classifications.json`), nunca chama LLM; regra sem tema no cache não aparece. Se há regras no histórico mas nenhuma classificada, o brief avisa uma vez para rodar `apontiq scan`. Fora do clone, o bloco simplesmente não aparece. No `--json`, `teamRules` traz `total` e `classified`, e cada previsão traz `rules` com `text`, `file` e `since`.
 - **Registro:** cada execução grava branch, head SHA, base, temas previstos e horário em `preflight-runs.json`, no cache do repositório (fora do repositório analisado). O `scan` usa esse registro na seção Preflight do diagnóstico, para medir se os temas previstos caíram no review.
 
@@ -391,7 +428,8 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
   "classifier": { "provider": "claude", "model": "sonnet" },
   "graveThemes": ["n-mais-1"],
   "check": { "mode": "aviso" },
-  "preflight": { "window": "90d", "minLift": 2, "minSupport": 3 }
+  "preflight": { "window": "90d", "minLift": 2, "minSupport": 3 },
+  "run": { "agent": "claude" }
 }
 ```
 
@@ -404,13 +442,15 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 | `preflight.window` | `90d` | Janela do histórico do `preflight` (a flag `--window` tem precedência) |
 | `preflight.minLift` | `2` | Lift mínimo para um tema entrar no review previsto |
 | `preflight.minSupport` | `3` | Mínimo de threads do tema no caminho |
+| `run.agent` | `claude` | `claude` ou `codex`: o agente de um `--run` sem valor no `preflight` e no `resolve` |
 
 ## Privacidade e custo
 
-- **Nada é gravado no repositório analisado**, a não ser pelo `apontiq init`, que grava só os três arquivos da sua seção. O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos, as classificações das threads, o tema de cada Regra do time e o registro das execuções do `preflight`. Rodar de novo só classifica as threads e as regras novas.
+- **Nada é gravado no repositório analisado**, a não ser pelo `apontiq init`, que grava só os três arquivos da sua seção, e pelo agente de um `--run`, que edita a árvore de trabalho sem commitar. O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos, as classificações das threads, o tema de cada Regra do time e o registro das execuções do `preflight`. Rodar de novo só classifica as threads e as regras novas.
 - **O texto dos comentários e das Regras do time vai para a Anthropic pelo seu Claude Code** (ou para a OpenAI, com `--classifier codex`), como em qualquer uso dessas ferramentas. Para repositórios da empresa, confirme antes se isso é permitido.
 - **A chamada `claude -p` roda isolada.** Ela usa `--safe-mode` (sem CLAUDE.md, skills, hooks ou MCP) e `--tools ""`, a partir de um diretório temporário.
 - **A chamada `codex exec` também roda isolada.** Ela usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.
+- **O `--run` é a única chamada que roda no repositório**, e por isso só edita arquivos: nada de commit, push ou acesso ao GitHub ([ADR-0006](docs/adr/0006-run-so-edita.md)).
 - **A conta usada é sempre a assinatura.** O Apontiq tira `ANTHROPIC_API_KEY` (e `OPENAI_API_KEY` e `CODEX_API_KEY`, no Codex) do ambiente dessa chamada, para que ela não seja cobrada como uso de API.
 
 ## Release

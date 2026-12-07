@@ -55,8 +55,7 @@ export async function main(argv: string[], context: CommandContext = defaultCont
     return 0;
   }
   try {
-    await command.run(rest, context);
-    return 0;
+    return (await command.run(rest, context)) ?? 0;
   } catch (error) {
     context.log(`apontiq: ${error instanceof Error ? error.message : String(error)}`);
     return 1;

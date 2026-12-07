@@ -1,3 +1,4 @@
+import { runAgent, streamCommand, type RunAgent, type StreamCommand } from "../agent/run.ts";
 import type { Classifier } from "../classify/classifier.ts";
 import { createClassifier, createRuleClassifier, isClassifierProvider, type ClassifierProvider } from "../classify/factory.ts";
 import type { RuleClassifier } from "../classify/rules.ts";
@@ -22,6 +23,8 @@ export interface CommandContext {
   graphql: () => Promise<GraphQL>;
   /** Lazy, like `graphql`; for what GraphQL cannot do (commit statuses). */
   rest: () => Promise<Rest>;
+  /** Runs the dev's agent for `--run`, output on the terminal. */
+  spawnAgent: StreamCommand;
 }
 
 export interface Command {
@@ -30,7 +33,8 @@ export interface Command {
   summary: string;
   /** Full text for `apontiq <name> --help`. */
   help: string;
-  run(args: string[], context: CommandContext): Promise<void>;
+  /** A number is the process exit code (`--run` passes the agent's through); nothing means 0. */
+  run(args: string[], context: CommandContext): Promise<void | number>;
 }
 
 export function defaultContext(): CommandContext {
@@ -45,6 +49,7 @@ export function defaultContext(): CommandContext {
     git,
     graphql: () => (graphql ??= resolveGitHubToken().then((token) => createGraphQL(token))),
     rest: () => (rest ??= resolveGitHubToken().then((token) => createRest(token))),
+    spawnAgent: streamCommand,
   };
 }
 
@@ -105,4 +110,27 @@ export async function resolvePullRequestNumber(arg: string | undefined, repo: Re
   const number = await findOpenPullRequestForBranch(await context.graphql(), repo, branch);
   if (number === null) throw new Error(`Nenhum PR aberto para a branch "${branch}". Passe o número do PR.`);
   return number;
+}
+
+/** `--run <agente>` over `run.agent` of `.apontiq.json`; undefined without `--run`. */
+export function resolveRunAgent(flag: RunAgent | true | undefined, config: ApontiqConfig): RunAgent | undefined {
+  if (flag === undefined) return undefined;
+  return flag === true ? config.run.agent : flag;
+}
+
+/**
+ * Hands a brief to the dev's agent in the working tree, then prints `nextSteps`
+ * for the dev: the agent only edits; commit, push and replies stay with the dev (ADR-0006).
+ */
+export async function runBriefWithAgent(agent: RunAgent, brief: string, nextSteps: string, context: CommandContext): Promise<number> {
+  const root = await repoRoot(context.git, context.cwd);
+  if (!root) throw new Error("--run edita a árvore de trabalho: rode o comando dentro de um clone do repositório.");
+  context.log(`Executando o brief com o ${agent} em ${root}. Ele só edita arquivos; nada é enviado ao GitHub.`);
+  const code = await runAgent({ agent, brief, root }, { spawn: context.spawnAgent, env: context.env });
+  if (code !== 0) {
+    context.log(`O ${agent} terminou com código ${code}. Revise as mudanças antes de seguir.`);
+    return code;
+  }
+  context.stdout(nextSteps);
+  return 0;
 }

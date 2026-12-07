@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { parseRunFlag } from "../agent/run.ts";
 import { predictReview, type PreflightBrief, type PreflightThread } from "../domain/preflight.ts";
 import { DEFAULT_PRIOR_OPTIONS, type PriorOptions } from "../domain/priors.ts";
 import { parseSince } from "../domain/since.ts";
@@ -9,8 +10,9 @@ import { loadTeamRules } from "../rules/load-team-rules.ts";
 import type { ClassifiedTeamRule } from "../domain/team-rules.ts";
 import { formatRepo } from "../github/repo.ts";
 import { renderBrief } from "../report/brief.ts";
+import { preflightNextSteps, runModeSection } from "../report/run-mode.ts";
 import { cacheDir, createCache, type Cache, type ClassificationCache } from "../store/cache.ts";
-import { resolveConfig, resolveRepo, type Command } from "./command.ts";
+import { resolveConfig, resolveRepo, resolveRunAgent, runBriefWithAgent, type Command } from "./command.ts";
 
 export interface PreflightOptions {
   repo: RepoRef;
@@ -140,14 +142,18 @@ Quando o diretório é um clone do repositório, liga cada tema previsto às
 Regras do time (CLAUDE.md, AGENTS.md, skills) que o \`apontiq scan\` já
 classificou naquele tema.
 
-Não chama LLM nem a rede. Cada execução fica registrada no cache do
-repositório, para medir depois se os temas previstos apareceram no review.
+Não chama LLM nem a rede, a não ser com --run. Cada execução fica
+registrada no cache do repositório, para medir depois se os temas previstos
+apareceram no review.
 
   --repo <dono/nome>   repositório do cache (padrão: remote origin do diretório atual)
   --base <ref>         base do diff (padrão: branch padrão do origin, ou origin/main)
   --window <janela>    histórico considerado: 90d, 6w, 6m ou AAAA-MM-DD
                        (padrão: .apontiq.json ou 90d)
   --json               brief em JSON no lugar de markdown
+  --run [claude|codex] entrega o brief ao agente (claude -p ou codex exec), que
+                       só edita os arquivos; commit, push e o PR ficam com você
+                       (padrão do agente: run.agent do .apontiq.json, ou claude)
 `;
 
 export const preflightCommand: Command = {
@@ -155,8 +161,9 @@ export const preflightCommand: Command = {
   summary: "review previsto para o diff local, antes de abrir o PR",
   help: HELP,
   async run(args, context) {
+    const run = parseRunFlag(args);
     const { values } = parseArgs({
-      args,
+      args: run.args,
       options: {
         repo: { type: "string" },
         base: { type: "string" },
@@ -164,6 +171,8 @@ export const preflightCommand: Command = {
         json: { type: "boolean", default: false },
       },
     });
+
+    if (run.run !== undefined && values.json) throw new Error("--run não combina com --json.");
 
     const now = context.now();
     const config = await resolveConfig(context);
@@ -181,6 +190,16 @@ export const preflightCommand: Command = {
       },
       { git: context.git, cwd: context.cwd, cache: createCache(cacheDir(repo, context.env)) },
     );
-    context.stdout(values.json ? `${JSON.stringify(brief, null, 2)}\n` : renderBrief(brief));
+    if (values.json) {
+      context.stdout(`${JSON.stringify(brief, null, 2)}\n`);
+      return;
+    }
+    const markdown = renderBrief(brief);
+    const agent = resolveRunAgent(run.run, config);
+    if (agent === undefined || brief.predictions.length === 0) {
+      context.stdout(markdown);
+      return;
+    }
+    return runBriefWithAgent(agent, markdown + runModeSection("preflight"), preflightNextSteps(), context);
   },
 };

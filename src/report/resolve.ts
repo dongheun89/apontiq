@@ -38,7 +38,7 @@ export interface ResolveItem {
 export interface ResolveBrief {
   schemaVersion: 1;
   repo: string;
-  pullRequest: { number: number; title: string; url: string; state: PullRequestState; author: string; headSha: string };
+  pullRequest: { number: number; title: string; url: string; state: PullRequestState; author: string; headSha: string; headRefName: string };
   classifiers: string[];
   summary: { items: number; threads: number; files: number; graves: number };
   /** Files with a grave first, then by path; inside a file, graves first, then by line. */
@@ -56,7 +56,7 @@ function lineOf(finding: StatusFinding): number | null {
  * item. Nothing needs a decision on a PR that is not open: a merged or closed PR
  * has no code left to change.
  */
-export function buildResolveBrief(report: StatusReport, pr: Pick<PullRequest, "threads">): ResolveBrief {
+export function buildResolveBrief(report: StatusReport, pr: Pick<PullRequest, "threads" | "headRefName">): ResolveBrief {
   const bodies = new Map(pr.threads.map((thread) => [thread.id, thread.comments[0]?.body ?? ""]));
   const groups = new Map<string, StatusFinding[]>();
   if (report.pullRequest.state === "OPEN") {
@@ -109,6 +109,7 @@ export function buildResolveBrief(report: StatusReport, pr: Pick<PullRequest, "t
       state: pullRequest.state,
       author: pullRequest.author,
       headSha: pullRequest.headSha,
+      headRefName: pr.headRefName,
     },
     classifiers: report.classifiers,
     summary: {

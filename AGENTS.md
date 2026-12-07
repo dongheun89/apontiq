@@ -47,3 +47,4 @@
 - Não versione `.env`, tokens ou dados de repositórios analisados. O cache vive fora do repositório, em `~/.cache/apontiq`.
 - Fixtures usam dados inventados.
 - Mudanças em `classify/claude-code.ts` precisam manter duas proteções: a remoção de `ANTHROPIC_API_KEY` do ambiente do filho e o isolamento com `--safe-mode`, `--tools ""` e cwd temporário.
+- Mudanças em `agent/run.ts` (o `--run`) precisam manter o agente só editando (ADR-0006): nada de bypass de permissões, sandbox com acesso total ou ferramentas que enviem algo para fora, e as chaves de API fora do ambiente do filho.

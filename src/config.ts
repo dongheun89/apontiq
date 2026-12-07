@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CLASSIFIER_PROVIDERS, isClassifierProvider, type ClassifierProvider } from "./classify/factory.ts";
+import { isRunAgent, RUN_AGENTS, type RunAgent } from "./agent/run.ts";
 import { parseSince } from "./domain/since.ts";
 import { OTHER_THEME, THEME_SLUGS } from "./domain/taxonomy.ts";
 
@@ -14,6 +15,8 @@ export interface ApontiqConfig {
   check: { mode: CheckMode };
   /** History window and cut for the themes `apontiq preflight` predicts. */
   preflight: { window: string; minLift: number; minSupport: number };
+  /** Agent of a bare `--run` in `preflight` and `resolve`. */
+  run: { agent: RunAgent };
 }
 
 export const CONFIG_FILE = ".apontiq.json";
@@ -23,6 +26,7 @@ export const DEFAULT_CONFIG: ApontiqConfig = {
   graveThemes: [],
   check: { mode: "aviso" },
   preflight: { window: "90d", minLift: 2, minSupport: 3 },
+  run: { agent: "claude" },
 };
 
 export class ConfigError extends Error {
@@ -46,7 +50,7 @@ function isWindow(value: string): boolean {
 export function parseConfig(raw: unknown): ApontiqConfig {
   if (!isRecord(raw)) throw new ConfigError(`${CONFIG_FILE} precisa ser um objeto JSON.`);
   const errors: string[] = [];
-  const known = new Set(["classifier", "graveThemes", "check", "preflight"]);
+  const known = new Set(["classifier", "graveThemes", "check", "preflight", "run"]);
   for (const key of Object.keys(raw)) {
     if (!known.has(key)) errors.push(`chave desconhecida "${key}"`);
   }
@@ -102,6 +106,14 @@ export function parseConfig(raw: unknown): ApontiqConfig {
         if (Number.isInteger(preflight.minSupport) && (preflight.minSupport as number) >= 1) config.preflight.minSupport = preflight.minSupport as number;
         else errors.push('"preflight.minSupport" precisa ser um inteiro positivo');
       }
+    }
+  }
+
+  if (raw.run !== undefined) {
+    if (!isRecord(raw.run)) errors.push('"run" precisa ser um objeto');
+    else if (raw.run.agent !== undefined) {
+      if (!isRunAgent(raw.run.agent)) errors.push(`"run.agent" precisa ser ${RUN_AGENTS.map((name) => `"${name}"`).join(" ou ")}`);
+      else config.run.agent = raw.run.agent;
     }
   }
 

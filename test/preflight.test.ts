@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import type { CommandContext } from "../src/commands/command.ts";
+import type { StreamCommand } from "../src/agent/run.ts";
 import { runPreflight } from "../src/commands/preflight.ts";
 import { main } from "../src/main.ts";
 import { EXAMPLE_LENGTH, predictReview, type PreflightThread } from "../src/domain/preflight.ts";
@@ -15,7 +15,7 @@ import type { Git } from "../src/git.ts";
 import { renderBrief } from "../src/report/brief.ts";
 import { ruleCacheKey } from "../src/classify/rules-cached.ts";
 import { createCache, type Cache, type ClassificationCache } from "../src/store/cache.ts";
-import { CODERABBIT_BODY, comment, pullRequest, thread } from "./fixtures.ts";
+import { CODERABBIT_BODY, comment, fakeContext, pullRequest, thread } from "./fixtures.ts";
 
 function opening(path: string, theme: string | null, body = "comentário", createdAt = "2026-11-01T00:00:00Z"): PreflightThread {
   return { path, theme, body, createdAt };
@@ -350,22 +350,8 @@ describe("runPreflight", () => {
   it("runs from the CLI with --json, offline, and exits non-zero without a cache", async () => {
     const base = await mkdtemp(join(tmpdir(), "apontiq-preflight-cli-"));
     try {
-      const out: string[] = [];
-      const logs: string[] = [];
-      const context: CommandContext = {
-        cwd: "/work/api",
-        env: { APONTIQ_CACHE_DIR: base },
-        now: () => NOW,
-        stdout: (text) => out.push(text),
-        log: (line) => logs.push(line),
-        git: fakeGit(GIT),
-        graphql: async () => {
-          throw new Error("preflight must not touch GitHub");
-        },
-        rest: async () => {
-          throw new Error("preflight must not touch GitHub");
-        },
-      };
+      const context = fakeContext({ env: { APONTIQ_CACHE_DIR: base }, now: () => NOW, git: fakeGit(GIT) });
+      const { out, logs } = context;
 
       assert.equal(await main(["preflight", "--repo", "acme/api"], context), 1);
       assert.match(logs.join("\n"), /Não há cache do scan para acme\/api\. Rode `apontiq scan --repo acme\/api` primeiro\./);
@@ -386,6 +372,39 @@ describe("runPreflight", () => {
       out.length = 0;
       assert.equal(await main(["preflight", "--repo", "acme/api", "--window", "7d"], context), 0);
       assert.match(out.join(""), /Histórico usado: 0 PRs mergeados desde 30\/11\/2026/);
+    } finally {
+      await rm(base, { recursive: true, force: true });
+    }
+  });
+
+  it("hands the brief to the agent with --run and prints the next steps; spawns nothing without it", async () => {
+    const base = await mkdtemp(join(tmpdir(), "apontiq-preflight-run-"));
+    try {
+      const calls: Array<{ bin: string; args: string[]; input: string; cwd: string }> = [];
+      const spawnAgent: StreamCommand = async (bin, args, input, options) => {
+        calls.push({ bin, args, input, cwd: options.cwd });
+        return 0;
+      };
+      const context = fakeContext({ env: { APONTIQ_CACHE_DIR: base }, now: () => NOW, git: fakeGit(GIT), spawnAgent });
+      const cache = createCache(join(base, "acme", "api"));
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+
+      assert.equal(await main(["preflight", "--repo", "acme/api"], context), 0);
+      assert.equal(calls.length, 0, "no --run, no agent");
+
+      context.out.length = 0;
+      assert.equal(await main(["preflight", "--repo", "acme/api", "--run", "claude"], context), 0, context.logs.join("\n"));
+      assert.equal(calls.length, 1);
+      const [call] = calls;
+      assert.equal(call!.bin, "claude");
+      assert.deepEqual(call!.args, ["-p", "--permission-mode", "acceptEdits"]);
+      assert.equal(call!.cwd, "/work/api");
+      assert.match(call!.input, /^# Review previsto: feat-index/);
+      assert.match(call!.input, /## Execução pelo `apontiq preflight --run`[\s\S]*não abra o PR/);
+      assert.doesNotMatch(context.out.join(""), /# Review previsto/);
+      assert.match(context.out.join(""), /Próximos passos[\s\S]*Abra o PR/);
     } finally {
       await rm(base, { recursive: true, force: true });
     }

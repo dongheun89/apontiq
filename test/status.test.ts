@@ -15,7 +15,7 @@ import { main } from "../src/main.ts";
 import { renderStatusMarkdown } from "../src/report/status-markdown.ts";
 import { createCache } from "../src/store/cache.ts";
 import { TAXONOMY_VERSION } from "../src/domain/taxonomy.ts";
-import { CODERABBIT_BODY, prNode, threadNode } from "./fixtures.ts";
+import { CODERABBIT_BODY, fakeContext, prNode, threadNode } from "./fixtures.ts";
 
 const REPO = { owner: "acme", name: "api" };
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
@@ -249,25 +249,14 @@ describe("renderStatusMarkdown", () => {
 
 describe("apontiq status (CLI)", () => {
   function context(dir: string, graphql: GraphQL, git: (args: string[]) => Promise<string> = async () => "") {
-    const out: string[] = [];
-    const logs: string[] = [];
-    return {
-      out,
-      logs,
-      cwd: "/work/api",
+    return fakeContext({
       env: { APONTIQ_CACHE_DIR: dir },
-      now: () => new Date("2026-12-07T00:00:00Z"),
-      stdout: (text: string) => out.push(text),
-      log: (line: string) => logs.push(line),
       git: async (args: string[]) => {
         if (args.includes("--show-toplevel")) throw new Error("not a repo");
         return git(args);
       },
       graphql: async () => graphql,
-      rest: async () => {
-        throw new Error("no network in tests");
-      },
-    };
+    });
   }
 
   it("prints the JSON report for the PR given as argument", async () => {
@@ -334,16 +323,8 @@ describe("apontiq status --post", () => {
   }
 
   function postContext(dir: string, node: PullRequestNode, calls: Call[]) {
-    const out: string[] = [];
-    const logs: string[] = [];
-    return {
-      out,
-      logs,
-      cwd: "/work/api",
+    return fakeContext({
       env: { APONTIQ_CACHE_DIR: dir },
-      now: () => new Date("2026-12-07T00:00:00Z"),
-      stdout: (text: string) => out.push(text),
-      log: (line: string) => logs.push(line),
       git: async (args: string[]) => {
         if (args.includes("--show-toplevel")) throw new Error("not a repo");
         return "";
@@ -354,7 +335,7 @@ describe("apontiq status --post", () => {
           calls.push({ method, path, body });
           return {};
         }) as Rest,
-    };
+    });
   }
 
   const ARGS = ["status", "7", "--repo", "acme/api", "--no-classify", "--post"];

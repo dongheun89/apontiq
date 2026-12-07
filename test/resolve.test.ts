@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import type { StreamCommand } from "../src/agent/run.ts";
 import type { Classifier } from "../src/classify/classifier.ts";
 import { runResolve } from "../src/commands/resolve.ts";
 import { findingShortId } from "../src/domain/finding.ts";
@@ -211,6 +212,114 @@ describe("apontiq resolve (CLI)", () => {
       const ctx = context(dir, fakeGraphQL(openPr()));
       assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify"], ctx), 0, ctx.logs.join("\n"));
       assert.match(ctx.out.join(""), /^# Resolver o PR #7/);
+    });
+  });
+});
+
+describe("apontiq resolve --run", () => {
+  /** A clean clone on the PR's head branch (`feature-7`) unless `answers` says otherwise. */
+  function context(dir: string, node: PullRequestNode, code: number | null = 0, answers: Record<string, string> = {}) {
+    const calls: Array<{ bin: string; args: string[]; input: string; cwd: string }> = [];
+    const spawnAgent: StreamCommand = async (bin, args, input, options) => {
+      calls.push({ bin, args, input, cwd: options.cwd });
+      return code;
+    };
+    const git: Record<string, string> = {
+      "rev-parse --show-toplevel": "/work/api",
+      "rev-parse --abbrev-ref HEAD": "feature-7",
+      "status --porcelain": "",
+      ...answers,
+    };
+    const ctx = fakeContext({
+      env: { APONTIQ_CACHE_DIR: dir },
+      git: async (args: string[]) => git[args.join(" ")] ?? "",
+      graphql: async () => fakeGraphQL(node),
+      spawnAgent,
+    });
+    return { ctx, calls };
+  }
+
+  it("refuses to start the agent off the PR's head branch, or on a detached HEAD", async () => {
+    await withCacheDir(async (dir) => {
+      const { ctx, calls } = context(dir, openPr(), 0, { "rev-parse --abbrev-ref HEAD": "main" });
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "claude"], ctx), 1);
+      const message = ctx.logs.join("\n");
+      assert.match(message, /O PR #7 usa a branch feature-7, e o clone está em main/);
+      assert.match(message, /git switch feature-7/);
+      assert.match(message, /gh pr checkout 7/);
+
+      const detached = context(dir, openPr(), 0, { "rev-parse --abbrev-ref HEAD": "HEAD" });
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "claude"], detached.ctx), 1);
+      assert.match(detached.ctx.logs.join("\n"), /HEAD destacado[\s\S]*git switch feature-7/);
+      assert.equal(calls.length + detached.calls.length, 0);
+    });
+  });
+
+  it("refuses to start the agent with uncommitted changes, untracked files included", async () => {
+    await withCacheDir(async (dir) => {
+      const { ctx, calls } = context(dir, openPr(), 0, { "status --porcelain": "?? notas.txt" });
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "claude"], ctx), 1);
+      assert.match(ctx.logs.join("\n"), /mudanças não commitadas[\s\S]*commit[\s\S]*git stash -u/);
+      assert.equal(calls.length, 0);
+    });
+  });
+
+  it("still says there is nothing to resolve, without checking the clone", async () => {
+    await withCacheDir(async (dir) => {
+      const clean = { ...openPr(), reviewThreads: { nodes: [] } };
+      const { ctx } = context(dir, clean, 0, { "rev-parse --abbrev-ref HEAD": "main", "status --porcelain": " M x.rb" });
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run"], ctx), 0, ctx.logs.join("\n"));
+      assert.match(ctx.out.join(""), /Nenhum achado pendente/);
+    });
+  });
+
+  it("spawns no agent without --run", async () => {
+    await withCacheDir(async (dir) => {
+      const { ctx, calls } = context(dir, openPr());
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify"], ctx), 0);
+      assert.equal(calls.length, 0);
+    });
+  });
+
+  it("hands the brief plus the run-mode section to the agent, then prints the next steps", async () => {
+    await withCacheDir(async (dir) => {
+      const { ctx, calls } = context(dir, openPr());
+      assert.equal(await main(["resolve", "--run", "codex", "7", "--repo", "acme/api", "--no-classify"], ctx), 0, ctx.logs.join("\n"));
+
+      assert.equal(calls.length, 1);
+      const [call] = calls;
+      assert.equal(call!.bin, "codex");
+      assert.equal(call!.cwd, "/work/api");
+      assert.match(call!.input, /^# Resolver o PR #7/);
+      assert.match(call!.input, /## Execução pelo `apontiq resolve --run`[\s\S]*Não faça commit nem push/);
+
+      const out = ctx.out.join("");
+      assert.doesNotMatch(out, /# Resolver o PR/, "the brief goes to the agent, not to the terminal");
+      assert.match(out, /Próximos passos/);
+      for (const id of ["T_LIMIT", "T_N1", "T_N1_DUP", "T_TENANT", "T_TENANT_OLD"].map(findingShortId)) {
+        assert.match(out, new RegExp(`apontiq reply ${id} --sha <sha> --pr 7 --repo acme/api`));
+      }
+    });
+  });
+
+  it("uses run.agent of .apontiq.json for a bare --run, and exits with the agent's code", async () => {
+    await withCacheDir(async (dir) => {
+      const { ctx, calls } = context(dir, openPr(), 2);
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run"], ctx), 2);
+      assert.equal(calls[0]!.bin, "claude", "default of run.agent");
+      assert.doesNotMatch(ctx.out.join(""), /Próximos passos/);
+      assert.match(ctx.logs.join("\n"), /terminou com código 2/);
+    });
+  });
+
+  it("does not start the agent when nothing needs a decision, nor with --json", async () => {
+    await withCacheDir(async (dir) => {
+      const { ctx, calls } = context(dir, { ...openPr(), reviewThreads: { nodes: [] } });
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "claude"], ctx), 0);
+      assert.match(ctx.out.join(""), /Nenhum achado pendente/);
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "claude", "--json"], ctx), 1);
+      assert.match(ctx.logs.join("\n"), /--run não combina com --json/);
+      assert.equal(calls.length, 0);
     });
   });
 });
