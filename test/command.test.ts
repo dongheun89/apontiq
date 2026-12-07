@@ -39,16 +39,22 @@ describe("parseConfig / loadConfig", () => {
   it("reads overrides", async () => {
     const config = await loadConfig("/repo", async (file) => {
       assert.equal(file, "/repo/.apontiq.json");
-      return JSON.stringify({ classifier: { model: "haiku" }, graveThemes: ["n-mais-1"], check: { mode: "bloqueio" } });
+      return JSON.stringify({ classifier: { provider: "codex", model: "gpt-5" }, graveThemes: ["n-mais-1"], check: { mode: "bloqueio" } });
     });
-    assert.deepEqual(config, { classifier: { model: "haiku" }, graveThemes: ["n-mais-1"], check: { mode: "bloqueio" } });
+    assert.deepEqual(config, { classifier: { provider: "codex", model: "gpt-5" }, graveThemes: ["n-mais-1"], check: { mode: "bloqueio" } });
+  });
+
+  it("defaults to claude with no model, so codex can use its own default", () => {
+    assert.deepEqual(parseConfig({ classifier: { provider: "codex" } }).classifier, { provider: "codex" });
+    assert.deepEqual(parseConfig({}).classifier, { provider: "claude" });
   });
 
   it("explains every problem at once, in pt-BR", async () => {
     assert.throws(
-      () => parseConfig({ classifier: { model: 3 }, graveThemes: ["inventado"], check: { mode: "talvez" }, extra: true }),
+      () => parseConfig({ classifier: { provider: "gemini", model: 3 }, graveThemes: ["inventado"], check: { mode: "talvez" }, extra: true }),
       (error: Error) =>
         /chave desconhecida "extra"/.test(error.message) &&
+        /"classifier.provider" precisa ser "claude" ou "codex"/.test(error.message) &&
         /"classifier.model" precisa ser um texto/.test(error.message) &&
         /tema desconhecido em "graveThemes": "inventado"/.test(error.message) &&
         /"check.mode" precisa ser "aviso" ou "bloqueio"/.test(error.message),

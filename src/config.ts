@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { CLASSIFIER_PROVIDERS, isClassifierProvider, type ClassifierProvider } from "./classify/factory.ts";
 import { OTHER_THEME, THEME_SLUGS } from "./domain/taxonomy.ts";
 
 export type CheckMode = "aviso" | "bloqueio";
 
 export interface ApontiqConfig {
-  classifier: { model: string };
+  /** model unset means the provider default (sonnet for claude, codex's own default). */
+  classifier: { provider: ClassifierProvider; model?: string };
   /** Seed themes treated as grave on top of the taxonomy's own grave list. */
   graveThemes: string[];
   check: { mode: CheckMode };
@@ -14,7 +16,7 @@ export interface ApontiqConfig {
 export const CONFIG_FILE = ".apontiq.json";
 
 export const DEFAULT_CONFIG: ApontiqConfig = {
-  classifier: { model: "sonnet" },
+  classifier: { provider: "claude" },
   graveThemes: [],
   check: { mode: "aviso" },
 };
@@ -40,9 +42,15 @@ export function parseConfig(raw: unknown): ApontiqConfig {
 
   if (raw.classifier !== undefined) {
     if (!isRecord(raw.classifier)) errors.push('"classifier" precisa ser um objeto');
-    else if (raw.classifier.model !== undefined) {
-      if (typeof raw.classifier.model !== "string" || !raw.classifier.model.trim()) errors.push('"classifier.model" precisa ser um texto');
-      else config.classifier.model = raw.classifier.model.trim();
+    else {
+      if (raw.classifier.provider !== undefined) {
+        if (!isClassifierProvider(raw.classifier.provider)) errors.push(`"classifier.provider" precisa ser ${CLASSIFIER_PROVIDERS.map((name) => `"${name}"`).join(" ou ")}`);
+        else config.classifier.provider = raw.classifier.provider;
+      }
+      if (raw.classifier.model !== undefined) {
+        if (typeof raw.classifier.model !== "string" || !raw.classifier.model.trim()) errors.push('"classifier.model" precisa ser um texto');
+        else config.classifier.model = raw.classifier.model.trim();
+      }
     }
   }
 

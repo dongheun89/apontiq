@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { parseItems } from "../src/classify/classifier.ts";
 import { createClaudeCodeClassifier, type RunCommand } from "../src/classify/claude-code.ts";
+import { createCodexClassifier } from "../src/classify/codex.ts";
+import { createClassifier } from "../src/classify/factory.ts";
 import { buildBatchPrompt, cleanBody, OUTPUT_SCHEMA, SYSTEM_PROMPT } from "../src/classify/prompt.ts";
 import { runBatches } from "../src/classify/run-batches.ts";
 import { THEME_SLUGS } from "../src/domain/taxonomy.ts";
@@ -129,5 +132,82 @@ describe("runBatches", () => {
       runBatches(broken, items, { batchSize: 2, concurrency: 2, onBatch: async () => {}, onBatchError: () => {} }),
       /not logged in/,
     );
+  });
+});
+
+describe("codex classifier", () => {
+  const okMessage = JSON.stringify({ itens: [{ id: "t1", tema: "n-mais-1", novo_rotulo: null, resposta: "aceite" }] });
+  const flag = (args: string[], name: string) => args[args.indexOf(name) + 1];
+
+  /** Fake `codex exec`: records the call and writes `message` where --output-last-message points. */
+  function fakeCodex(message: string | null, result: { code: number | null; stdout?: string; stderr?: string } = { code: 0 }) {
+    const calls: { bin: string; args: string[]; input: string; env: NodeJS.ProcessEnv; schema: string; schemaFile: string }[] = [];
+    const run: RunCommand = async (bin, args, input, options) => {
+      const schemaFile = flag(args, "--output-schema")!;
+      calls.push({ bin, args, input, env: options.env, schema: readFileSync(schemaFile, "utf8"), schemaFile });
+      if (message !== null) writeFileSync(flag(args, "--output-last-message")!, message);
+      return { stdout: "", stderr: "", ...result };
+    };
+    return { run, calls };
+  }
+
+  it("calls codex exec read-only and isolated, with the schema, and without API keys in the env", async () => {
+    const { run, calls } = fakeCodex(okMessage);
+    const classifier = createCodexClassifier({
+      model: "gpt-5.1",
+      run,
+      env: { OPENAI_API_KEY: "sk-x", CODEX_API_KEY: "sk-y", PATH: "/bin" },
+    });
+    const items = batch();
+    const result = await classifier.classify(items);
+    const call = calls[0]!;
+
+    assert.equal(classifier.name, "codex:gpt-5.1");
+    assert.equal(call.bin, "codex");
+    assert.equal(call.args[0], "exec");
+    assert.equal(flag(call.args, "--sandbox"), "read-only");
+    assert.equal(flag(call.args, "--model"), "gpt-5.1");
+    for (const arg of ["--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules"]) assert.ok(call.args.includes(arg), arg);
+    assert.equal(call.args.at(-1), "-");
+    assert.deepEqual(JSON.parse(call.schema), JSON.parse(JSON.stringify(OUTPUT_SCHEMA)));
+    assert.equal(call.env.OPENAI_API_KEY, undefined);
+    assert.equal(call.env.CODEX_API_KEY, undefined);
+    assert.equal(call.env.PATH, "/bin");
+    assert.ok(call.input.startsWith(SYSTEM_PROMPT));
+    assert.match(call.input, /### id: t1/);
+    assert.deepEqual(result.get(items[0]!.thread.id), { theme: "n-mais-1", newLabel: null, verdict: "aceite" });
+    assert.equal(existsSync(call.schemaFile), false, "temp files are removed");
+  });
+
+  it("omits --model when none is given, so codex uses its own default", async () => {
+    const { run, calls } = fakeCodex(okMessage);
+    const classifier = createCodexClassifier({ run, env: {} });
+    await classifier.classify(batch());
+    assert.equal(classifier.name, "codex:default");
+    assert.equal(calls[0]!.args.includes("--model"), false);
+  });
+
+  it("surfaces codex errors", async () => {
+    const notLoggedIn = fakeCodex(null, { code: 1, stderr: "Not logged in. Run codex login" });
+    await assert.rejects(createCodexClassifier({ run: notLoggedIn.run, env: {} }).classify(batch()), /código 1: Not logged in/);
+    assert.equal(existsSync(notLoggedIn.calls[0]!.schemaFile), false);
+
+    const garbage = fakeCodex("isto não é JSON");
+    await assert.rejects(createCodexClassifier({ run: garbage.run, env: {} }).classify(batch()), /não devolveu um JSON válido/);
+
+    const noOutput = fakeCodex(null);
+    await assert.rejects(createCodexClassifier({ run: noOutput.run, env: {} }).classify(batch()), /não devolveu um JSON válido/);
+
+    const missing: RunCommand = async () => {
+      throw Object.assign(new Error("spawn codex ENOENT"), { code: "ENOENT" });
+    };
+    await assert.rejects(createCodexClassifier({ run: missing, env: {} }).classify(batch()), /Não achei o `codex`/);
+  });
+
+  it("is picked by the factory next to claude", () => {
+    assert.equal(createClassifier("codex", undefined, {}).name, "codex:default");
+    assert.equal(createClassifier("codex", "gpt-5.1", {}).name, "codex:gpt-5.1");
+    assert.equal(createClassifier("claude", undefined, {}).name, "claude-code:sonnet");
+    assert.equal(createClassifier("claude", "haiku", {}).name, "claude-code:haiku");
   });
 });

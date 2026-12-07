@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { classifyWithCache } from "../classify/cached.ts";
 import type { Classifier } from "../classify/classifier.ts";
-import { createClaudeCodeClassifier } from "../classify/claude-code.ts";
+import { createClassifier, isClassifierProvider } from "../classify/factory.ts";
 import { parseSince } from "../domain/since.ts";
 import type { RepoRef } from "../domain/types.ts";
 import type { GraphQL } from "../github/graphql.ts";
@@ -65,19 +65,20 @@ export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<Sca
 const HELP = `apontiq scan: diagnóstico de review a partir dos PRs mergeados
 
 Lê os PRs mergeados e as threads de review pela API do GitHub, classifica
-cada thread por tema com o seu Claude Code (claude -p, na sua assinatura)
+cada thread por tema com o seu Claude Code (claude -p) ou Codex (codex exec), na sua assinatura,
 e imprime o relatório: fechamento dos achados, temas e review previsto
 por caminho.
 
   --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
   --since <janela>     90d, 6w, 6m ou AAAA-MM-DD (padrão: 6m)
   --max-prs <n>        lê no máximo n PRs, dos mais novos para os mais antigos
-  --model <modelo>     modelo do claude -p: haiku, sonnet, opus...
-                       (padrão: .apontiq.json ou sonnet)
-  --batch-size <n>     threads por chamada ao claude -p (padrão: 30)
+  --classifier <nome>  claude ou codex (padrão: .apontiq.json ou claude)
+  --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);
+                       no codex é opcional (padrão: o do próprio codex)
+  --batch-size <n>     threads por chamada ao classificador (padrão: 30)
   --concurrency <n>    chamadas em paralelo (padrão: 2)
   --reclassify         classifica de novo, mesmo o que já está no cache
-  --no-classify        só busca e mede o fechamento, sem chamar o claude -p
+  --no-classify        só busca e mede o fechamento, sem chamar o classificador
   --json               relatório em JSON no lugar de markdown
   --out <arquivo>      grava o relatório no arquivo em vez de imprimir
 `;
@@ -94,6 +95,7 @@ export const scanCommand: Command = {
         repo: { type: "string" },
         since: { type: "string", default: "6m" },
         "max-prs": { type: "string" },
+        classifier: { type: "string" },
         model: { type: "string" },
         "batch-size": { type: "string" },
         concurrency: { type: "string" },
@@ -116,9 +118,11 @@ export const scanCommand: Command = {
     };
     const repo = await resolveRepo(values.repo, context);
     const config = await resolveConfig(context);
-    const classifier = values.classify
-      ? createClaudeCodeClassifier({ model: values.model ?? config.classifier.model, env: context.env })
-      : null;
+    const provider = values.classifier ?? config.classifier.provider;
+    if (!isClassifierProvider(provider)) throw new Error(`--classifier precisa ser claude ou codex, recebi "${provider}".`);
+    // A model from .apontiq.json belongs to its own provider; drop it when --classifier switches.
+    const model = values.model ?? (provider === config.classifier.provider ? config.classifier.model : undefined);
+    const classifier = values.classify ? createClassifier(provider, model, context.env) : null;
 
     const report = await runScan(
       { ...options, repo, graveThemes: config.graveThemes },

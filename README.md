@@ -18,7 +18,7 @@ Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório.
 
 - Node 24 ou mais novo.
 - Acesso de leitura ao repositório no GitHub: login do [`gh`](https://cli.github.com) ou `GH_TOKEN`/`GITHUB_TOKEN`.
-- Para classificar: [Claude Code](https://claude.com/claude-code) instalado e logado com a sua conta. A classificação roda pelo `claude -p` e usa a sua assinatura (Pro ou Max), não créditos de API.
+- Para classificar: [Claude Code](https://claude.com/claude-code) logado com a sua conta (padrão, `claude -p`, assinatura Pro ou Max) ou [Codex CLI](https://github.com/openai/codex) logado com o ChatGPT (`--classifier codex`, `codex exec`). Nos dois casos usa a sua assinatura, não créditos de API.
 
 ## Uso
 
@@ -31,7 +31,8 @@ cd ~/codigo/meu-repo
 apontiq scan                          # últimos 6 meses do remote origin
 apontiq scan --since 90d --out diagnostico.md
 apontiq scan --repo dono/nome --max-prs 100 --model haiku
-apontiq scan --no-classify            # só o fechamento, sem chamar o Claude
+apontiq scan --classifier codex       # classifica pelo Codex em vez do Claude
+apontiq scan --no-classify            # só o fechamento, sem chamar o classificador
 ```
 
 Sem build, direto do código: `npm run dev -- scan --repo dono/nome`.
@@ -41,11 +42,12 @@ Sem build, direto do código: `npm run dev -- scan --repo dono/nome`.
 | `--repo <dono/nome>` | remote `origin` | Repositório analisado |
 | `--since <janela>` | `6m` | `90d`, `6w`, `6m` ou `AAAA-MM-DD` |
 | `--max-prs <n>` | todos | Limita os PRs lidos, dos mais novos para os mais antigos |
-| `--model <modelo>` | `sonnet` | Modelo do `claude -p` (`haiku`, `sonnet`, `opus`…) |
-| `--batch-size <n>` | `30` | Threads por chamada ao `claude -p` |
+| `--classifier <nome>` | `claude` | `claude` (`claude -p`) ou `codex` (`codex exec`) |
+| `--model <modelo>` | `sonnet` no claude; o do próprio codex no codex | Modelo do classificador (`haiku`, `sonnet`, `opus`… no Claude) |
+| `--batch-size <n>` | `30` | Threads por chamada ao classificador |
 | `--concurrency <n>` | `2` | Chamadas em paralelo |
 | `--reclassify` | — | Classifica de novo o que já está no cache |
-| `--no-classify` | — | Não chama o Claude; mostra só o fechamento |
+| `--no-classify` | — | Não chama o classificador; mostra só o fechamento |
 | `--json` | — | Relatório em JSON |
 | `--out <arquivo>` | stdout | Grava o relatório num arquivo |
 
@@ -75,7 +77,7 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 
 ```json
 {
-  "classifier": { "model": "sonnet" },
+  "classifier": { "provider": "claude", "model": "sonnet" },
   "graveThemes": ["n-mais-1"],
   "check": { "mode": "aviso" }
 }
@@ -83,16 +85,18 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 
 | Chave | Padrão | O que faz |
 |---|---|---|
-| `classifier.model` | `sonnet` | Modelo do `claude -p` |
+| `classifier.provider` | `claude` | `claude` ou `codex` |
+| `classifier.model` | `sonnet` no claude; o do próprio codex no codex | Modelo do classificador |
 | `graveThemes` | `[]` | Temas que este time também trata como graves, além dos da taxonomia |
 | `check.mode` | `aviso` | `aviso` ou `bloqueio`, para o check de fechamento |
 
 ## Privacidade e custo
 
 - **Nada é gravado no repositório analisado.** O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos e as classificações. Rodar de novo só classifica as threads novas.
-- **O texto dos comentários vai para a Anthropic pelo seu Claude Code**, como em qualquer uso do Claude Code. Para repositórios da empresa, confirme antes se isso é permitido.
+- **O texto dos comentários vai para a Anthropic pelo seu Claude Code** (ou para a OpenAI, com `--classifier codex`), como em qualquer uso dessas ferramentas. Para repositórios da empresa, confirme antes se isso é permitido.
 - **A chamada `claude -p` roda isolada.** Ela usa `--safe-mode` (sem CLAUDE.md, skills, hooks ou MCP) e `--tools ""`, a partir de um diretório temporário.
-- **A conta usada é sempre a assinatura.** O Apontiq tira `ANTHROPIC_API_KEY` do ambiente dessa chamada, para que ela não seja cobrada como uso de API.
+- **A chamada `codex exec` também roda isolada.** Ela usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.
+- **A conta usada é sempre a assinatura.** O Apontiq tira `ANTHROPIC_API_KEY` (e `OPENAI_API_KEY` e `CODEX_API_KEY`, no Codex) do ambiente dessa chamada, para que ela não seja cobrada como uso de API.
 
 ## Desenvolvimento
 
@@ -111,7 +115,7 @@ src/
   commands/                um módulo por comando (scan) + contexto e helpers comuns
   config.ts, git.ts        .apontiq.json e acesso ao git
   github/                  GraphQL (token, retry), PRs mergeados, PR aberto, remote origin
-  classify/                prompt + schema, adaptador claude -p, lotes, cache de classificação
+  classify/                prompt + schema, adaptadores claude -p e codex exec, fábrica, lotes, cache de classificação
   domain/                  tipos, taxonomia, regras de fechamento, janela de tempo
   report/                  agregados (fechamento, temas, priors por caminho) e markdown
   store/cache.ts           cache por repositório fora do repo
