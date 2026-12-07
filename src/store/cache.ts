@@ -12,6 +12,17 @@ export interface CachedClassification extends Classification {
 
 export type ClassificationCache = Record<string, CachedClassification>;
 
+/** One `apontiq preflight` execution, kept to measure later whether the predicted themes showed up. */
+export interface PreflightRun {
+  at: string;
+  /** null on a detached HEAD. */
+  branch: string | null;
+  headSha: string;
+  base: string;
+  themes: string[];
+  predictions: Array<{ theme: string; prefix: string }>;
+}
+
 /**
  * Per-repo cache outside the repository, so review data never lands in a commit.
  * `$XDG_CACHE_HOME/apontiq/<owner>/<name>`, defaulting to `~/.cache`.
@@ -39,6 +50,7 @@ async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
 export function createCache(dir: string) {
   const classificationsFile = join(dir, "classifications.json");
   const pullRequestsFile = join(dir, "pull-requests.json");
+  const preflightRunsFile = join(dir, "preflight-runs.json");
   return {
     dir,
     loadClassifications: () => readJson<ClassificationCache>(classificationsFile, {}),
@@ -49,6 +61,14 @@ export function createCache(dir: string) {
     async savePullRequests(prs: PullRequest[]) {
       await mkdir(dir, { recursive: true });
       await writeJsonAtomic(pullRequestsFile, prs);
+    },
+    /** null when no scan ever ran for this repository. */
+    loadPullRequests: () => readJson<PullRequest[] | null>(pullRequestsFile, null),
+    loadPreflightRuns: () => readJson<PreflightRun[]>(preflightRunsFile, []),
+    async appendPreflightRun(run: PreflightRun) {
+      const runs = await readJson<PreflightRun[]>(preflightRunsFile, []);
+      await mkdir(dir, { recursive: true });
+      await writeJsonAtomic(preflightRunsFile, [...runs, run]);
     },
   };
 }

@@ -12,7 +12,7 @@ O Apontiq não é mais um revisor de IA e não exige nenhuma entrada manual. O d
 
 ## Status
 
-Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Os próximos comandos são o fechamento de PR (`status`), o review previsto (`preflight`) e a resolução em lote (`resolve`).
+Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Em seguida, `apontiq preflight`, o review previsto para o diff local antes de abrir o PR. Os próximos comandos são o fechamento de PR (`status`) e a resolução em lote (`resolve`).
 
 ## Requisitos
 
@@ -69,7 +69,57 @@ Para referência de tempo: 80 PRs de um repositório público grande deram 289 t
 
 **Temas.** O tema de cada achado vem de uma taxonomia de 26 temas (`src/domain/taxonomy.ts`). O que não se encaixa vira um rótulo novo sugerido.
 
-**Review previsto por caminho.** Lista os temas que aparecem pelo menos 2× mais num diretório do que no repositório todo, por exemplo "em `db/migrate`, 64% das threads são sobre migration". O caminho precisa de pelo menos 10 threads, e o tema de pelo menos 3. É a base do futuro `apontiq preflight`.
+**Review previsto por caminho.** Lista os temas que aparecem pelo menos 2× mais num diretório do que no repositório todo, por exemplo "em `db/migrate`, 64% das threads são sobre migration". O caminho precisa de pelo menos 10 threads, e o tema de pelo menos 3. É a base do `apontiq preflight`.
+
+## Review previsto: `apontiq preflight`
+
+Antes de abrir o PR, o `preflight` lê os arquivos que a branch muda em relação à base e cruza os caminhos com o histórico de review do cache do `scan`. A saída é um brief escrito para o agente do dev (Claude Code, Codex): os temas que costumam ser apontados nesses caminhos, a probabilidade histórica de cada um, o que verificar e até dois comentários passados do mesmo caminho como exemplo (limpos, curtos e sem nome de autor).
+
+```bash
+apontiq scan --since 6m             # uma vez, para ter o cache com temas
+apontiq preflight                   # diff da branch atual contra a branch padrão do origin
+apontiq preflight --base develop --window 6m
+apontiq preflight --json            # para o agente ou uma automação
+```
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `--repo <dono/nome>` | remote `origin` | Repositório do cache usado |
+| `--base <ref>` | branch padrão do origin (`origin/HEAD`), ou `origin/main` | Base do diff: conta a partir do merge-base com ela |
+| `--window <janela>` | `90d` | Histórico considerado: `90d`, `6w`, `6m` ou `AAAA-MM-DD` |
+| `--json` | — | Brief em JSON |
+
+Como funciona:
+
+- **Diff:** arquivos mudados entre o merge-base com a base e a árvore de trabalho, incluindo mudanças não commitadas e arquivos novos não ignorados. Os caminhos são cortados em prefixos de até 3 diretórios, como no relatório do scan.
+- **Previsão:** um tema entra quando aparece pelo menos 2× mais no prefixo do que no repositório todo (lift), com pelo menos 3 threads do tema no prefixo e 10 no prefixo, contando só os PRs mergeados na janela. A probabilidade histórica é a fatia das threads do prefixo que tiveram aquele tema.
+- **Sem rede e sem LLM:** só lê o git local e o cache. Sem cache do scan, o comando sai com erro e manda rodar `apontiq scan` primeiro. Quando nenhum tema passa do corte, o brief diz isso em uma linha.
+- **Registro:** cada execução grava branch, head SHA, base, temas previstos e horário em `preflight-runs.json`, no cache do repositório (fora do repositório analisado). É o que vai permitir medir se os temas previstos caíram no review.
+
+Exemplo de saída:
+
+```markdown
+# Review previsto: feat/indice-email
+
+Brief do Apontiq para o agente que vai abrir o PR de `feat/indice-email` em acme/api (base `origin/main`, 3 arquivo(s) no diff).
+
+Histórico usado: 42 PRs mergeados desde 08/09/2026, 310 threads classificadas.
+
+Os caminhos que este diff toca costumam receber os temas de review abaixo. Antes de abrir o PR, verifique cada um no diff e corrija o que encontrar. Um tema previsto não é um defeito confirmado: se ele não se aplica a este diff, siga em frente sem mudar nada.
+
+## 1. `migration-schema` em `db/migrate`
+
+- **Probabilidade histórica:** 60% das threads em `db/migrate` (12 de 20), 7,5× a média do repositório.
+- **O que verificar:** migration perigosa (lock em tabela grande, alteração não instantânea), schema editado à mão, índice faltando.
+- **Arquivos do diff:** `db/migrate/20261201_add_email_index.rb`
+- **Comentários passados nesse caminho:**
+
+  > Esse índice em `users` sem `algorithm: :concurrently` trava a tabela durante o deploy.
+
+  > A coluna nova com default em tabela grande reescreve a tabela inteira; separe em duas migrations.
+```
+
+O `--json` traz os mesmos dados, com estas chaves estáveis: `repo`, `branch`, `headSha`, `base`, `mergeBase`, `since`, `until`, `history`, `cut`, `files` e `predictions` (cada uma com `theme`, `description`, `grave`, `prefix`, `files`, `share`, `lift`, `threads`, `prefixThreads`, `examples` e `rules`). O campo `rules` fica vazio por enquanto: é o lugar das regras do time ligadas ao tema.
 
 ## Configuração
 
@@ -79,7 +129,8 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 {
   "classifier": { "provider": "claude", "model": "sonnet" },
   "graveThemes": ["n-mais-1"],
-  "check": { "mode": "aviso" }
+  "check": { "mode": "aviso" },
+  "preflight": { "window": "90d", "minLift": 2, "minSupport": 3 }
 }
 ```
 
@@ -89,10 +140,13 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 | `classifier.model` | `sonnet` no claude; o do próprio codex no codex | Modelo do classificador |
 | `graveThemes` | `[]` | Temas que este time também trata como graves, além dos da taxonomia |
 | `check.mode` | `aviso` | `aviso` ou `bloqueio`, para o check de fechamento |
+| `preflight.window` | `90d` | Janela do histórico do `preflight` (a flag `--window` tem precedência) |
+| `preflight.minLift` | `2` | Lift mínimo para um tema entrar no review previsto |
+| `preflight.minSupport` | `3` | Mínimo de threads do tema no caminho |
 
 ## Privacidade e custo
 
-- **Nada é gravado no repositório analisado.** O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos e as classificações. Rodar de novo só classifica as threads novas.
+- **Nada é gravado no repositório analisado.** O cache fica em `~/.cache/apontiq/<dono>/<nome>`, ou em `$XDG_CACHE_HOME`, ou em `APONTIQ_CACHE_DIR`. Lá ficam os PRs lidos, as classificações e o registro das execuções do `preflight`. Rodar de novo só classifica as threads novas.
 - **O texto dos comentários vai para a Anthropic pelo seu Claude Code** (ou para a OpenAI, com `--classifier codex`), como em qualquer uso dessas ferramentas. Para repositórios da empresa, confirme antes se isso é permitido.
 - **A chamada `claude -p` roda isolada.** Ela usa `--safe-mode` (sem CLAUDE.md, skills, hooks ou MCP) e `--tools ""`, a partir de um diretório temporário.
 - **A chamada `codex exec` também roda isolada.** Ela usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.
@@ -112,12 +166,12 @@ Não há dependências de runtime; `typescript` e `@types/node` são só de dese
 ```
 src/
   cli.ts, main.ts          entrada e registro de comandos
-  commands/                um módulo por comando (scan) + contexto e helpers comuns
+  commands/                um módulo por comando (scan, preflight) + contexto e helpers comuns
   config.ts, git.ts        .apontiq.json e acesso ao git
   github/                  GraphQL (token, retry), PRs mergeados, PR aberto, remote origin
   classify/                prompt + schema, adaptadores claude -p e codex exec, fábrica, lotes, cache de classificação
-  domain/                  tipos, taxonomia, regras de fechamento, janela de tempo
-  report/                  agregados (fechamento, temas, priors por caminho) e markdown
+  domain/                  tipos, taxonomia, regras de fechamento, janela de tempo, priors por caminho, review previsto
+  report/                  agregados (fechamento, temas) e markdown do relatório e do brief
   store/cache.ts           cache por repositório fora do repo
 test/                      um arquivo por área, com fakes de GitHub e do classificador
 ```

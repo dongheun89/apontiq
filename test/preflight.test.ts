@@ -1,0 +1,282 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import type { CommandContext } from "../src/commands/command.ts";
+import { runPreflight } from "../src/commands/preflight.ts";
+import { main } from "../src/main.ts";
+import { cleanComment, predictReview, type PreflightThread } from "../src/domain/preflight.ts";
+import { DEFAULT_PRIOR_OPTIONS } from "../src/domain/priors.ts";
+import { TAXONOMY_VERSION } from "../src/domain/taxonomy.ts";
+import type { PullRequest } from "../src/domain/types.ts";
+import type { Git } from "../src/git.ts";
+import { renderBrief } from "../src/report/brief.ts";
+import { createCache, type Cache, type ClassificationCache } from "../src/store/cache.ts";
+import { comment, pullRequest, thread } from "./fixtures.ts";
+
+function opening(path: string, theme: string | null, body = "comentário", createdAt = "2026-11-01T00:00:00Z"): PreflightThread {
+  return { path, theme, body, createdAt };
+}
+
+const history: PreflightThread[] = [
+  ...Array.from({ length: 6 }, (_, i) => opening("db/migrate/a.rb", "migration-schema", `migration ${i}`, `2026-11-0${i + 1}T00:00:00Z`)),
+  ...Array.from({ length: 4 }, () => opening("db/migrate/a.rb", "nomeacao-estilo")),
+  ...Array.from({ length: 8 }, () => opening("app/graphql/mutations/x.rb", "autorizacao-tenant", "falta checar o tenant")),
+  ...Array.from({ length: 2 }, () => opening("app/graphql/mutations/x.rb", "nomeacao-estilo")),
+  ...Array.from({ length: 30 }, () => opening("app/models/a.rb", "nomeacao-estilo")),
+];
+
+describe("predictReview", () => {
+  it("predicts only the over-represented themes of the touched prefixes", () => {
+    const predictions = predictReview(history, ["db/migrate/2026_add_index.rb", "README.md"], DEFAULT_PRIOR_OPTIONS);
+    assert.equal(predictions.length, 1);
+    const [migration] = predictions;
+    assert.equal(migration!.theme, "migration-schema");
+    assert.equal(migration!.prefix, "db/migrate");
+    assert.deepEqual(migration!.files, ["db/migrate/2026_add_index.rb"]);
+    assert.equal(migration!.threads, 6);
+    assert.equal(migration!.prefixThreads, 10);
+    assert.equal(migration!.share, 0.6);
+    assert.equal(migration!.lift, 0.6 / (6 / 50));
+    assert.match(migration!.description, /migration perigosa/);
+    assert.equal(migration!.grave, false);
+    assert.deepEqual(migration!.rules, []);
+  });
+
+  it("picks the two newest openings of that path and theme as examples", () => {
+    const [migration] = predictReview(history, ["db/migrate/x.rb"], DEFAULT_PRIOR_OPTIONS);
+    assert.deepEqual(migration!.examples, ["migration 5", "migration 4"]);
+  });
+
+  it("orders by share and skips repeated examples", () => {
+    const predictions = predictReview(history, ["db/migrate/x.rb", "app/graphql/mutations/y.rb"], DEFAULT_PRIOR_OPTIONS);
+    assert.deepEqual(predictions.map((p) => p.theme), ["autorizacao-tenant", "migration-schema"]);
+    assert.equal(predictions[0]!.grave, true);
+    assert.deepEqual(predictions[0]!.examples, ["falta checar o tenant"]);
+  });
+
+  it("honors the lift and support cut", () => {
+    assert.equal(predictReview(history, ["db/migrate/x.rb"], { ...DEFAULT_PRIOR_OPTIONS, minThemeThreads: 7 }).length, 0);
+    assert.equal(predictReview(history, ["db/migrate/x.rb"], { ...DEFAULT_PRIOR_OPTIONS, minLift: 6 }).length, 0);
+  });
+
+  it("predicts nothing without classified history", () => {
+    assert.deepEqual(predictReview([opening("db/migrate/a.rb", null)], ["db/migrate/x.rb"], DEFAULT_PRIOR_OPTIONS), []);
+  });
+});
+
+describe("cleanComment", () => {
+  it("drops markup, collapsed sections and code, and keeps the prose", () => {
+    const body = [
+      "_⚠️ Potential issue_ | _🟠 Major_",
+      "",
+      "**Índice sem `algorithm: :concurrently`** trava a [tabela](https://x.y/z).",
+      "<!-- fingerprinting:abc -->",
+      "<details><summary>Prompt</summary>\n\nlonga explicação\n</details>",
+      "```ruby\nadd_index :users, :email\n```",
+      "![img](https://x.y/i.png) cc @bruno",
+    ].join("\n");
+    assert.equal(cleanComment(body), "⚠️ Potential issue | 🟠 Major Índice sem `algorithm: :concurrently` trava a tabela. cc @…");
+  });
+
+  it("truncates at a word boundary", () => {
+    const cleaned = cleanComment("palavra ".repeat(100), 40);
+    assert.ok(cleaned.length <= 41);
+    assert.ok(cleaned.endsWith("palavra…"));
+  });
+});
+
+const NOW = new Date("2026-12-07T00:00:00Z");
+const HEAD = "f00dbabe00000000000000000000000000000001";
+const OPTIONS = { repo: { owner: "acme", name: "api" }, since: new Date("2026-09-08T00:00:00Z"), now: NOW, prior: DEFAULT_PRIOR_OPTIONS };
+
+function fakeGit(answers: Record<string, string | Error>, calls: string[] = []): Git {
+  return async (args) => {
+    const key = args.join(" ");
+    calls.push(key);
+    const answer = answers[key];
+    if (answer === undefined) throw new Error(`git ${key}: unexpected`);
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+}
+
+const GIT = {
+  "rev-parse --show-toplevel": "/work/api",
+  "symbolic-ref --short refs/remotes/origin/HEAD": "origin/trunk",
+  "merge-base origin/trunk HEAD": "base0000",
+  "diff --name-only base0000": "db/migrate/2026_add_index.rb\nREADME.md",
+  "ls-files --others --exclude-standard": "db/migrate/2026_new.rb",
+  "rev-parse --abbrev-ref HEAD": "feat-index",
+  "rev-parse HEAD": HEAD,
+};
+
+/** Ten db/migrate threads in the window (six of them migration-schema), a wider repo, and older noise. */
+function seededHistory(): { prs: PullRequest[]; classifications: ClassificationCache } {
+  const classifications: ClassificationCache = {};
+  const classify = (t: ReturnType<typeof thread>, theme: string) => {
+    classifications[t.id] = { theme, newLabel: null, verdict: "sem_resposta", classifier: "fake", taxonomyVersion: TAXONOMY_VERSION, classifiedAt: "2026-12-01T00:00:00Z" };
+    return t;
+  };
+  const migration = Array.from({ length: 6 }, (_, i) =>
+    classify(thread([comment("bruno", `**Índice** sem concurrently ${i}`, { createdAt: `2026-11-0${i + 1}T00:00:00Z` })], { path: "db/migrate/a.rb" }), "migration-schema"),
+  );
+  const style = Array.from({ length: 4 }, () => classify(thread([comment("bruno", "nome")], { path: "db/migrate/a.rb" }), "nomeacao-estilo"));
+  const models = Array.from({ length: 30 }, () => classify(thread([comment("bruno", "nome")], { path: "app/models/a.rb" }), "nomeacao-estilo"));
+  const old = Array.from({ length: 20 }, () => classify(thread([comment("bruno", "antigo")], { path: "db/migrate/a.rb" }), "migration-schema"));
+  return {
+    prs: [
+      pullRequest(3, [...migration, ...style], { mergedAt: "2026-11-20T00:00:00Z" }),
+      pullRequest(2, models, { mergedAt: "2026-11-10T00:00:00Z" }),
+      pullRequest(1, old, { createdAt: "2026-06-01T00:00:00Z", mergedAt: "2026-06-02T00:00:00Z" }),
+    ],
+    classifications,
+  };
+}
+
+async function withCache(fn: (dir: string, cache: Cache) => Promise<void>) {
+  const dir = await mkdtemp(join(tmpdir(), "apontiq-preflight-"));
+  try {
+    await fn(dir, createCache(dir));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+describe("runPreflight", () => {
+  it("predicts the themes of the diff against the origin default branch and records the run", async () => {
+    await withCache(async (dir, cache) => {
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+
+      const brief = await runPreflight(OPTIONS, { git: fakeGit(GIT), cwd: "/work/api/db", cache });
+
+      assert.equal(brief.base, "origin/trunk");
+      assert.equal(brief.branch, "feat-index");
+      assert.equal(brief.headSha, HEAD);
+      assert.deepEqual(brief.files, ["README.md", "db/migrate/2026_add_index.rb", "db/migrate/2026_new.rb"]);
+      assert.deepEqual(brief.history, { pullRequests: 2, threads: 40, classified: 40 });
+      assert.deepEqual(brief.predictions.map((p) => [p.theme, p.prefix, p.threads, p.prefixThreads]), [["migration-schema", "db/migrate", 6, 10]]);
+      assert.deepEqual(brief.predictions[0]!.files, ["db/migrate/2026_add_index.rb", "db/migrate/2026_new.rb"]);
+      assert.deepEqual(brief.predictions[0]!.examples, ["Índice sem concurrently 5", "Índice sem concurrently 4"]);
+
+      const runs = JSON.parse(await readFile(join(dir, "preflight-runs.json"), "utf8"));
+      assert.deepEqual(runs, [
+        { at: NOW.toISOString(), branch: "feat-index", headSha: HEAD, base: "origin/trunk", themes: ["migration-schema"], predictions: [{ theme: "migration-schema", prefix: "db/migrate" }] },
+      ]);
+
+      await runPreflight(OPTIONS, { git: fakeGit(GIT), cwd: "/work/api", cache });
+      assert.equal((await cache.loadPreflightRuns()).length, 2, "every run is recorded");
+    });
+  });
+
+  it("falls back to origin/main and honors --base", async () => {
+    await withCache(async (_dir, cache) => {
+      await cache.savePullRequests([]);
+      const noHead = { ...GIT, "symbolic-ref --short refs/remotes/origin/HEAD": new Error("not a symbolic ref"), "merge-base origin/main HEAD": "base0000" };
+      assert.equal((await runPreflight(OPTIONS, { git: fakeGit(noHead), cwd: "/work/api", cache })).base, "origin/main");
+
+      const custom = { ...GIT, "merge-base develop HEAD": "base0000" };
+      assert.equal((await runPreflight({ ...OPTIONS, base: "develop" }, { git: fakeGit(custom), cwd: "/work/api", cache })).base, "develop");
+
+      const missing = { ...GIT, "merge-base origin/trunk HEAD": new Error("bad ref") };
+      await assert.rejects(runPreflight(OPTIONS, { git: fakeGit(missing), cwd: "/work/api", cache }), /merge-base com origin\/trunk.*--base/);
+    });
+  });
+
+  it("records a detached HEAD without a branch", async () => {
+    await withCache(async (_dir, cache) => {
+      await cache.savePullRequests([]);
+      const detached = { ...GIT, "rev-parse --abbrev-ref HEAD": "HEAD" };
+      assert.equal((await runPreflight(OPTIONS, { git: fakeGit(detached), cwd: "/work/api", cache })).branch, null);
+      assert.equal((await cache.loadPreflightRuns())[0]!.branch, null);
+    });
+  });
+
+  it("renders a brief addressed to the agent", async () => {
+    await withCache(async (_dir, cache) => {
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+      const brief = await runPreflight(OPTIONS, { git: fakeGit(GIT), cwd: "/work/api", cache });
+      const markdown = renderBrief(brief);
+      assert.match(markdown, /^# Review previsto: feat-index\n/);
+      assert.match(markdown, /Antes de abrir o PR, verifique/);
+      assert.match(markdown, /## 1\. `migration-schema` em `db\/migrate`/);
+      assert.match(markdown, /60% das threads em `db\/migrate` \(6 de 10\), 4× a média do repositório/);
+      assert.match(markdown, /\*\*O que verificar:\*\* migration perigosa/);
+      assert.match(markdown, /> Índice sem concurrently 5\n/);
+      assert.doesNotMatch(markdown, /bruno/, "no author names");
+      assert.doesNotMatch(markdown, /Regras do time/, "rules only show up once they exist");
+
+      const withRules = { ...brief, predictions: [{ ...brief.predictions[0]!, rules: ["Índices em tabela grande usam algorithm: :concurrently."] }] };
+      assert.match(renderBrief(withRules), /\*\*Regras do time:\*\*\n  - Índices em tabela grande/);
+    });
+  });
+
+  it("says plainly when nothing is predicted", async () => {
+    await withCache(async (_dir, cache) => {
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+      const elsewhere = { ...GIT, "diff --name-only base0000": "app/models/a.rb", "ls-files --others --exclude-standard": "" };
+      const none = renderBrief(await runPreflight(OPTIONS, { git: fakeGit(elsewhere), cwd: "/work/api", cache }));
+      assert.match(none, /Nenhum tema passa do corte \(lift ≥ 2 e pelo menos 3 threads\)/);
+
+      const empty = { ...GIT, "diff --name-only base0000": "", "ls-files --others --exclude-standard": "" };
+      assert.match(renderBrief(await runPreflight(OPTIONS, { git: fakeGit(empty), cwd: "/work/api", cache })), /O diff contra `origin\/trunk` está vazio/);
+
+      await cache.saveClassifications({});
+      assert.match(renderBrief(await runPreflight(OPTIONS, { git: fakeGit(GIT), cwd: "/work/api", cache })), /não tem threads classificadas/);
+    });
+  });
+
+  it("runs from the CLI with --json, offline, and exits non-zero without a cache", async () => {
+    const base = await mkdtemp(join(tmpdir(), "apontiq-preflight-cli-"));
+    try {
+      const out: string[] = [];
+      const logs: string[] = [];
+      const context: CommandContext = {
+        cwd: "/work/api",
+        env: { APONTIQ_CACHE_DIR: base },
+        now: () => NOW,
+        stdout: (text) => out.push(text),
+        log: (line) => logs.push(line),
+        git: fakeGit(GIT),
+        graphql: async () => {
+          throw new Error("preflight must not touch GitHub");
+        },
+      };
+
+      assert.equal(await main(["preflight", "--repo", "acme/api"], context), 1);
+      assert.match(logs.join("\n"), /Não há cache do scan para acme\/api\. Rode `apontiq scan --repo acme\/api` primeiro\./);
+      assert.equal(await main(["preflight", "--repo", "acme/api", "--window", "ontem"], context), 1);
+      assert.match(logs.join("\n"), /--window inválido/);
+
+      const cache = createCache(join(base, "acme", "api"));
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+      assert.equal(await main(["preflight", "--repo", "acme/api", "--json"], context), 0);
+      const brief = JSON.parse(out.join(""));
+      assert.deepEqual(Object.keys(brief), ["repo", "branch", "headSha", "base", "mergeBase", "since", "until", "history", "cut", "files", "predictions"]);
+      assert.equal(brief.since, "2026-09-08T00:00:00.000Z", "90 days by default");
+      assert.deepEqual(brief.cut, { minLift: 2, minSupport: 3, minPrefixThreads: 10 });
+      assert.deepEqual(Object.keys(brief.predictions[0]), ["theme", "description", "grave", "prefix", "files", "share", "lift", "threads", "prefixThreads", "examples", "rules"]);
+
+      out.length = 0;
+      assert.equal(await main(["preflight", "--repo", "acme/api", "--window", "7d"], context), 0);
+      assert.match(out.join(""), /Histórico usado: 0 PRs mergeados desde 30\/11\/2026/);
+    } finally {
+      await rm(base, { recursive: true, force: true });
+    }
+  });
+
+  it("asks for a scan when there is no cache", async () => {
+    await withCache(async (_dir, cache) => {
+      await assert.rejects(runPreflight(OPTIONS, { git: fakeGit(GIT), cwd: "/work/api", cache }), /Rode `apontiq scan --repo acme\/api` primeiro/);
+    });
+  });
+});

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CLASSIFIER_PROVIDERS, isClassifierProvider, type ClassifierProvider } from "./classify/factory.ts";
+import { parseSince } from "./domain/since.ts";
 import { OTHER_THEME, THEME_SLUGS } from "./domain/taxonomy.ts";
 
 export type CheckMode = "aviso" | "bloqueio";
@@ -11,6 +12,8 @@ export interface ApontiqConfig {
   /** Seed themes treated as grave on top of the taxonomy's own grave list. */
   graveThemes: string[];
   check: { mode: CheckMode };
+  /** History window and cut for the themes `apontiq preflight` predicts. */
+  preflight: { window: string; minLift: number; minSupport: number };
 }
 
 export const CONFIG_FILE = ".apontiq.json";
@@ -19,6 +22,7 @@ export const DEFAULT_CONFIG: ApontiqConfig = {
   classifier: { provider: "claude" },
   graveThemes: [],
   check: { mode: "aviso" },
+  preflight: { window: "90d", minLift: 2, minSupport: 3 },
 };
 
 export class ConfigError extends Error {
@@ -29,11 +33,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isWindow(value: string): boolean {
+  try {
+    parseSince(value, new Date());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Validates a parsed `.apontiq.json`; missing keys fall back to the defaults. */
 export function parseConfig(raw: unknown): ApontiqConfig {
   if (!isRecord(raw)) throw new ConfigError(`${CONFIG_FILE} precisa ser um objeto JSON.`);
   const errors: string[] = [];
-  const known = new Set(["classifier", "graveThemes", "check"]);
+  const known = new Set(["classifier", "graveThemes", "check", "preflight"]);
   for (const key of Object.keys(raw)) {
     if (!known.has(key)) errors.push(`chave desconhecida "${key}"`);
   }
@@ -70,6 +83,25 @@ export function parseConfig(raw: unknown): ApontiqConfig {
     else if (raw.check.mode !== undefined) {
       if (raw.check.mode !== "aviso" && raw.check.mode !== "bloqueio") errors.push('"check.mode" precisa ser "aviso" ou "bloqueio"');
       else config.check.mode = raw.check.mode;
+    }
+  }
+
+  if (raw.preflight !== undefined) {
+    const preflight = raw.preflight;
+    if (!isRecord(preflight)) errors.push('"preflight" precisa ser um objeto');
+    else {
+      if (preflight.window !== undefined) {
+        if (typeof preflight.window === "string" && isWindow(preflight.window)) config.preflight.window = preflight.window;
+        else errors.push('"preflight.window" inválido: use 90d, 6w, 6m ou AAAA-MM-DD');
+      }
+      if (preflight.minLift !== undefined) {
+        if (typeof preflight.minLift === "number" && Number.isFinite(preflight.minLift) && preflight.minLift > 0) config.preflight.minLift = preflight.minLift;
+        else errors.push('"preflight.minLift" precisa ser um número positivo');
+      }
+      if (preflight.minSupport !== undefined) {
+        if (Number.isInteger(preflight.minSupport) && (preflight.minSupport as number) >= 1) config.preflight.minSupport = preflight.minSupport as number;
+        else errors.push('"preflight.minSupport" precisa ser um inteiro positivo');
+      }
     }
   }
 

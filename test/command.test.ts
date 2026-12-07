@@ -41,7 +41,14 @@ describe("parseConfig / loadConfig", () => {
       assert.equal(file, "/repo/.apontiq.json");
       return JSON.stringify({ classifier: { provider: "codex", model: "gpt-5" }, graveThemes: ["n-mais-1"], check: { mode: "bloqueio" } });
     });
-    assert.deepEqual(config, { classifier: { provider: "codex", model: "gpt-5" }, graveThemes: ["n-mais-1"], check: { mode: "bloqueio" } });
+    assert.deepEqual(config, {
+      classifier: { provider: "codex", model: "gpt-5" },
+      graveThemes: ["n-mais-1"],
+      check: { mode: "bloqueio" },
+      preflight: { window: "90d", minLift: 2, minSupport: 3 },
+    });
+    assert.deepEqual(parseConfig({ preflight: { window: "30d", minLift: 1.5, minSupport: 5 } }).preflight, { window: "30d", minLift: 1.5, minSupport: 5 });
+    assert.deepEqual(parseConfig({ preflight: { minLift: 3 } }).preflight, { window: "90d", minLift: 3, minSupport: 3 });
   });
 
   it("defaults to claude with no model, so codex can use its own default", () => {
@@ -51,13 +58,23 @@ describe("parseConfig / loadConfig", () => {
 
   it("explains every problem at once, in pt-BR", async () => {
     assert.throws(
-      () => parseConfig({ classifier: { provider: "gemini", model: 3 }, graveThemes: ["inventado"], check: { mode: "talvez" }, extra: true }),
+      () =>
+        parseConfig({
+          classifier: { provider: "gemini", model: 3 },
+          graveThemes: ["inventado"],
+          check: { mode: "talvez" },
+          preflight: { window: "ontem", minLift: 0, minSupport: 1.5 },
+          extra: true,
+        }),
       (error: Error) =>
         /chave desconhecida "extra"/.test(error.message) &&
         /"classifier.provider" precisa ser "claude" ou "codex"/.test(error.message) &&
         /"classifier.model" precisa ser um texto/.test(error.message) &&
         /tema desconhecido em "graveThemes": "inventado"/.test(error.message) &&
-        /"check.mode" precisa ser "aviso" ou "bloqueio"/.test(error.message),
+        /"check.mode" precisa ser "aviso" ou "bloqueio"/.test(error.message) &&
+        /"preflight.window" inválido/.test(error.message) &&
+        /"preflight.minLift" precisa ser um número positivo/.test(error.message) &&
+        /"preflight.minSupport" precisa ser um inteiro positivo/.test(error.message),
     );
     await assert.rejects(loadConfig("/repo", async () => "{oops"), /não é um JSON válido/);
   });

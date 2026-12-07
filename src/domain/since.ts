@@ -2,7 +2,7 @@ const RELATIVE = /^(\d+)([dwm])$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Parses `90d`, `6w`, `6m` or `YYYY-MM-DD` into the start of the window. */
-export function parseSince(value: string, now: Date): Date {
+export function parseSince(value: string, now: Date, flag: string = "--since"): Date {
   const relative = RELATIVE.exec(value);
   if (relative) {
     const amount = Number(relative[1]);
@@ -16,5 +16,5 @@ export function parseSince(value: string, now: Date): Date {
     const date = new Date(`${value}T00:00:00Z`);
     if (!Number.isNaN(date.getTime())) return date;
   }
-  throw new Error(`--since inválido: "${value}". Use 90d, 6w, 6m ou AAAA-MM-DD.`);
+  throw new Error(`${flag} inválido: "${value}". Use 90d, 6w, 6m ou AAAA-MM-DD.`);
 }
