@@ -12,7 +12,7 @@ O Apontiq não é mais um revisor de IA e não exige nenhuma entrada manual. O d
 
 ## Status
 
-Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Em seguida, `apontiq preflight`, o review previsto para o diff local antes de abrir o PR. Em andamento (M2): `apontiq status`, a lista de achados de um PR. O próximo comando é a resolução em lote (`resolve`).
+Primeira fase (M1): `apontiq scan`, o diagnóstico de review de um repositório. Em seguida, `apontiq preflight`, o review previsto para o diff local antes de abrir o PR. Em andamento (M2): `apontiq status`, a lista de achados de um PR. `apontiq reply` registra a decisão na thread. O próximo comando é a resolução em lote (`resolve`).
 
 ## Requisitos
 
@@ -84,6 +84,29 @@ https://github.com/dono/nome/pull/1 · aberto · de ana
 7 achados: 3 pendentes (1 grave) · 1 corrigido · 1 recusado · 1 resolvido sem registro · 1 alterado sem registro · 1 grupo de duplicatas
 
 Temas por claude-code:haiku.
+
+
+## Registrar a decisão: `apontiq reply`
+
+Responde na thread de um achado com a sua conta, no formato que o `status` reconhece ([ADR-0005](docs/adr/0005-fechamento-mecanico-primeiro.md)). Nunca resolve a thread.
+
+```bash
+apontiq reply 94181a2 --sha 3f9c2ab                 # "Corrigido em 3f9c2ab."
+apontiq reply 94181a2 --refuse "fora do escopo"     # "Não vou aplicar: fora do escopo"
+apontiq reply 94181a2 --sha 3f9c2ab --dry-run       # mostra sem publicar
+```
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `<id>` | — | Id de 7 caracteres que o `status` mostra, ou o id completo da thread |
+| `--sha <sha>` | — | Commit do PR que corrige o achado (7 a 40 caracteres) |
+| `--refuse <motivo>` | — | Por que você não vai aplicar. Exatamente um entre `--sha` e `--refuse` |
+| `--message <texto>` | — | Texto extra depois da frase padrão |
+| `--pr <n>` | PR aberto da branch atual | Número do PR |
+| `--repo <dono/nome>` | remote `origin` | Repositório |
+| `--dry-run` | — | Mostra a resposta e o alvo sem publicar |
+
+O `--sha` precisa ser um commit do PR; se ainda não foi enviado, o comando pede `git push`. Id desconhecido ou ambíguo dá erro apontando para `apontiq status`. No sucesso, imprime o link da resposta.
 
 ## Pendentes (3)
 
