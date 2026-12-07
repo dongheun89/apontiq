@@ -40,7 +40,7 @@ export function createRest(
         continue;
       }
       if (response.status === 401) throw new GitHubError("Token do GitHub inválido ou expirado (401).");
-      if (!response.ok) throw new GitHubError(`GitHub respondeu ${response.status}: ${await response.text()}`);
+      if (!response.ok) throw new GitHubError(`GitHub respondeu ${response.status}: ${await response.text()}`, response.status);
       return (await response.json()) as T;
     }
     throw lastError ?? new GitHubError("Falha ao consultar o GitHub.");

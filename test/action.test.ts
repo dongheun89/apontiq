@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { runAction, type ActionDeps } from "../src/action/run.ts";
+import { GitHubError } from "../src/github/graphql.ts";
 
-const SAME_REPO_EVENT = { pull_request: { number: 7, head: { repo: { full_name: "acme/api" } } } };
-const FORK_EVENT = { pull_request: { number: 7, head: { repo: { full_name: "someone/api" } } } };
+const SAME_REPO_EVENT = { pull_request: { number: 7, head: { repo: { full_name: "acme/api" } }, base: { sha: "b45e5ha0000" } } };
+const FORK_EVENT = { pull_request: { number: 7, head: { repo: { full_name: "someone/api" } }, base: { sha: "b45e5ha0000" } } };
 
-function harness(event: unknown = SAME_REPO_EVENT) {
+const CONFIG_PATH = "/tmp/runner/apontiq-config.json";
+
+/** `baseConfig`: text of .apontiq.json at the base commit; null answers 404 like the API does. */
+function harness(event: unknown = SAME_REPO_EVENT, baseConfig: string | null = null) {
   const calls: string[][] = [];
   const logs: string[] = [];
+  const written = new Map<string, string>();
+  const requests: string[] = [];
   const deps: ActionDeps = {
     run: async (argv) => {
       calls.push(argv);
@@ -15,25 +21,34 @@ function harness(event: unknown = SAME_REPO_EVENT) {
     },
     readEvent: async () => event,
     log: (line) => logs.push(line),
+    writeFile: async (path, text) => {
+      written.set(path, text);
+    },
+    rest: (async (_method: string, path: string) => {
+      requests.push(path);
+      if (path.startsWith("/repos/acme/api/pulls/")) return { base: { sha: "f3tch3d0000" } };
+      if (baseConfig === null) throw new GitHubError("GitHub respondeu 404: Not Found", 404);
+      return { type: "file", encoding: "base64", content: Buffer.from(baseConfig).toString("base64") };
+    }) as ActionDeps["rest"],
   };
-  return { calls, logs, deps };
+  return { calls, logs, deps, written, requests };
 }
 
-const BASE_ENV = { GITHUB_REPOSITORY: "acme/api", GITHUB_EVENT_PATH: "/event.json", INPUT_MODEL: "haiku", INPUT_PULL_REQUEST: "7" };
+const BASE_ENV = { GITHUB_REPOSITORY: "acme/api", GITHUB_EVENT_PATH: "/event.json", INPUT_MODEL: "haiku", INPUT_PULL_REQUEST: "7", RUNNER_TEMP: "/tmp/runner" };
 
 describe("runAction", () => {
   it("classifies with the subscription token and posts the status", async () => {
     const { calls, deps } = harness();
     const code = await runAction({ ...BASE_ENV, CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-x" }, deps);
     assert.equal(code, 0);
-    assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--post", "--classifier", "claude", "--model", "haiku"]]);
+    assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--classifier", "claude", "--model", "haiku"]]);
   });
 
   it("falls back to --no-classify and says graves are not detected when the token is absent or blank", async () => {
     for (const token of [undefined, "", "  "]) {
       const { calls, logs, deps } = harness();
       await runAction({ ...BASE_ENV, CLAUDE_CODE_OAUTH_TOKEN: token }, deps);
-      assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--post", "--no-classify"]]);
+      assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--no-classify"]]);
       assert.match(logs.join("\n"), /graves não são detectados sem classificação/);
     }
   });
@@ -68,7 +83,7 @@ describe("runAction", () => {
     const { calls, logs, deps } = harness(FORK_EVENT);
     const code = await runAction({ ...BASE_ENV, CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-x" }, deps);
     assert.equal(code, 0);
-    assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--no-classify"]]);
+    assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--no-classify"]]);
     assert.match(logs.join("\n"), /fork/);
   });
 
@@ -84,12 +99,62 @@ describe("runAction", () => {
       throw new Error("ENOENT");
     };
     await runAction({ ...BASE_ENV, GITHUB_EVENT_PATH: undefined, CLAUDE_CODE_OAUTH_TOKEN: "t" }, deps);
-    assert.deepEqual(calls[0], ["status", "7", "--repo", "acme/api", "--post", "--classifier", "claude", "--model", "haiku"]);
+    assert.deepEqual(calls[0], ["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--classifier", "claude", "--model", "haiku"]);
   });
 
   it("propagates the exit code of the status command", async () => {
     const { deps } = harness();
     deps.run = async () => 1;
     assert.equal(await runAction({ ...BASE_ENV }, deps), 1);
+  });
+
+  describe("team config from the base branch", () => {
+    it("reads .apontiq.json at the base sha of the event through the API and hands it to status as a file", async () => {
+      const text = JSON.stringify({ graveThemes: ["n-mais-1"], check: { mode: "bloqueio" } });
+      const { calls, logs, deps, written, requests } = harness(SAME_REPO_EVENT, text);
+      assert.equal(await runAction({ ...BASE_ENV }, deps), 0);
+      assert.deepEqual(requests, ["/repos/acme/api/contents/.apontiq.json?ref=b45e5ha0000"]);
+      assert.equal(written.get(CONFIG_PATH), text);
+      assert.ok(calls[0]!.join(" ").includes(`--config-file ${CONFIG_PATH}`));
+      assert.match(logs.join("\n"), /\.apontiq\.json lido da branch base \(b45e5ha\).*não do código do PR/);
+    });
+
+    it("without the file on the base, says so, uses the defaults and still pins status away from any local file", async () => {
+      const { calls, logs, deps, written } = harness();
+      assert.equal(await runAction({ ...BASE_ENV }, deps), 0);
+      assert.match(logs.join("\n"), /sem \.apontiq\.json na branch base.*padrões/);
+      assert.equal(written.get(CONFIG_PATH), "{}");
+      assert.ok(calls[0]!.includes("--config-file"));
+    });
+
+    it("fails with a clear error and does not run status when the base file is not valid JSON", async () => {
+      const { calls, logs, deps } = harness(SAME_REPO_EVENT, "{oops");
+      assert.equal(await runAction({ ...BASE_ENV }, deps), 1);
+      assert.equal(calls.length, 0);
+      assert.match(logs.join("\n"), /branch base.*não é um JSON válido/);
+    });
+
+    it("fails when the base file breaks the schema", async () => {
+      const { calls, logs, deps } = harness(SAME_REPO_EVENT, JSON.stringify({ graveThemes: ["tema-que-nao-existe"] }));
+      assert.equal(await runAction({ ...BASE_ENV }, deps), 1);
+      assert.equal(calls.length, 0);
+      assert.match(logs.join("\n"), /tema desconhecido/);
+    });
+
+    it("fails closed on API errors other than 404", async () => {
+      const { calls, logs, deps } = harness();
+      deps.rest = (async () => {
+        throw new GitHubError("GitHub respondeu 403: rate limit", 403);
+      }) as ActionDeps["rest"];
+      assert.equal(await runAction({ ...BASE_ENV }, deps), 1);
+      assert.equal(calls.length, 0);
+      assert.match(logs.join("\n"), /403/);
+    });
+
+    it("asks the API for the base sha when the event is not of this PR (manual call)", async () => {
+      const { deps, requests } = harness({});
+      await runAction({ ...BASE_ENV, GITHUB_EVENT_PATH: undefined }, deps);
+      assert.deepEqual(requests, ["/repos/acme/api/pulls/7", "/repos/acme/api/contents/.apontiq.json?ref=f3tch3d0000"]);
+    });
   });
 });

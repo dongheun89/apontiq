@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -309,6 +309,19 @@ describe("apontiq status (CLI)", () => {
       const ctx = context(dir, graphql, async () => "feature-7");
       assert.equal(await main(["status", "--repo", "acme/api", "--no-classify"], ctx), 0, ctx.logs.join("\n"));
       assert.match(ctx.out.join(""), /^# Achados do PR #7/);
+    });
+  });
+
+  it("reads the config from --config-file (the Action's base-branch config) instead of the repository", async () => {
+    await withCacheDir(async (dir) => {
+      const file = join(dir, "config.json");
+      await writeFile(file, JSON.stringify({ check: { mode: "talvez" } }));
+      const ctx = context(dir, fakeGraphQL(openPr()));
+      assert.equal(await main(["status", "7", "--repo", "acme/api", "--no-classify", "--config-file", file], ctx), 1);
+      assert.match(ctx.logs.join("\n"), /"check.mode" precisa ser/);
+      await writeFile(file, "{}");
+      const ok = context(dir, fakeGraphQL(openPr()));
+      assert.equal(await main(["status", "7", "--repo", "acme/api", "--no-classify", "--config-file", file], ok), 0, ok.logs.join("\n"));
     });
   });
 

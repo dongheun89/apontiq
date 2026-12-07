@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { classifyWithCache } from "../classify/cached.ts";
 import type { Classifier } from "../classify/classifier.ts";
@@ -10,6 +11,7 @@ import { commitStatusPayload, STATUS_CONTEXT, type CommitStatusPayload } from ".
 import { renderStatusMarkdown } from "../report/status-markdown.ts";
 import { buildStatusReport, type StatusReport } from "../report/status.ts";
 import { cacheDir, createCache, type Cache } from "../store/cache.ts";
+import { parseConfigText } from "../config.ts";
 import { resolveClassifier, resolveConfig, resolvePullRequestNumber, resolveRepo, type Command } from "./command.ts";
 
 export interface StatusOptions {
@@ -125,6 +127,8 @@ export const statusCommand: Command = {
         json: { type: "boolean", default: false },
         post: { type: "boolean", default: false },
         "dry-run": { type: "boolean", default: false },
+        // Internal: the GitHub Action hands over the config it read from the base branch.
+        "config-file": { type: "string" },
       },
     });
     if (positionals.length > 1) throw new Error("Passe no máximo um número de PR.");
@@ -132,7 +136,7 @@ export const statusCommand: Command = {
 
     const repo = await resolveRepo(values.repo, context);
     const number = await resolvePullRequestNumber(positionals[0], repo, context);
-    const config = await resolveConfig(context);
+    const config = values["config-file"] ? parseConfigText(await readFile(values["config-file"], "utf8")) : await resolveConfig(context);
     const classifier = resolveClassifier(values, config, context.env);
 
     const report = await runStatus(

@@ -31,10 +31,12 @@ runs:
 
     # O Apontiq não tem dependências de runtime (ADR-0003) e o Node 24 roda o .ts direto:
     # a fonte desta Action é o próprio CLI, sem npm install nem build.
+    # Versão fixada: este passo roda com o token da assinatura no ambiente do job. Para atualizar, troque o número
+    # aqui (`npm view @anthropic-ai/claude-code version`), leia o changelog e rode a Action num PR de teste.
     - name: Instalar o Claude Code
       if: inputs.claude-code-oauth-token != ''
       shell: bash
-      run: npm install --global @anthropic-ai/claude-code
+      run: npm install --global @anthropic-ai/claude-code@2.1.337
 
     - name: Preparar o cache de classificação
       shell: bash

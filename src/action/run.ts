@@ -1,4 +1,7 @@
+import { tmpdir } from "node:os";
+import { CONFIG_FILE, parseConfigText } from "../config.ts";
 import { parseRepoSlug } from "../github/repo.ts";
+import type { Rest } from "../github/rest.ts";
 
 /** Everything `runAction` needs from the outside, so the choices it makes are testable without a runner. */
 export interface ActionDeps {
@@ -7,10 +10,13 @@ export interface ActionDeps {
   /** Parsed JSON of the workflow event (`GITHUB_EVENT_PATH`). */
   readEvent: (path: string) => Promise<unknown>;
   log: (line: string) => void;
+  /** REST client with the Action's token; only used to read the config from the base branch. */
+  rest: Rest;
+  writeFile: (path: string, text: string) => Promise<void>;
 }
 
 interface PullRequestEvent {
-  pull_request?: { number?: unknown; head?: { repo?: { full_name?: unknown } | null } };
+  pull_request?: { number?: unknown; head?: { repo?: { full_name?: unknown } | null }; base?: { sha?: unknown } };
 }
 
 async function loadEvent(env: NodeJS.ProcessEnv, deps: ActionDeps): Promise<PullRequestEvent> {
@@ -24,12 +30,48 @@ async function loadEvent(env: NodeJS.ProcessEnv, deps: ActionDeps): Promise<Pull
   }
 }
 
+interface ContentsResponse {
+  type?: string;
+  encoding?: string;
+  content?: string;
+}
+
+/**
+ * The `.apontiq.json` at the PR's base commit, read through the API: the Action has no checkout, and
+ * a checkout would hand the PR author control of the gate. `text` is null when the base has no such file.
+ */
+async function readBaseConfig(rest: Rest, repo: string, pullRequest: string, event: PullRequestEvent): Promise<{ text: string | null; sha: string }> {
+  const eventSha = event.pull_request?.base?.sha;
+  const eventNumber = String(event.pull_request?.number ?? "");
+  let sha = typeof eventSha === "string" && eventSha && eventNumber === pullRequest ? eventSha : "";
+  if (!sha) {
+    const pull = await rest<{ base?: { sha?: string } }>("GET", `/repos/${repo}/pulls/${pullRequest}`);
+    sha = pull.base?.sha ?? "";
+    if (!sha) throw new Error(`não consegui descobrir o commit da branch base do PR #${pullRequest}.`);
+  }
+  try {
+    const file = await rest<ContentsResponse | unknown[]>("GET", `/repos/${repo}/contents/${CONFIG_FILE}?ref=${encodeURIComponent(sha)}`);
+    if (Array.isArray(file) || file.type !== "file" || file.encoding !== "base64" || typeof file.content !== "string") {
+      throw new Error(`${CONFIG_FILE} na branch base não é um arquivo legível pela API (grande demais ou não é um arquivo).`);
+    }
+    return { text: Buffer.from(file.content, "base64").toString("utf8"), sha };
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return { text: null, sha };
+    throw error;
+  }
+}
+
 /**
  * Entry of the reusable GitHub Action: decides how `apontiq status` runs from
  * the workflow environment. With the subscription token it classifies with
  * `claude -p`; without it, and always on PRs from forks (no secrets, read-only
  * token), it runs `--no-classify`. Fork PRs also skip `--post`, which would
  * fail with 403. `ANTHROPIC_API_KEY` is never read: ADR-0002.
+ *
+ * The team config comes from the base branch through the API, never from the
+ * PR's code, and is handed to `status` as a file (`--config-file`), so a
+ * checkout in the workflow cannot swap it. No file on the base means the
+ * defaults (an empty config); an unreadable or invalid one fails the run.
  */
 export async function runAction(env: NodeJS.ProcessEnv, deps: ActionDeps): Promise<number> {
   const repo = env.GITHUB_REPOSITORY?.trim();
@@ -51,13 +93,29 @@ export async function runAction(env: NodeJS.ProcessEnv, deps: ActionDeps): Promi
     return 1;
   }
 
+  const configPath = `${env.RUNNER_TEMP || tmpdir()}/apontiq-config.json`;
+  try {
+    const { text, sha } = await readBaseConfig(deps.rest, repo, pullRequest, event);
+    if (text === null) {
+      deps.log(`Configuração: sem ${CONFIG_FILE} na branch base (${sha.slice(0, 7)}); usando os padrões.`);
+      await deps.writeFile(configPath, "{}");
+    } else {
+      parseConfigText(text);
+      deps.log(`Configuração: ${CONFIG_FILE} lido da branch base (${sha.slice(0, 7)}) pela API do GitHub, não do código do PR.`);
+      await deps.writeFile(configPath, text);
+    }
+  } catch (error) {
+    deps.log(`apontiq: configuração da branch base: ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
+
   // A deleted fork has no head repo; treat it as a fork too.
   const headRepo = event.pull_request?.head?.repo;
   const fromFork = event.pull_request !== undefined && headRepo?.full_name !== repo;
   const hasToken = Boolean(env.CLAUDE_CODE_OAUTH_TOKEN?.trim());
   const classify = hasToken && !fromFork;
 
-  const argv = ["status", pullRequest, "--repo", repo];
+  const argv = ["status", pullRequest, "--repo", repo, "--config-file", configPath];
   if (!fromFork) argv.push("--post");
   if (classify) {
     // The Action only installs Claude Code, so a codex provider in .apontiq.json would have nothing to run.

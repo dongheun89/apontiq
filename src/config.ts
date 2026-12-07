@@ -131,6 +131,11 @@ export async function loadConfig(root: string | null, read: (file: string) => Pr
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return structuredClone(DEFAULT_CONFIG);
     throw error;
   }
+  return parseConfigText(text);
+}
+
+/** Parses and validates the text of a `.apontiq.json`. */
+export function parseConfigText(text: string): ApontiqConfig {
   let raw: unknown;
   try {
     raw = JSON.parse(text);

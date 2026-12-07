@@ -5,6 +5,13 @@ export type GraphQL = <T>(query: string, variables: Record<string, unknown>) => 
 
 export class GitHubError extends Error {
   override name = "GitHubError";
+  /** HTTP status, when the error comes from a REST response. */
+  status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
 const execFileAsync = promisify(execFile);
