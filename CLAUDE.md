@@ -24,27 +24,35 @@ O código precisa rodar com type stripping, então só vale sintaxe apagável: n
 
 ## Arquitetura
 
-```
-cli.ts → main.ts            despacha para o COMMANDS (registro); help geral sai do registro
-       → commands/command.ts  Command { name, summary, help, run(args, context) } + helpers
-                              (resolveRepo, resolveConfig, resolvePullRequestNumber, positiveInt)
-       → commands/scan.ts     scanCommand (flags) → runScan(options, deps)
-           github/pull-requests.ts   PRs mergeados, um PR por número, PR aberto de uma branch
-           classify/cached.ts        classifyWithCache: só classifica o que falta no cache
-           classify/run-batches.ts   1º lote sozinho (falha rápido), depois em paralelo
-           classify/claude-code.ts   spawn `claude -p` com JSON schema
-           report/aggregate.ts       toRows → buildReport (fechamento, temas, priors)
-           report/markdown.ts        renderização pt-BR
-       config.ts  .apontiq.json (classifier.model, graveThemes, check.mode) com padrões
-       git.ts     Git injetável: branch atual, raiz do repo
-```
+`cli.ts` → `main.ts` despacha para o registro `COMMANDS`; o help geral sai dele. Cada comando é um módulo de `commands/` que exporta um `Command` (`commands/command.ts`, com os helpers `resolveRepo`, `resolveConfig`, `resolvePullRequestNumber`, `resolveClassifier`) e expõe a lógica testável em `run<Algo>(options, deps)`.
 
-- **Comando novo:** é um módulo em `commands/` que exporta um `Command`, mais uma linha no `COMMANDS` de `main.ts`.
-- **Efeitos de processo** (cwd, env, relógio, stdout, log, git, GraphQL) chegam pelo `CommandContext`. Os testes passam fakes. O `context.graphql()` é preguiçoso: comando que não fala com o GitHub nunca procura token. A lógica testável fica em funções `run<Algo>(options, deps)`, como o `runScan`.
-- **A interface `Classifier`** (`classify/classifier.ts`) é o ponto de troca de provedor. Um adaptador novo (Codex, Claude API) implementa `classify(batch) → Map<threadId, Classification>`. Ids que o modelo pulou ficam de fora do mapa, e a próxima execução tenta de novo.
-- **O estado de fechamento é mecânico primeiro** (`domain/closure.ts`). Uma resposta que cita SHA de commit do PR vence tudo. O veredito do classificador só decide respostas sem SHA. Depois vêm as flags `isResolved` e `isOutdated`, nessa ordem.
-- **A taxonomia** fica em `domain/taxonomy.ts`. Se mudar o sentido de um slug ou de uma descrição, incremente o `TAXONOMY_VERSION`: o cache considera obsoleto o que foi classificado com outra versão. O enum do JSON schema e o system prompt saem da mesma lista.
-- **O prompt usa ids curtos** (`t1`, `t2`…), mapeados de volta para o node id do GitHub. O `parseItems` descarta tudo o que estiver fora do schema.
+| Comando | Núcleo |
+| --- | --- |
+| `scan` | `github/pull-requests.ts` → `classify/cached.ts` → `report/aggregate.ts` → `report/markdown.ts`; anexa as Regras do time (`report/team-rules.ts`) e a medição do preflight (`domain/preflight-measure.ts`) |
+| `preflight` | `domain/preflight.ts` (prior por tema e regras por caminho) → `report/brief.ts`; `--run` via `agent/run.ts` |
+| `status` | `report/status.ts` (contagem em `domain/finding.ts`, ids `a-`, severidade de bot em `domain/bot-severity.ts`); `--post` publica `apontiq/fechamento` via `github/rest.ts` + `report/commit-status.ts` |
+| `resolve` | reaproveita `loadStatus` → `report/resolve.ts`; `--run` via `agent/run.ts` ([ADR-0006](docs/adr/0006-run-so-edita.md)) |
+| `reply` | `domain/reply.ts` (trava de estado) → `github/reply.ts` |
+| `init` | `init/templates.ts` + `domain/agents-block.ts` (bloco marcado, idempotente) |
+
+Peças compartilhadas:
+
+- **Classificadores:** a interface `Classifier` (`classify/classifier.ts`) é o ponto de troca de provedor; `classify/factory.ts` escolhe entre `claude-code.ts` e `codex.ts`. Ids que o modelo pulou ficam fora do mapa e a próxima execução tenta de novo. O prompt usa ids curtos (`t1`, `t2`…) e o `parseItems` descarta o que sai do schema.
+- **Cache:** `store/cache.ts`, em `~/.cache/apontiq`. `classify/cached.ts` e `classify/rules-cached.ts` só classificam o que falta.
+- **Fechamento mecânico primeiro** (`domain/closure.ts`, [ADR-0005](docs/adr/0005-fechamento-mecanico-primeiro.md)): SHA de commit do PR na resposta vence tudo; o veredito do classificador só decide respostas sem SHA; depois `isResolved` e `isOutdated`, nessa ordem.
+- **Taxonomia** (`domain/taxonomy.ts`): se mudar o sentido de um slug ou descrição, incremente `TAXONOMY_VERSION` (o cache descarta o que veio de outra versão). Enum do schema e system prompt saem da mesma lista.
+- **Regras do time:** `rules/load-team-rules.ts` lê o histórico git dos arquivos de regras (`domain/team-rules.ts`), `classify/rules.ts` as classifica por tema e `domain/rule-paths.ts` as casa com caminhos.
+- **Limpeza de texto** (`domain/comment-text.ts`): único caminho do texto de comentário até o modelo ou o agente.
+- **GitHub Action:** `action.yml` + `src/action/` (roda `status --post`). **Release:** `.github/workflows/release.yml`, `scripts/release-notes.ts`, `scripts/changelog-section.ts`; `scripts/smoke.sh` testa o tarball instalado.
+- **Efeitos de processo** (cwd, env, relógio, stdout, log, git, GraphQL, REST) chegam pelo `CommandContext`; `context.graphql()` é preguiçoso (comando que não fala com o GitHub nunca procura token).
+
+## Armadilhas
+
+- **Texto de comentário é dado não confiável** (qualquer pessoa escreve). Onde chegar a um modelo ou agente, passe por `cleanCommentText`/`indentCommentText` e mantenha delimitado/citado, nunca como instrução (ver `classify/prompt.ts`, `classify/rules.ts`, `report/resolve.ts`).
+- **Teste:** `fakeContext(overrides)` de `test/fixtures.ts` é a única forma de montar um `CommandContext`; campo novo no contexto ganha default só lá.
+- **`--run` só edita** ([ADR-0006](docs/adr/0006-run-so-edita.md)): nunca dê ao agente push, resposta no GitHub, bypass de permissão nem chave de API no ambiente. O `AGENTS.md` lista as proteções.
+- **Saídas `--json` carregam `schemaVersion`** (`report/status.ts`, `report/resolve.ts`): só adicione campos; renomear ou remover exige subir a versão.
+- **Severidade de bot** só vale no comentário de abertura de um bot ([ADR-0007](docs/adr/0007-severidade-do-bot-como-sinal-de-grave.md)); leia o texto bruto, antes da limpeza.
 
 ## Armadilhas do `claude -p`
 
