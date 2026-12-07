@@ -1,3 +1,4 @@
+import { mayCloseBySha, type ClosureEvidence } from "./closure.ts";
 import { findingShortId, needsDecision, SHORT_ID_PREFIX, type FindingState } from "./finding.ts";
 import type { ReviewThread } from "./types.ts";
 
@@ -27,6 +28,26 @@ export function matchPrCommit(sha: string, commitShas: readonly string[]): strin
   const wanted = sha.toLowerCase();
   if (!HEX.test(wanted)) return null;
   return commitShas.find((candidate) => candidate.startsWith(wanted)) ?? null;
+}
+
+const isBot = (login: string): boolean => login.endsWith("[bot]");
+
+/**
+ * Why a `--sha` reply posted by `login` will not close the finding mechanically
+ * (ADR-0008): the account is neither the PR author nor the GitHub author of
+ * `commit`, or it is a bot. null when the reply closes by SHA.
+ */
+export function shaReplyWarning(login: string, pr: ClosureEvidence, commit: string): string | null {
+  if (!isBot(login) && mayCloseBySha(login, pr, [commit])) return null;
+  const short = commit.slice(0, 7);
+  const commitAuthor = pr.commitAuthors?.[commit];
+  const closers = [...new Set([pr.author, commitAuthor].filter((name): name is string => !!name && !isBot(name) && name !== "ghost"))];
+  const who = closers.length > 0 ? `Para fechar pelo SHA, peça para ${closers.join(" ou ")} responder.` : "Neste PR, nenhuma conta fecha o achado por esse SHA.";
+  return (
+    `A resposta sai pela conta ${login}, que não fecha o achado pelo SHA: só o autor do PR (${pr.author}) e o autor do commit ${short} ` +
+    `(${commitAuthor ?? "sem conta do GitHub ligada ao e-mail do commit"}) fecham. ` +
+    `O estado vai depender do classificador ler a resposta como aceite. ${who}`
+  );
 }
 
 export type Decision = { kind: "fixed"; sha: string } | { kind: "refused"; reason: string };

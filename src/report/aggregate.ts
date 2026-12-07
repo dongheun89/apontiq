@@ -32,7 +32,7 @@ export function toRows(prs: readonly PullRequest[], classifications: ReadonlyMap
         threadUrl: opening.url,
         path: thread.path,
         kind: reviewerKind(opening, pr.author),
-        closure: closureOf(thread, pr.commitShas, classification?.verdict),
+        closure: closureOf(thread, pr, classification?.verdict),
         theme: classification?.theme ?? null,
         newLabel: classification?.newLabel ?? null,
       });

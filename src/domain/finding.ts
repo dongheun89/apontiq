@@ -29,10 +29,10 @@ export function groupStateOf(states: readonly FindingState[]): FindingState {
 /** ADR-0005 closure, except that a finding of a PR not merged yet is `pendente` rather than `ignorado`. */
 export function findingStateOf(
   thread: ReviewThread,
-  pr: Pick<PullRequest, "state" | "commitShas">,
+  pr: Pick<PullRequest, "state" | "author" | "commitShas" | "commitAuthors">,
   verdict?: ReplyVerdict,
 ): FindingState {
-  const closure = closureOf(thread, pr.commitShas, verdict);
+  const closure = closureOf(thread, pr, verdict);
   return closure === "ignorado" && pr.state !== "MERGED" ? "pendente" : closure;
 }
 

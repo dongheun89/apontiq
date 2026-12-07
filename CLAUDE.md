@@ -39,7 +39,7 @@ Peças compartilhadas:
 
 - **Classificadores:** a interface `Classifier` (`classify/classifier.ts`) é o ponto de troca de provedor; `classify/factory.ts` escolhe entre `claude-code.ts` e `codex.ts`. Ids que o modelo pulou ficam fora do mapa e a próxima execução tenta de novo. O prompt usa ids curtos (`t1`, `t2`…) e o `parseItems` descarta o que sai do schema.
 - **Cache:** `store/cache.ts`, em `~/.cache/apontiq`. `classify/cached.ts` e `classify/rules-cached.ts` só classificam o que falta.
-- **Fechamento mecânico primeiro** (`domain/closure.ts`, [ADR-0005](docs/adr/0005-fechamento-mecanico-primeiro.md)): SHA de commit do PR na resposta vence tudo; o veredito do classificador só decide respostas sem SHA; depois `isResolved` e `isOutdated`, nessa ordem.
+- **Fechamento mecânico primeiro** (`domain/closure.ts`, [ADR-0005](docs/adr/0005-fechamento-mecanico-primeiro.md)): SHA de commit do PR numa resposta do autor do PR ou do autor do commit vence tudo ([ADR-0008](docs/adr/0008-sha-so-fecha-pelo-autor.md); bots nunca); o veredito do classificador decide as demais respostas; depois `isResolved` e `isOutdated`, nessa ordem.
 - **Taxonomia** (`domain/taxonomy.ts`): se mudar o sentido de um slug ou descrição, incremente `TAXONOMY_VERSION` (o cache descarta o que veio de outra versão). Enum do schema e system prompt saem da mesma lista.
 - **Regras do time:** `rules/load-team-rules.ts` lê o histórico git dos arquivos de regras (`domain/team-rules.ts`), `classify/rules.ts` as classifica por tema e `domain/rule-paths.ts` as casa com caminhos.
 - **Limpeza de texto** (`domain/comment-text.ts`): único caminho do texto de comentário até o modelo ou o agente.

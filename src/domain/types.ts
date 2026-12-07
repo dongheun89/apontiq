@@ -57,6 +57,12 @@ export interface PullRequest {
   headSha: string;
   baseRefName: string;
   commitShas: string[];
+  /**
+   * GitHub login of each commit's author, by lowercase full SHA. A SHA missing
+   * here has an unknown author: the commit email is linked to no GitHub account,
+   * or the PR came from a cache written before this field existed.
+   */
+  commitAuthors?: Record<string, string>;
   threads: ReviewThread[];
   /** Set by the scan's fetch when GitHub had more threads, comments or commits than it reads. */
   truncated?: boolean;

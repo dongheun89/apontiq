@@ -22,7 +22,8 @@ interface Call {
   variables: Record<string, unknown>;
 }
 
-function fakeGraphQL(calls: Call[]): GraphQL {
+/** PR #7 by ana, with one commit by ana; `viewer` is the account the token belongs to. */
+function fakeGraphQL(calls: Call[], viewer = "ana"): GraphQL {
   const node = prNode(7, "2026-12-01T00:00:00Z", [
     threadNode("T_ONE", [["coderabbitai", "**N+1**", "Bot"]]),
     threadNode("T_TWO", [["bruno", "nome ruim"]]),
@@ -32,6 +33,7 @@ function fakeGraphQL(calls: Call[]): GraphQL {
     if (query.includes("addPullRequestReviewThreadReply")) {
       return { addPullRequestReviewThreadReply: { comment: { url: REPLY_URL } } };
     }
+    if (query.includes("viewer")) return { viewer: { login: viewer } };
     return { repository: { pullRequest: { ...node, state: "OPEN", mergedAt: null } } };
   }) as GraphQL;
 }
@@ -95,6 +97,58 @@ describe("runReply", () => {
   });
 });
 
+describe("runReply --sha from an account that cannot close by SHA", () => {
+  const commitBy = (author: string | null): GraphQL => {
+    const node = prNode(7, "2026-12-01T00:00:00Z", [threadNode("T_ONE", [["coderabbitai", "**N+1**", "Bot"]])]);
+    node.commits.nodes = [{ commit: { oid: SHA, author: { user: author === null ? null : { login: author } } } }];
+    return (async (query: string) => {
+      if (query.includes("addPullRequestReviewThreadReply")) return { addPullRequestReviewThreadReply: { comment: { url: REPLY_URL } } };
+      return { repository: { pullRequest: { ...node, state: "OPEN", mergedAt: null } } };
+    }) as GraphQL;
+  };
+  const SHA_WARNING = /não fecha o achado pelo SHA/;
+
+  it("says nothing when the account is the PR author or the author of the commit", async () => {
+    for (const viewer of ["ana", "carla", "Carla"]) {
+      const logs: string[] = [];
+      await runReply(base, { graphql: commitBy("carla"), log: (line) => logs.push(line), viewerLogin: async () => viewer });
+      assert.doesNotMatch(logs.join("\n"), SHA_WARNING, viewer);
+    }
+  });
+
+  it("warns before posting that the reply will depend on the classifier, and names who should reply", async () => {
+    const logs: string[] = [];
+    const result = await runReply(base, { graphql: commitBy("carla"), log: (line) => logs.push(line), viewerLogin: async () => "zeca" });
+    assert.equal(result.url, REPLY_URL, "the warning does not stop the reply");
+    const text = logs.join("\n");
+    assert.match(text, SHA_WARNING);
+    assert.match(text, /zeca/);
+    assert.match(text, /classificador/);
+    assert.match(text, /ana ou carla/);
+  });
+
+  it("names only the PR author when the commit has no linked GitHub account", async () => {
+    const logs: string[] = [];
+    await runReply({ ...base, dryRun: true }, { graphql: commitBy(null), log: (line) => logs.push(line), viewerLogin: async () => "zeca" });
+    const text = logs.join("\n");
+    assert.match(text, SHA_WARNING);
+    assert.match(text, /sem conta do GitHub/);
+    assert.doesNotMatch(text, / ou /);
+  });
+
+  it("warns when the account is a bot, even one that authored the commit", async () => {
+    const logs: string[] = [];
+    await runReply({ ...base, dryRun: true }, { graphql: commitBy("github-actions[bot]"), log: (line) => logs.push(line), viewerLogin: async () => "github-actions[bot]" });
+    assert.match(logs.join("\n"), SHA_WARNING);
+  });
+
+  it("does not ask who the account is for a refusal", async () => {
+    let asked = false;
+    await runReply({ ...base, decision: { kind: "refused", reason: "não cabe" } }, { graphql: commitBy("carla"), log: () => {}, viewerLogin: async () => { asked = true; return "zeca"; } });
+    assert.equal(asked, false);
+  });
+});
+
 describe("findThread", () => {
   const threads = [thread([comment("a", "x")], { id: "T_A" }), thread([comment("a", "y")], { id: "T_B" })];
 
@@ -134,8 +188,8 @@ describe("matchPrCommit and replyBody", () => {
     const fixed = replyBody({ kind: "fixed", sha: SHA.slice(0, 7) });
     const refused = replyBody({ kind: "refused", reason: "não vale a pena" });
     const open = comment("bot", "achado");
-    assert.equal(closureOf(thread([open, comment("ana", fixed)]), [SHA]), "corrigido");
-    assert.equal(closureOf(thread([open, comment("ana", refused)]), [SHA], "recusa"), "recusado");
+    assert.equal(closureOf(thread([open, comment("ana", fixed)]), { author: "ana", commitShas: [SHA] }), "corrigido");
+    assert.equal(closureOf(thread([open, comment("ana", refused)]), { author: "ana", commitShas: [SHA] }, "recusa"), "recusado");
   });
 });
 
@@ -149,6 +203,15 @@ describe("apontiq reply (CLI)", () => {
     const id = findingShortId("T_ONE");
     assert.equal(await main(["reply", id, "--sha", SHA.slice(0, 7), "--pr", "7", "--repo", "acme/api"], ctx), 0, ctx.logs.join("\n"));
     assert.equal(ctx.out.join(""), `${REPLY_URL}\n`);
+  });
+
+  it("warns on the command line when the token's account is neither the PR author nor the commit author", async () => {
+    const ctx = context(fakeGraphQL([], "zeca"));
+    assert.equal(await main(["reply", "T_TWO", "--sha", SHA.slice(0, 7), "--pr", "7", "--repo", "acme/api"], ctx), 0, ctx.logs.join("\n"));
+    assert.match(ctx.logs.join("\n"), /zeca.*não fecha o achado pelo SHA/s);
+    const quiet = context(fakeGraphQL([], "ana"));
+    assert.equal(await main(["reply", "T_TWO", "--sha", SHA.slice(0, 7), "--pr", "7", "--repo", "acme/api"], quiet), 0);
+    assert.doesNotMatch(quiet.logs.join("\n"), /não fecha o achado pelo SHA/);
   });
 
   it("prints the body on --dry-run", async () => {
@@ -198,6 +261,7 @@ describe("runReply on a thread that needs no reply", () => {
     return (async (query: string, variables: Record<string, unknown>) => {
       calls.push({ query, variables });
       if (query.includes("addPullRequestReviewThreadReply")) return { addPullRequestReviewThreadReply: { comment: { url: REPLY_URL } } };
+      if (query.includes("viewer")) return { viewer: { login: "ana" } };
       return { repository: { pullRequest: { ...node, state: "OPEN", mergedAt: null } } };
     }) as GraphQL;
   }

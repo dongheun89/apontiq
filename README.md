@@ -132,11 +132,13 @@ Para referência de tempo: 80 PRs de um repositório público grande deram 289 t
 
 | Estado | Como é detectado |
 |---|---|
-| Corrigido | Uma resposta cita um commit do PR (SHA ou link), ou o classificador lê na resposta que a correção foi feita |
+| Corrigido | O autor do PR ou o autor do commit responde citando um commit do PR (SHA ou link), ou o classificador lê numa resposta que a correção foi feita |
 | Recusado | A resposta recusa ou adia, com motivo |
 | Resolvido sem registro | Thread resolvida sem resposta com decisão |
 | Alterado sem registro | O código da linha mudou (thread desatualizada) sem resposta com decisão |
 | Ignorado | Nada disso: sem decisão, sem resolver e com o código intocado |
+
+O SHA só fecha o achado quando vem de quem pode afirmar a correção ([ADR-0008](docs/adr/0008-sha-so-fecha-pelo-autor.md)): o autor do PR ou o autor do commit citado (a conta do GitHub ligada ao e-mail do commit). O revisor escrevendo "ainda quebra em abc1234", um bot (mesmo um bot autor do PR, como o Dependabot) ou qualquer outra pessoa citando um commit não fecham nada: a resposta conta como uma resposta sem SHA, e o classificador decide. Quando o e-mail do commit não está ligado a nenhuma conta do GitHub, só o autor do PR fecha com aquele SHA. O mesmo vale para PRs lidos de um cache gravado antes dessa regra.
 
 **Achados graves ignorados.** São os temas de autorização/tenant, segredo ou dado sensível, quebra de contrato, corrida/lock, transação/efeito colateral, nil/caso de borda e validação de entrada. O relatório traz o link de cada PR onde algum deles foi ignorado.
 
@@ -529,13 +531,19 @@ No sucesso, sem `--dry-run`, imprime o link da resposta.
 
 O `--sha` precisa ser um commit do PR; se ainda não foi enviado, o comando pede `git push`. Id desconhecido ou ambíguo dá erro apontando para `apontiq status`.
 
+**Conta que não fecha pelo SHA.** O `reply` responde pela conta do token (`gh` ou `GH_TOKEN`), em geral a sua, que é a autora do PR ou do commit. Quando ela não é nenhuma das duas (você respondendo no PR de um colega por um commit dele, ou um token de bot), o SHA não fecha o achado ([ADR-0008](docs/adr/0008-sha-so-fecha-pelo-autor.md)). O comando avisa antes de responder, também no `--dry-run`, e responde mesmo assim:
+
+```
+A resposta sai pela conta zeca, que não fecha o achado pelo SHA: só o autor do PR (ana) e o autor do commit 3f9c2ab (carla) fecham. O estado vai depender do classificador ler a resposta como aceite. Para fechar pelo SHA, peça para ana ou carla responder.
+```
+
 **Thread que não pede resposta.** Antes de publicar, o `reply` calcula o estado da thread como o `status` faria e para, com um aviso, quando ela já está corrigida, recusada, resolvida sem registro ou alterada sem registro:
 
 ```
 Esta thread já está corrigida. Para responder mesmo assim, use --force.
 ```
 
-Com `--force`, o aviso sai e a resposta é publicada. No `--dry-run`, o aviso aparece e nada é publicado. O `reply` nunca chama o classificador: o estado vem dos sinais mecânicos (SHA de commit do PR citado numa resposta, thread resolvida, thread desatualizada) e do veredito que já estiver no cache. Duplicata não dispara o aviso: um grupo só sai de Pendentes quando cada thread dele tem a sua decisão, então responder a cada uma é o fluxo normal do `resolve`.
+Com `--force`, o aviso sai e a resposta é publicada. No `--dry-run`, o aviso aparece e nada é publicado. O `reply` nunca chama o classificador: o estado vem dos sinais mecânicos (SHA de commit do PR citado numa resposta do autor do PR ou do commit, thread resolvida, thread desatualizada) e do veredito que já estiver no cache. Duplicata não dispara o aviso: um grupo só sai de Pendentes quando cada thread dele tem a sua decisão, então responder a cada uma é o fluxo normal do `resolve`.
 
 ## GitHub Action: o fechamento em cada PR, sem instalar nada
 

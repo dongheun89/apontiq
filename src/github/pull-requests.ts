@@ -3,8 +3,12 @@ import type { GraphQL } from "./graphql.ts";
 
 const COMMENT_FIELDS = "url body createdAt author { login __typename }";
 
-/** What each commit node carries; the commits pages ask for the same fields. */
-const COMMIT_FIELDS = "commit { oid }";
+/**
+ * What each commit node carries; the commits pages ask for the same fields.
+ * `author.user` is the GitHub account linked to the commit email (null when
+ * none is): the closure needs it to tell who may close a finding by SHA.
+ */
+const COMMIT_FIELDS = "commit { oid author { user { login } } }";
 
 const THREAD_FIELDS = `
   id isResolved isOutdated path line originalLine
@@ -116,7 +120,7 @@ interface BackwardPage {
 }
 
 interface CommitNode {
-  commit: { oid: string };
+  commit: { oid: string; author: { user: { login: string } | null } | null };
 }
 
 interface ThreadNode {
@@ -174,6 +178,16 @@ export function isTruncated(node: PullRequestNode): boolean {
   );
 }
 
+/** Login of each commit's GitHub author, by lowercase SHA; commits with no linked account stay out. */
+function commitAuthorsOf(nodes: readonly CommitNode[]): Record<string, string> {
+  const authors: Record<string, string> = {};
+  for (const { commit } of nodes) {
+    const login = commit.author?.user?.login;
+    if (login) authors[commit.oid.toLowerCase()] = login;
+  }
+  return authors;
+}
+
 export function toPullRequest(node: PullRequestNode): PullRequest {
   const threads: ReviewThread[] = node.reviewThreads.nodes
     .filter((thread) => thread.comments.nodes.length > 0)
@@ -198,6 +212,7 @@ export function toPullRequest(node: PullRequestNode): PullRequest {
     headSha: node.headRefOid.toLowerCase(),
     baseRefName: node.baseRefName,
     commitShas: node.commits.nodes.map((entry) => entry.commit.oid.toLowerCase()),
+    commitAuthors: commitAuthorsOf(node.commits.nodes),
     threads,
     ...(isTruncated(node) ? { truncated: true } : {}),
   };

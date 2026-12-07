@@ -57,7 +57,7 @@ _Avoid_: resolução, que se confunde com a flag "resolved" do GitHub
 Achado de um PR aberto que ainda não tem decisão nem sinal de mudança.
 
 **Corrigido**:
-Achado cuja resposta cita um commit do PR ou diz que a correção foi feita.
+Achado com uma resposta do autor do PR ou do autor do commit que cita um commit do PR, ou com uma resposta que o classificador lê como correção feita. Uma resposta com SHA de outra pessoa (o revisor, um bot) não fecha sozinha: conta como qualquer resposta sem SHA (ADR-0008).
 
 **Recusado**:
 Achado cuja resposta recusa ou adia a mudança, com motivo.

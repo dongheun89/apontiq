@@ -1,12 +1,12 @@
 import { parseArgs } from "node:util";
 import { classifyWithCache } from "../classify/cached.ts";
 import { findingShortId } from "../domain/finding.ts";
-import { findThread, matchPrCommit, replyBody, replyWarnings, type Decision } from "../domain/reply.ts";
+import { findThread, matchPrCommit, replyBody, replyWarnings, shaReplyWarning, type Decision } from "../domain/reply.ts";
 import type { Classification, PullRequest, RepoRef } from "../domain/types.ts";
 import type { GraphQL } from "../github/graphql.ts";
 import { fetchPullRequest } from "../github/pull-requests.ts";
 import { formatRepo } from "../github/repo.ts";
-import { replyToThread } from "../github/reply.ts";
+import { fetchViewerLogin, replyToThread } from "../github/reply.ts";
 import { buildStatusReport } from "../report/status.ts";
 import { cacheDir, createCache, type Cache } from "../store/cache.ts";
 import { resolvePullRequestNumber, resolveRepo, type Command } from "./command.ts";
@@ -27,6 +27,8 @@ export interface ReplyDeps {
   log: (message: string) => void;
   /** Cached classifications, read only, for the verdict of replies without a SHA. reply never calls the classifier. */
   cache?: Cache;
+  /** Login of the account the reply is posted as; without it, `--sha` skips the ADR-0008 author check. */
+  viewerLogin?: () => Promise<string>;
 }
 
 export interface ReplyResult {
@@ -63,6 +65,7 @@ export async function runReply(options: ReplyOptions, deps: ReplyDeps): Promise<
   }
 
   let decision = options.decision;
+  let shaWarning: string | null = null;
   if (decision.kind === "fixed") {
     const commit = matchPrCommit(decision.sha, pr.commitShas);
     if (!commit) {
@@ -71,6 +74,7 @@ export async function runReply(options: ReplyOptions, deps: ReplyDeps): Promise<
       );
     }
     decision = { kind: "fixed", sha: decision.sha.toLowerCase() };
+    if (deps.viewerLogin) shaWarning = shaReplyWarning(await deps.viewerLogin(), pr, commit);
   }
 
   const { thread } = lookup;
@@ -78,6 +82,7 @@ export async function runReply(options: ReplyOptions, deps: ReplyDeps): Promise<
   const findingId = findingShortId(thread.id);
   const warnings = replyWarnings(await statusOf(pr, repo, thread.id, deps.cache));
   const warning = warnings.join(" ");
+  if (shaWarning) deps.log(shaWarning);
   if (options.dryRun) {
     if (warning) deps.log(options.force ? warning : `${warning} Sem --force, o reply não seria publicado.`);
     deps.log(`[dry-run] Responderia ao achado ${findingId} (${thread.path}) do PR #${pr.number}:`);
@@ -93,7 +98,8 @@ const HELP = `apontiq reply: registra a decisão sobre um achado na thread do PR
 
 Responde na thread, com a sua conta, de um jeito que o status reconhece:
 com --sha o achado vira corrigido, com --refuse vira recusado. Nunca
-resolve a thread.
+resolve a thread. O SHA só fecha o achado quando a sua conta é a autora
+do PR ou do commit citado; se não for, o comando avisa antes de responder.
 
   apontiq reply <id> --sha <sha>
   apontiq reply <id> --refuse "<motivo>"
@@ -138,9 +144,10 @@ export const replyCommand: Command = {
 
     const repo = await resolveRepo(values.repo, context);
     const number = await resolvePullRequestNumber(values.pr, repo, context, "Passe --pr <número>.");
+    const graphql = await context.graphql();
     const result = await runReply(
       { repo, number, id: positionals[0]!, decision, message: values.message, dryRun: values["dry-run"], force: values.force },
-      { graphql: await context.graphql(), log: context.log, cache: createCache(cacheDir(repo, context.env)) },
+      { graphql, log: context.log, cache: createCache(cacheDir(repo, context.env)), viewerLogin: () => fetchViewerLogin(graphql) },
     );
     context.stdout(result.url ? `${result.url}\n` : `${result.body}\n`);
   },

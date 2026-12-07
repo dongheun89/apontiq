@@ -33,7 +33,7 @@ function pagedGraphQL(): GraphQL & { queries: string[] } {
     ...prNode(7, "2026-12-01T00:00:00Z", [first]),
     state: "OPEN",
     mergedAt: null,
-    commits: { pageInfo: { hasPreviousPage: true, startCursor: "commits-1" }, nodes: [{ commit: { oid: NEW_SHA.toUpperCase() } }] },
+    commits: { pageInfo: { hasPreviousPage: true, startCursor: "commits-1" }, nodes: [{ commit: { oid: NEW_SHA.toUpperCase(), author: { user: { login: "carla" } } } }] },
   };
   node.reviewThreads.pageInfo = page(true, "threads-1");
 
@@ -59,7 +59,7 @@ function pagedGraphQL(): GraphQL & { queries: string[] } {
         assert.deepEqual(variables, { owner: "acme", name: "api", number: 7, cursor: "commits-1" });
         return {
           repository: {
-            pullRequest: { commits: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [{ commit: { oid: OLD_SHA } }] } },
+            pullRequest: { commits: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [{ commit: { oid: OLD_SHA, author: { user: null } } }] } },
           },
         };
       default:
@@ -81,6 +81,13 @@ describe("fetchPullRequest pagination", () => {
     assert.match(pr.threads[0]!.comments[1]!.body, /Corrigido em 0ff1ce0/);
     assert.deepEqual(pr.commitShas, [OLD_SHA, NEW_SHA], "oldest commit first, as GitHub lists them");
     assert.deepEqual(graphql.queries.sort(), ["comments", "commits", "pr", "threads"]);
+  });
+
+  it("keeps the GitHub author of each commit, on every page, and leaves out commits with no linked account", async () => {
+    assert.match(PULL_REQUEST_QUERY, /commit \{ oid author \{ user \{ login \} \} \}/);
+    assert.match(PULL_REQUEST_COMMITS_QUERY, /commit \{ oid author \{ user \{ login \} \} \}/);
+    const pr = await fetchPullRequest(pagedGraphQL(), REPO, 7);
+    assert.deepEqual(pr.commitAuthors, { [NEW_SHA]: "carla" });
   });
 
   it("asks nothing more when the first page has everything", async () => {

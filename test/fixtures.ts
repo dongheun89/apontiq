@@ -61,7 +61,7 @@ export function prNode(number: number, createdAt: string, threads: PullRequestNo
     headRefOid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
     baseRefName: "main",
     author: { login: "ana", __typename: "User" },
-    commits: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [{ commit: { oid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678" } }] },
+    commits: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [{ commit: { oid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", author: { user: { login: "ana" } } } }] },
     reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: threads },
   };
 }
