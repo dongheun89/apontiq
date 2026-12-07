@@ -9,6 +9,7 @@ import { createClaudeCodeRuleClassifier, type RunCommand } from "../src/classify
 import { createCodexRuleClassifier } from "../src/classify/codex.ts";
 import { createRuleClassifier } from "../src/classify/factory.ts";
 import { RULE_OUTPUT_SCHEMA, RULE_SYSTEM_PROMPT, type RuleClassifier } from "../src/classify/rules.ts";
+import { classifyRulesWithCache } from "../src/classify/rules-cached.ts";
 import { runScan } from "../src/commands/scan.ts";
 import { extractRules, ruleEffect, rulesForTheme } from "../src/domain/team-rules.ts";
 import { THEME_SLUGS } from "../src/domain/taxonomy.ts";
@@ -141,6 +142,81 @@ diff --git a/CLAUDE.md b/CLAUDE.md
 
   it("returns nothing for an empty history", () => {
     assert.deepEqual(extractRules(""), []);
+  });
+
+  function added(lines: string[], file = "AGENTS.md", extra = ""): string {
+    return `commit 7777777aaaaaaabbbbbbbcccccccdddddddeeee 2026-04-01T00:00:00Z
+
+diff --git a/${file} b/${file}
+${extra}--- /dev/null
++++ b/${file}
+@@ -0,0 +1,${lines.length} @@
+${lines.map((line) => `+${line}`).join("\n")}
+`;
+  }
+
+  it("drops intros ending in a colon, lone paths and lone shell commands", () => {
+    const log = added([
+      "- Na pasta do serviço de cobrança:",
+      "- **Antes de abrir o PR, confira o seguinte:**",
+      "- src/billing/invoice.ts",
+      "- `src/billing/invoice.ts`",
+      "- docs/adr/0001-algo.md",
+      "- `npm run test -- billing`",
+      "- npm run test -- billing",
+      "- pnpm lint --fix src",
+      "- git rebase origin/main",
+      "- make test all",
+      "- cargo test --workspace",
+    ]);
+    assert.deepEqual(extractRules(log), []);
+  });
+
+  it("keeps rules that only mention a path or a command", () => {
+    const log = added([
+      "- Rode `npm test` antes de abrir PR.",
+      "- Mudanças em `src/billing/invoice.ts` precisam de spec.",
+      "- `npm test` antes de abrir PR.",
+      "- Nunca faça push direto: abra PR.",
+      "- make sure the migration is reversible.",
+      "- git commits devem ser assinados.",
+    ]);
+    assert.deepEqual(
+      extractRules(log).map((rule) => rule.text),
+      ["Rode `npm test` antes de abrir PR.", "Mudanças em `src/billing/invoice.ts` precisam de spec.", "`npm test` antes de abrir PR.", "Nunca faça push direto: abra PR.", "make sure the migration is reversible.", "git commits devem ser assinados."],
+    );
+  });
+
+  it("marks rules removed by deleting the whole file, and not the ones edited out", () => {
+    const log = `${added(["- Toda classe nova tem spec espelho.", "- Rode npm test antes de abrir PR."])}commit 8888888aaaaaaabbbbbbbcccccccdddddddeeee 2026-05-01T00:00:00Z
+
+diff --git a/AGENTS.md b/AGENTS.md
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,2 +1,2 @@
+-- Toda classe nova tem spec espelho.
++- Toda classe tem spec espelho.
+ - Rode npm test antes de abrir PR.
+commit 9999999aaaaaaabbbbbbbcccccccdddddddeeee 2026-09-30T00:00:00Z
+
+diff --git a/AGENTS.md b/AGENTS.md
+deleted file mode 100644
+index f00ba12..0000000
+--- a/AGENTS.md
++++ /dev/null
+@@ -1,2 +0,0 @@
+-- Toda classe tem spec espelho.
+-- Rode npm test antes de abrir PR.
+`;
+    const rules = extractRules(log);
+    assert.deepEqual(
+      rules.map((rule) => [rule.text, rule.removedSha, rule.fileDeleted]),
+      [
+        ["Toda classe nova tem spec espelho.", "8888888", false],
+        ["Rode npm test antes de abrir PR.", "9999999", true],
+        ["Toda classe tem spec espelho.", "9999999", true],
+      ],
+    );
   });
 });
 
@@ -408,6 +484,83 @@ new file mode 100644
       const report = await runScan(options, { graphql, classifier, cache: createCache(dir), log: () => {}, rules: { git: fakeGit("git@github.com:acme/api.git", ""), cwd: "/work/api", classifier: ruleClassifier } });
       assert.deepEqual(report.teamRules?.available && report.teamRules.rules, []);
       assert.deepEqual(ruleClassifier.calls, []);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("sends only rules in force during the scan window to the classifier, and logs progress per batch", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-rules-"));
+    try {
+      const history = `commit 1010101aaaaaaabbbbbbbcccccccdddddddeeee 2025-03-01T00:00:00Z
+
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1,3 @@
++- Regra velha removida antes da janela do scan.
++- Regra antiga que continua em vigor hoje.
++- Regra que sai depois do começo da janela.
+commit 2020202aaaaaaabbbbbbbcccccccdddddddeeee 2025-06-01T00:00:00Z
+
+diff --git a/AGENTS.md b/AGENTS.md
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,3 +1,2 @@
+-- Regra velha removida antes da janela do scan.
+ - Regra antiga que continua em vigor hoje.
+ - Regra que sai depois do começo da janela.
+commit 3030303aaaaaaabbbbbbbcccccccdddddddeeee 2026-03-01T00:00:00Z
+
+diff --git a/AGENTS.md b/AGENTS.md
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,2 +1,2 @@
+ - Regra antiga que continua em vigor hoje.
+-- Regra que sai depois do começo da janela.
++- Regra que só chega depois do fim da janela.
+`;
+      const ruleClassifier = fakeRuleClassifier();
+      const lines: string[] = [];
+      const fake = fakeGit("git@github.com:acme/api.git", history);
+      const narrow = { ...options, since: new Date("2026-01-01T00:00:00Z"), until: new Date("2026-02-01T00:00:00Z") };
+      const report = await runScan(narrow, { graphql, classifier, cache: createCache(dir), log: (line) => lines.push(line), rules: { git: fake, cwd: "/work/api", classifier: ruleClassifier } });
+
+      assert.deepEqual(ruleClassifier.calls.flat().sort(), ["Regra antiga que continua em vigor hoje.", "Regra que sai depois do começo da janela."]);
+      assert.ok(lines.includes("  Regras: 2/2"), lines.join("\n"));
+      assert.ok(report.teamRules?.available);
+      if (!report.teamRules?.available) return;
+      assert.equal(report.teamRules.rules.length, 4);
+      assert.equal(report.teamRules.unclassifiedInWindow, 0, "rules outside the window are not counted as missing a theme");
+      assert.equal(report.teamRules.rules.filter((rule) => !rule.classified).length, 2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("logs one progress line per batch of rules", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-rules-"));
+    try {
+      const lines: string[] = [];
+      const many = `commit 4040404aaaaaaabbbbbbbcccccccdddddddeeee 2026-06-01T00:00:00Z
+
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1,5 @@
+${Array.from({ length: 5 }, (_, index) => `+- Regra numero ${index} sobre o estilo do código.`).join("\n")}
+`;
+      const classify = await classifyRulesWithCache(extractRules(many), {
+        classifier: fakeRuleClassifier(),
+        cache: createCache(dir),
+        reclassify: false,
+        log: (line) => lines.push(line),
+        batchSize: 2,
+      });
+      assert.equal(classify.length, 5);
+      assert.deepEqual(lines.filter((line) => line.includes("Regras:")), ["  Regras: 2/5", "  Regras: 4/5", "  Regras: 5/5"]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

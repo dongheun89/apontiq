@@ -125,14 +125,18 @@ function teamRulesLines(section: TeamRulesSection): string[] {
 
   const removed = rules.filter((rule) => rule.removedAt !== null).length;
   const measurable = rules.filter((rule) => rule.effect !== null);
-  const unclassified = rules.filter((rule) => !rule.classified).length;
+  const unclassified = section.unclassifiedInWindow;
   const removedText = removed > 0 ? ` (${removed} ${removed === 1 ? "removida" : "removidas"} depois)` : "";
   out.push(
     `Regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico git: ${plural(rules.length, "regra", "regras")}${removedText}, ` +
       `${measurable.length} ${measurable.length === 1 ? "ligada" : "ligadas"} a um tema.` +
-      (unclassified > 0 ? ` ${plural(unclassified, "regra ainda sem tema", "regras ainda sem tema")}: rode sem \`--no-classify\`.` : ""),
+      (unclassified > 0 ? ` ${plural(unclassified, "regra em vigor na janela sem tema", "regras em vigor na janela sem tema")}: rode sem \`--no-classify\`.` : ""),
     "",
   );
+  if (section.deletedFiles.length > 0) {
+    for (const deleted of section.deletedFiles) out.push(`- ${deleted.file} removido em ${day(deleted.removedAt)}: ${plural(deleted.rules, "regra", "regras")}`);
+    out.push("");
+  }
   out.push(
     `Para cada regra, a fatia do tema entre as threads classificadas nos ${section.windowDays} dias antes e depois da data em que ela entrou. ` +
       `As duas janelas têm o mesmo tamanho e ficam dentro do período do scan. Só aparecem regras com pelo menos ${section.minThreads} threads classificadas em cada janela. ` +

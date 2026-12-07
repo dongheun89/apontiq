@@ -53,7 +53,7 @@ Sem build, direto do código: `npm run dev -- scan --repo dono/nome`.
 | `--json` | — | Relatório em JSON |
 | `--out <arquivo>` | stdout | Grava o relatório num arquivo |
 
-Para referência de tempo: 80 PRs de um repositório público grande deram 289 threads, classificadas em cerca de 1 minuto.
+Para referência de tempo: 80 PRs de um repositório público grande deram 289 threads, classificadas em cerca de 1 minuto. Dentro de um clone, a primeira execução também liga as Regras do time a temas (ver abaixo), e essa parte é a mais lenta: algumas centenas de regras levam alguns minutos, com o progresso no log (`Regras: 40/180`). O resultado fica no cache, então as execuções seguintes pulam essa etapa.
 
 ## Preparar o repositório para os agentes: `apontiq init`
 
@@ -328,8 +328,8 @@ No `preflight`, o terceiro passo é abrir o PR. Se não há nada a fazer (nenhum
 
 **Regras do time.** Vem depois do review previsto, e só aparece completa quando o scan roda dentro de um clone local do repositório analisado (o remote `origin` precisa ser o mesmo do `--repo`). Fora do clone, a seção diz que precisa dele, e o resto do relatório sai igual.
 
-- **De onde vêm as regras.** Do histórico git do `CLAUDE.md`, do `AGENTS.md` (na raiz ou em subpastas) e das skills em `.claude/skills/**/SKILL.md`. Cada bullet, item numerado ou parágrafo que um commit adiciona ou edita vira uma regra, com a data e o SHA curto do commit. Títulos, blocos de código, tabelas, links soltos, chaves de front matter e linhas curtas ficam de fora. Uma regra editada conta como regra nova na data da edição, e a versão anterior fica marcada como removida.
-- **Tema da regra.** Uma chamada estruturada ao mesmo classificador do scan (`claude -p` ou `codex exec`, com o mesmo modelo), separada da classificação das threads e em lotes de 40 regras, liga cada regra a um tema da taxonomia, a um rótulo novo (`outro`) ou a nenhum (`nenhum`, para descrições de comando e contexto). O resultado fica no cache, pelo hash do texto da regra e pela versão da taxonomia: a segunda execução não reclassifica regras iguais. Com `--no-classify`, só aparece o que já estava no cache.
+- **De onde vêm as regras.** Do histórico git do `CLAUDE.md`, do `AGENTS.md` (na raiz ou em subpastas) e das skills em `.claude/skills/**/SKILL.md`. Cada bullet, item numerado ou parágrafo que um commit adiciona ou edita vira uma regra, com a data e o SHA curto do commit. Títulos, blocos de código, tabelas, links soltos, chaves de front matter e linhas curtas ficam de fora, assim como o que não é regra: uma introdução que termina em dois-pontos ("Na pasta do serviço de cobrança:"), um caminho sozinho (`src/billing/invoice.ts`) e um comando sozinho (`npm test`, ou uma linha que começa com `npm`, `npx`, `pnpm`, `yarn`, `just`, `make`, `cargo`, `go`, `bundle`, `rails`, `python`, `pip`, `uv` ou `git`). "Rode `npm test` antes de abrir PR" continua sendo uma regra. Uma regra editada conta como regra nova na data da edição, e a versão anterior fica marcada como removida.
+- **Tema da regra.** Uma chamada estruturada ao mesmo classificador do scan (`claude -p` ou `codex exec`, com o mesmo modelo), separada da classificação das threads e em lotes de 40 regras (com uma linha de progresso por lote, como nas threads), liga cada regra a um tema da taxonomia, a um rótulo novo (`outro`) ou a nenhum (`nenhum`, para descrições de comando e contexto). O resultado fica no cache, pelo hash do texto da regra e pela versão da taxonomia: a segunda execução não reclassifica regras iguais. Só vão ao classificador as regras que estiveram em vigor em algum momento da janela do scan (adicionadas antes do fim dela e não removidas antes do começo): num histórico longo, as removidas há meses não custam chamada nem entram no cálculo de efeito. Com `--no-classify`, só aparece o que já estava no cache.
 - **Efeito.** Para cada regra com tema, compara a fatia do tema entre as threads classificadas nos 60 dias antes e nos 60 dias depois da data da regra. As duas janelas encolhem juntas para caber no período do scan, então têm sempre o mesmo tamanho. Só entram no markdown as regras com **pelo menos 20 threads classificadas em cada janela**; as outras ficam no `--json`. A diferença não prova que a regra causou a mudança.
 
 ```
@@ -337,10 +337,12 @@ No `preflight`, o terceiro passo é abrir o PR. Se não há nada a fazer (nenhum
 
 Regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico git: 48 regras (6 removidas depois), 31 ligadas a um tema.
 
+- AGENTS.md removido em 30/09/2026: 5 regras
+
 - A regra "Comentário não afirma fato de outro arquivo sem spec." entrou em 21/08/2026 (CLAUDE.md, 3f2a9c1); o tema comentario-afirma-sem-trava passou de 1% (3 de 290 threads) para 3,4% (10 de 294), em 60 dias antes e depois.
 ```
 
-Quando nenhuma regra tem threads suficientes, a seção diz isso: "_Nenhuma regra com dados suficientes: cada janela precisa de pelo menos 20 threads classificadas._". No `--json`, o campo `teamRules` traz todas as regras, com `file`, `sha`, `addedAt`, `removedAt`, `theme`, `newLabel` e `effect` (`windowDays`, `before` e `after` com `threads`, `themeThreads` e `share`).
+Quando nenhuma regra tem threads suficientes, a seção diz isso: "_Nenhuma regra com dados suficientes: cada janela precisa de pelo menos 20 threads classificadas._". Quando um commit apaga um arquivo de regras inteiro (detectado no histórico, não por heurística), as remoções dele aparecem agrupadas numa linha "AGENTS.md removido em 30/09/2026: 5 regras", em vez de só engrossar a contagem de removidas. No `--json`, o campo `teamRules` traz `deletedFiles` (`file`, `removedAt`, `rules`), `unclassifiedInWindow` e todas as regras, com `file`, `sha`, `addedAt`, `removedAt`, `fileDeleted`, `theme`, `newLabel` e `effect` (`windowDays`, `before` e `after` com `threads`, `themeThreads` e `share`).
 
 **Preflight.** É a última seção e mede o `apontiq preflight`: os temas previstos ainda caem no review? O scan lê as execuções registradas em `preflight-runs.json` no cache e liga cada PR mergeado da janela à execução mais recente antes do merge, pela branch de origem do PR ou por um head SHA que seja um dos commits do PR (o nome da branch sobrevive a um rebase; o SHA, a uma branch renomeada). Para esses PRs, compara os temas previstos com os temas das threads classificadas que o PR recebeu.
 

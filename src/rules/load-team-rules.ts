@@ -1,6 +1,6 @@
 import { classifyRulesWithCache } from "../classify/rules-cached.ts";
 import type { RuleClassifier } from "../classify/rules.ts";
-import { extractRules, RULE_LOG_ARGS, type ClassifiedTeamRule } from "../domain/team-rules.ts";
+import { activeInWindow, extractRules, RULE_LOG_ARGS, type ClassifiedTeamRule } from "../domain/team-rules.ts";
 import type { RepoRef } from "../domain/types.ts";
 import { repoRoot, type Git } from "../git.ts";
 import { formatRepo, parseGitHubRemote } from "../github/repo.ts";
@@ -35,9 +35,10 @@ async function localClone(git: Git, cwd: string): Promise<{ root: string; origin
 
 /**
  * Regras do time from the git history of the local clone, each mapped to a
- * theme. Needs `cwd` inside a clone of `repo`; anywhere else it says so.
+ * theme. With `window`, only rules in force at some point of it are sent to
+ * the classifier; the rest keeps whatever the cache already knows. Needs `cwd` inside a clone of `repo`; anywhere else it says so.
  */
-export async function loadTeamRules(options: { repo: RepoRef; cwd: string; reclassify?: boolean }, deps: LoadTeamRulesDeps): Promise<LoadedTeamRules> {
+export async function loadTeamRules(options: { repo: RepoRef; cwd: string; reclassify?: boolean; window?: { since: Date; until: Date } }, deps: LoadTeamRulesDeps): Promise<LoadedTeamRules> {
   const slug = formatRepo(options.repo);
   const clone = await localClone(deps.git, options.cwd);
   if (!clone || !sameRepo(clone.origin, options.repo)) {
@@ -56,9 +57,14 @@ export async function loadTeamRules(options: { repo: RepoRef; cwd: string; recla
   }
 
   const rules = extractRules(log);
-  deps.log(`Regras do time: ${rules.length} encontradas no histórico de ${slug}.`);
+  const { window } = options;
+  const inWindow = window ? rules.filter((rule) => activeInWindow(rule, window.since, window.until)).length : rules.length;
+  deps.log(`Regras do time: ${rules.length} encontradas no histórico de ${slug}${window ? `, ${inWindow} em vigor na janela do scan` : ""}.`);
   return {
     available: true,
-    rules: await classifyRulesWithCache(rules, { classifier: deps.classifier, cache: deps.cache, reclassify: options.reclassify ?? false, log: deps.log }),
+    rules: await classifyRulesWithCache(rules, { classifier: deps.classifier, cache: deps.cache, reclassify: options.reclassify ?? false,
+      log: deps.log,
+      shouldClassify: window ? (rule) => activeInWindow(rule, window.since, window.until) : undefined,
+    }),
   };
 }

@@ -8,6 +8,8 @@ export interface TeamRule {
   addedAt: string;
   removedAt: string | null;
   removedSha: string | null;
+  /** The removal came from deleting the whole rules file, not from editing the rule. */
+  fileDeleted: boolean;
 }
 
 export interface ClassifiedTeamRule extends TeamRule {
@@ -20,6 +22,11 @@ export interface ClassifiedTeamRule extends TeamRule {
 /** Rules still in force that are linked to `theme`, oldest first. */
 export function rulesForTheme<T extends ClassifiedTeamRule>(rules: readonly T[], theme: string): T[] {
   return rules.filter((rule) => rule.theme === theme && rule.removedAt === null);
+}
+
+/** The rule was in force at some point of [since, until]: added before the end and not removed before the start. */
+export function activeInWindow(rule: Pick<TeamRule, "addedAt" | "removedAt">, since: Date, until: Date): boolean {
+  return Date.parse(rule.addedAt) < until.getTime() && (rule.removedAt === null || Date.parse(rule.removedAt) >= since.getTime());
 }
 
 /** A classified thread placed in time: when its opening comment was written. */
@@ -130,6 +137,8 @@ interface FileDiff {
   file: string;
   lines: NewLine[];
   removed: string[];
+  /** The commit deleted the whole file. */
+  deleted: boolean;
 }
 
 interface CommitDiff {
@@ -153,10 +162,46 @@ function isNoise(trimmed: string): boolean {
   return /^#{1,6}(\s|$)/.test(trimmed) || trimmed.startsWith("|") || trimmed.startsWith("<") || /^(-{3,}|\*{3,}|_{3,})$/.test(trimmed) || YAML_KEY.test(trimmed);
 }
 
+const RUNNERS = /^(?:\$\s+)?(?:npm|npx|pnpm|yarn|just|make|cargo|go|bundle|rails|python3?|pip3?|uv|git)\s/;
+
+/**
+ * Function words and modal verbs (pt-BR and English) that only appear in prose.
+ * A line that starts with a runner but carries one of them is a rule written in
+ * lowercase ("make sure the migration is reversible"), not a command.
+ */
+const PROSE_WORDS = new Set([
+  "a", "o", "os", "as", "um", "uma", "de", "da", "do", "das", "dos", "em", "no", "na", "para", "por", "com", "sem", "que", "se",
+  "não", "nunca", "sempre", "antes", "depois", "quando", "deve", "devem", "precisa", "precisam", "ser", "é", "são", "e", "ou",
+  "the", "an", "to", "of", "for", "with", "without", "never", "always", "before", "after", "must", "should", "sure", "be", "is",
+  "are", "when", "if", "and", "or", "not", "don't", "do",
+]);
+
+function hasProseWord(text: string): boolean {
+  return text.toLowerCase().split(/[\s,.;!?()]+/).some((word) => PROSE_WORDS.has(word));
+}
+
+/** Plain text of a line with the markdown emphasis and code ticks around it removed. */
+function bare(text: string): string {
+  return text.replace(/^[*_`\s]+|[*_`\s]+$/g, "");
+}
+
+/**
+ * Lines that sit in a rules file without being a rule: an intro ending in a
+ * colon, a lone path, a lone shell command. "Rode `npm test` antes de abrir PR"
+ * is a rule; "`npm test`" is not.
+ */
+function isNotARule(text: string): boolean {
+  if (/[:：][*_`\s]*$/.test(text)) return true;
+  const plain = bare(text);
+  if (/^[\w@.~+*/-]+$/.test(plain) && /[/.]/.test(plain)) return true;
+  if (/^`[^`]+`$/.test(text.trim())) return true;
+  return RUNNERS.test(text.trim()) && !hasProseWord(text);
+}
+
 function looksLikeRule(kind: "bullet" | "prose", parts: readonly string[]): string | null {
   const text = parts.join(" ").replace(/\s+/g, " ").trim();
   const withoutLinks = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "").replace(/https?:\/\/\S+/g, "");
-  if (words(withoutLinks) < 2) return null;
+  if (words(withoutLinks) < 2 || isNotARule(text)) return null;
   if (kind === "bullet") return words(text) >= MIN_BULLET_WORDS ? text : null;
   return words(text) >= MIN_PROSE_WORDS && text.length >= MIN_PROSE_CHARS ? text : null;
 }
@@ -220,7 +265,7 @@ function parseLog(log: string): CommitDiff[] {
     }
     const diff = DIFF.exec(line);
     if (diff && commit) {
-      file = { file: diff[1]!, lines: [], removed: [] };
+      file = { file: diff[1]!, lines: [], removed: [], deleted: false };
       commit.files.push(file);
       inHeader = true;
       continue;
@@ -232,7 +277,10 @@ function parseLog(log: string): CommitDiff[] {
       inHeader = false;
       continue;
     }
-    if (inHeader) continue;
+    if (inHeader) {
+      if (line.startsWith("deleted file mode")) file.deleted = true;
+      continue;
+    }
     if (line.startsWith("+")) file.lines.push({ text: line.slice(1), added: true });
     else if (line.startsWith(" ")) file.lines.push({ text: line.slice(1), added: false });
     else if (line.startsWith("-")) file.removed.push(line.slice(1).trim());
@@ -250,10 +298,11 @@ function parseLog(log: string): CommitDiff[] {
 export function extractRules(log: string): TeamRule[] {
   const rules: TeamRule[] = [];
   const active = new Map<string, { rule: TeamRule; lines: Set<string> }>();
-  const remove = (text: string, commit: CommitDiff) => {
+  const remove = (text: string, commit: CommitDiff, fileDeleted = false) => {
     const entry = active.get(text)!;
     entry.rule.removedAt = commit.date;
     entry.rule.removedSha = commit.sha;
+    entry.rule.fileDeleted = fileDeleted;
     active.delete(text);
   };
 
@@ -263,7 +312,7 @@ export function extractRules(log: string): TeamRule[] {
       for (const line of file.removed) {
         if (line === "" || addedLines.has(line)) continue;
         for (const [text, entry] of active) {
-          if (entry.rule.file === file.file && entry.lines.has(line)) remove(text, commit);
+          if (entry.rule.file === file.file && entry.lines.has(line)) remove(text, commit, file.deleted);
         }
       }
     }
@@ -273,7 +322,7 @@ export function extractRules(log: string): TeamRule[] {
         for (const [text, entry] of active) {
           if (entry.rule.file === file.file && unit.lines.some((line) => entry.lines.has(line))) remove(text, commit);
         }
-        const rule: TeamRule = { text: unit.text, file: file.file, sha: commit.sha, addedAt: commit.date, removedAt: null, removedSha: null };
+        const rule: TeamRule = { text: unit.text, file: file.file, sha: commit.sha, addedAt: commit.date, removedAt: null, removedSha: null, fileDeleted: false };
         rules.push(rule);
         active.set(unit.text, { rule, lines: new Set(unit.lines) });
       }

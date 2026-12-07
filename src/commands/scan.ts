@@ -69,7 +69,7 @@ export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<Sca
   if (!deps.rules) return report;
 
   const loaded = await loadTeamRules(
-    { repo: options.repo, cwd: deps.rules.cwd, reclassify: options.reclassify },
+    { repo: options.repo, cwd: deps.rules.cwd, reclassify: options.reclassify, window: { since: options.since, until: options.until } },
     { git: deps.rules.git, classifier: deps.rules.classifier, cache: deps.cache, log: deps.log },
   );
   const teamRules = buildTeamRulesSection(loaded, { since: options.since, until: options.until, threads: datedThemes(prs, classifications) });

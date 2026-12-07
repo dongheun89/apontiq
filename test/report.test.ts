@@ -108,6 +108,7 @@ describe("renderMarkdown: Regras do time", () => {
     addedAt: "2026-06-01T00:00:00.000Z",
     removedAt: null,
     removedSha: null,
+    fileDeleted: false,
     theme: "spec-espelho-faltando",
     newLabel: null,
     classified: true,
@@ -133,6 +134,8 @@ describe("renderMarkdown: Regras do time", () => {
           rule({ text: "Rode npm test antes de abrir PR.", theme: null }),
           rule({ text: "Sem N+1 em resolver.", theme: "n-mais-1", removedAt: "2026-09-10T00:00:00.000Z", effect: { ...enough, enoughData: false } }),
         ],
+        deletedFiles: [],
+        unclassifiedInWindow: 0,
       },
     });
     const section = markdown.slice(markdown.indexOf("## Regras do time"));
@@ -144,14 +147,31 @@ describe("renderMarkdown: Regras do time", () => {
     assert.match(section, /1 regra ligada a tema ficou de fora por falta de threads/);
   });
 
+  it("groups removals caused by a deleted rules file, and counts only in-window rules as missing a theme", () => {
+    const gone = (text: string) => rule({ text, removedAt: "2026-09-30T00:00:00.000Z", removedSha: "9999999", fileDeleted: true, theme: null, classified: false });
+    const markdown = renderMarkdown({
+      ...base,
+      teamRules: {
+        available: true,
+        windowDays: 60,
+        minThreads: 20,
+        rules: [gone("a regra um"), gone("a regra dois")],
+        deletedFiles: [{ file: "AGENTS.md", removedAt: "2026-09-30T00:00:00.000Z", rules: 2 }],
+        unclassifiedInWindow: 0,
+      },
+    });
+    assert.match(markdown, /- AGENTS\.md removido em 30\/09\/2026: 2 regras/);
+    assert.doesNotMatch(markdown, /sem tema/);
+  });
+
   it("says when no rule has enough data", () => {
-    const markdown = renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [rule({ effect: { ...enough, enoughData: false } })] } });
+    const markdown = renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [rule({ effect: { ...enough, enoughData: false } })], deletedFiles: [], unclassifiedInWindow: 0 } });
     assert.match(markdown, /Nenhuma regra com dados suficientes: cada janela precisa de pelo menos 20 threads classificadas/);
   });
 
   it("explains when the history is not available or has no rules", () => {
     assert.match(renderMarkdown({ ...base, teamRules: { available: false, reason: "rode o scan dentro de um clone local de acme/api." } }), /## Regras do time\n\n_rode o scan dentro de um clone local de acme\/api\._/);
-    assert.match(renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [] } }), /Nenhuma regra encontrada no histórico/);
+    assert.match(renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [], deletedFiles: [], unclassifiedInWindow: 0 } }), /Nenhuma regra encontrada no histórico/);
     assert.doesNotMatch(renderMarkdown(base), /Regras do time/);
   });
 });

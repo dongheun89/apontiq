@@ -1,4 +1,4 @@
-import { EFFECT_MIN_THREADS, EFFECT_WINDOW_DAYS, ruleEffect, type ClassifiedTeamRule, type DatedTheme, type RuleEffect } from "../domain/team-rules.ts";
+import { activeInWindow, EFFECT_MIN_THREADS, EFFECT_WINDOW_DAYS, ruleEffect, type ClassifiedTeamRule, type DatedTheme, type RuleEffect } from "../domain/team-rules.ts";
 import { OTHER_THEME } from "../domain/taxonomy.ts";
 import type { Classification, PullRequest } from "../domain/types.ts";
 import type { LoadedTeamRules } from "../rules/load-team-rules.ts";
@@ -8,9 +8,36 @@ export interface TeamRuleReport extends ClassifiedTeamRule {
   effect: RuleEffect | null;
 }
 
+/** A rules file deleted by one commit, with the rules that went with it. */
+export interface DeletedRulesFile {
+  file: string;
+  removedAt: string;
+  rules: number;
+}
+
 export type TeamRulesSection =
   | { available: false; reason: string }
-  | { available: true; windowDays: number; minThreads: number; rules: TeamRuleReport[] };
+  | {
+      available: true;
+      windowDays: number;
+      minThreads: number;
+      rules: TeamRuleReport[];
+      deletedFiles: DeletedRulesFile[];
+      /** Rules in force during the scan window that have no theme yet. */
+      unclassifiedInWindow: number;
+    };
+
+function deletedFiles(rules: readonly ClassifiedTeamRule[]): DeletedRulesFile[] {
+  const groups = new Map<string, DeletedRulesFile>();
+  for (const rule of rules) {
+    if (!rule.fileDeleted || rule.removedAt === null) continue;
+    const key = `${rule.file}\n${rule.removedSha}`;
+    const group = groups.get(key) ?? { file: rule.file, removedAt: rule.removedAt, rules: 0 };
+    group.rules += 1;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => a.removedAt.localeCompare(b.removedAt) || a.file.localeCompare(b.file));
+}
 
 /** Classified threads of the scan, dated by their opening comment. */
 export function datedThemes(prs: readonly PullRequest[], classifications: ReadonlyMap<string, Classification>): DatedTheme[] {
@@ -47,5 +74,6 @@ export function buildTeamRulesSection(
             minThreads,
           }),
   }));
-  return { available: true, windowDays, minThreads, rules };
+  const unclassifiedInWindow = rules.filter((rule) => !rule.classified && activeInWindow(rule, input.since, input.until)).length;
+  return { available: true, windowDays, minThreads, rules, deletedFiles: deletedFiles(rules), unclassifiedInWindow };
 }

@@ -19,6 +19,8 @@ export interface CachedRuleClassifyOptions {
   reclassify: boolean;
   log: (line: string) => void;
   batchSize?: number;
+  /** Rules that may be sent to the classifier; the others only use what the cache has. Default: all. */
+  shouldClassify?: (rule: TeamRule) => boolean;
 }
 
 /**
@@ -30,12 +32,14 @@ export async function classifyRulesWithCache(rules: readonly TeamRule[], options
   const pending = new Map<string, RuleToClassify>();
   for (const rule of rules) {
     const key = ruleCacheKey(rule.text);
+    if (options.shouldClassify && !options.shouldClassify(rule)) continue;
     if ((options.reclassify || !cache[key]) && !pending.has(key)) pending.set(key, { key, text: rule.text, file: rule.file });
   }
 
   const { classifier } = options;
   if (classifier && pending.size > 0) {
     options.log(`Ligando ${pending.size} regras do time a temas com ${classifier.name}…`);
+    let done = 0;
     for (const batch of chunk([...pending.values()], options.batchSize ?? RULE_BATCH_SIZE)) {
       try {
         const results = await classifier.classifyRules(batch);
@@ -47,6 +51,8 @@ export async function classifyRulesWithCache(rules: readonly TeamRule[], options
       } catch (error) {
         options.log(`  lote de regras falhou e fica para a próxima execução: ${error instanceof Error ? error.message : String(error)}`);
       }
+      done += batch.length;
+      options.log(`  Regras: ${done}/${pending.size}`);
     }
   }
 
