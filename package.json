@@ -1,25 +1,27 @@
 {
   "name": "apontiq",
   "version": "0.1.0",
-  "description": "Visualizador auto-hospedado de code reviews compartilháveis com controle de acesso",
-  "type": "module",
+  "description": "Diagnóstico e fechamento de code review na era dos agentes: aprende com o histórico de review do repositório.",
   "private": true,
-  "scripts": {
-    "start": "node --env-file-if-exists=.env src/server.js",
-    "test": "node --test",
-    "db:postgres:smoke": "node --env-file-if-exists=.env scripts/postgres-smoke.js",
-    "db:postgres:migrate-json": "node --env-file-if-exists=.env scripts/migrate-json-to-postgres.js",
-    "db:postgres:set-admin-password": "node --env-file-if-exists=.env scripts/set-admin-password.js",
-    "wasmer:postgres:check-env": "node --env-file-if-exists=.env scripts/wasmer-postgres-env-check.js",
-    "wasmer:postgres:manifest": "node --env-file-if-exists=.env scripts/create-wasmer-postgres-manifest.js"
+  "type": "module",
+  "bin": {
+    "apontiq": "dist/cli.js"
   },
+  "files": [
+    "dist"
+  ],
   "engines": {
-    "node": ">=18"
+    "node": ">=24"
   },
-  "dependencies": {
-    "gray-matter": "^4.0.3",
-    "marked": "^18.0.5",
-    "pg": "^8.22.0",
-    "sanitize-html": "^2.17.5"
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning src/cli.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
   }
 }

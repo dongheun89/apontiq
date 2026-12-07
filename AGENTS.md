@@ -1,44 +1,48 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Estrutura
 
-Apontiq is a small Node.js ESM app with no build step. Source lives in `src/`: `server.js` wires routes and startup, while helpers are split by concern (`config.js`, `store.js`, `auth.js`, `http.js`, `review-format.js`, `render-review.js`, `pr-comment.js`, `llm.js`, and `views.js`). `examples/` contains sample structured reviews, an AI prompt, and a legacy HTML review. `docs/` contains product, feature, ADR, and infra notes. `data/db.json` is runtime state; avoid treating it as source. `README.md` is the main user-facing reference.
+- O código fica em `src/`, separado por área: `github/`, `classify/`, `domain/`, `report/`, `store/` e `commands/`.
+- `domain/` só tem funções puras, sem I/O.
+- Os testes ficam em `test/`, com um arquivo por área e fixtures em `test/fixtures.ts`.
+- A documentação de produto fica em `docs/product/`; as decisões técnicas, em `docs/adr/`.
 
-## Build, Test, and Development Commands
+## Comandos
 
-- `npm install`: install dependencies from `package-lock.json`.
-- `npm start`: run `node --env-file-if-exists=.env src/server.js`.
-- `npm test`: run the automated test suite with `node --test`.
-- `PORT=4000 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=change-me npm start`: start locally with explicit first-boot admin credentials.
-- `node src/server.js`: fallback if your Node version does not support `--env-file-if-exists`.
+- `npm install`: instala as dependências de desenvolvimento.
+- `npm test`: suíte completa com `node:test`.
+- `npm run typecheck`: checagem de tipos de `src/` e `test/`.
+- `npm run build`: gera `dist/`, necessário para publicar e para o `npm link`.
+- `npm run dev -- scan --repo dono/nome`: roda a CLI sem build.
 
-There is no build command; the server runs directly from `src/`.
+## Estilo
 
-## Coding Style & Naming Conventions
+- TypeScript só com sintaxe apagável: sem `enum`, `namespace` ou parameter properties. Imports relativos com extensão `.ts`.
+- Indentação de dois espaços, aspas duplas, ponto e vírgula, funções pequenas.
+- camelCase em funções e variáveis; arquivos em minúsculas com hífen.
+- Mensagens ao usuário, relatório e help em pt-BR.
+- Não adicione dependência de runtime sem uma ADR justificando. Hoje não há nenhuma.
+- Comentários só quando registram uma restrição que o código não mostra.
 
-Use modern JavaScript modules (`import`/`export`) and keep dependencies minimal. Follow the existing two-space indentation, semicolon-terminated statements, double-quoted strings, and small focused helper functions. Prefer descriptive camelCase for functions and variables (`parseReviewSource`, `sendJson`) and lowercase hyphenated filenames for modules. Keep comments short and useful, especially around security, routing, or async job behavior.
+## Testes
 
-## Testing Guidelines
+- Cubra as funções puras com testes unitários (fechamento, priors, prompt, parse de entrada).
+- Teste a orquestração com fakes de `GraphQL` e de `Classifier`.
+- Nenhum teste chama a rede nem o `claude` de verdade.
+- Rode `npm test` e `npm run typecheck` antes de concluir qualquer mudança.
 
-Tests live in `test/` and use Node's built-in `node:test` runner. Prefer focused unit tests for pure modules (`review-format.js`, `pr-comment.js`) and integration tests that run `src/server.js` with a temporary `DATA_FILE` for route behavior. Use fixtures based on `examples/sample-review.md` and `examples/sample-review.json` when validating structured review parsing. Run `npm test` before finishing changes that touch parsing, routing, permissions, persistence, or review rendering.
+## Documentação
 
-## Documentation Guidelines
+- Toda mudança de comportamento atualiza o `README.md`, com exemplos concretos de comando e de saída.
+- Decisões técnicas relevantes viram ADR em `docs/adr/AAAA-MM-DD-assunto.md`.
 
-Every change must include a `README.md` update so the main project reference stays current. If the change affects admin/user-facing behavior inside the app, also update the embedded platform documentation in `src/views.js` (`docsPage`). Keep docs close to the behavior being changed and include concrete examples such as routes, commands, or review format snippets.
+## Commits e PRs
 
-When adding deeper repository documentation, use the existing `docs/` tree with clear ownership:
+- Mensagens curtas no imperativo, por exemplo `Add path priors to scan report`.
+- O PR traz um resumo, como foi verificado e o problema que resolve.
 
-- `docs/product/`: roadmap, next actions, and product direction.
-- `docs/adr/`: architecture decision records for important technical choices.
-- `docs/features/`: feature specs, flows, and product decisions.
-- `docs/infra/`: deployment, hosting, secrets, backups, and operations notes.
+## Segurança e privacidade
 
-Use short, dated filenames for ADRs, for example `docs/adr/2026-07-04-json-store.md`.
-
-## Commit & Pull Request Guidelines
-
-Git history is not available in this checkout, so no repository-specific commit convention can be inferred. Use concise imperative commit messages, for example `Add structured review validation tests` or `Fix viewer assignment check`. Pull requests should include a brief summary, manual verification steps, linked issue when applicable, and screenshots for visible UI changes.
-
-## Security & Configuration Tips
-
-Do not commit `.env`, secrets, real viewer data, or production `data/db.json` contents. Set a stable `SESSION_SECRET` outside local experiments. Keep `LLM_API_KEY` server-side only, and review changes touching CSRF, session cookies, password hashing, iframe sandboxing, or HTML sanitization carefully.
+- Não versione `.env`, tokens ou dados de repositórios analisados. O cache vive fora do repositório, em `~/.cache/apontiq`.
+- Fixtures usam dados inventados.
+- Mudanças em `classify/claude-code.ts` precisam manter duas proteções: a remoção de `ANTHROPIC_API_KEY` do ambiente do filho e o isolamento com `--safe-mode`, `--tools ""` e cwd temporário.

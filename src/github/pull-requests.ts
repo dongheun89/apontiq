@@ -1,0 +1,139 @@
+import type { PullRequest, RepoRef, ReviewThread, ThreadComment } from "../domain/types.ts";
+import type { GraphQL } from "./graphql.ts";
+
+export const MERGED_PRS_QUERY = `
+query($owner: String!, $name: String!, $cursor: String, $pageSize: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(first: $pageSize, after: $cursor, states: MERGED, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number title url createdAt mergedAt
+        author { login __typename }
+        commits(last: 100) { nodes { commit { oid } } }
+        reviewThreads(first: 100) {
+          nodes {
+            id isResolved isOutdated path line
+            comments(first: 10) {
+              nodes { url body createdAt author { login __typename } }
+            }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+interface Actor {
+  login: string;
+  __typename: string;
+}
+
+interface CommentNode {
+  url: string;
+  body: string;
+  createdAt: string;
+  author: Actor | null;
+}
+
+interface ThreadNode {
+  id: string;
+  isResolved: boolean;
+  isOutdated: boolean;
+  path: string;
+  line: number | null;
+  comments: { nodes: CommentNode[] };
+}
+
+export interface PullRequestNode {
+  number: number;
+  title: string;
+  url: string;
+  createdAt: string;
+  mergedAt: string;
+  author: Actor | null;
+  commits: { nodes: Array<{ commit: { oid: string } }> };
+  reviewThreads: { nodes: ThreadNode[] };
+}
+
+interface MergedPrsPage {
+  repository: {
+    pullRequests: {
+      pageInfo: { hasNextPage: boolean; endCursor: string | null };
+      nodes: PullRequestNode[];
+    };
+  } | null;
+}
+
+const GHOST = "ghost";
+
+function toComment(node: CommentNode): ThreadComment {
+  return {
+    author: node.author?.login ?? GHOST,
+    authorIsBot: node.author?.__typename === "Bot",
+    body: node.body,
+    createdAt: node.createdAt,
+    url: node.url,
+  };
+}
+
+export function toPullRequest(node: PullRequestNode): PullRequest {
+  const threads: ReviewThread[] = node.reviewThreads.nodes
+    .filter((thread) => thread.comments.nodes.length > 0)
+    .map((thread) => ({
+      id: thread.id,
+      path: thread.path,
+      line: thread.line,
+      isResolved: thread.isResolved,
+      isOutdated: thread.isOutdated,
+      comments: thread.comments.nodes.map(toComment),
+    }));
+  return {
+    number: node.number,
+    title: node.title,
+    url: node.url,
+    author: node.author?.login ?? GHOST,
+    createdAt: node.createdAt,
+    mergedAt: node.mergedAt,
+    commitShas: node.commits.nodes.map((entry) => entry.commit.oid.toLowerCase()),
+    threads,
+  };
+}
+
+export interface FetchOptions {
+  since: Date;
+  maxPrs?: number;
+  pageSize?: number;
+  onPage?: (fetched: number, oldestCreatedAt: string) => void;
+}
+
+/** Merged PRs created since `since`, newest first. */
+export async function fetchMergedPullRequests(graphql: GraphQL, repo: RepoRef, options: FetchOptions): Promise<PullRequest[]> {
+  const sinceIso = options.since.toISOString();
+  const result: PullRequest[] = [];
+  let cursor: string | null = null;
+
+  while (true) {
+    const page: MergedPrsPage = await graphql<MergedPrsPage>(MERGED_PRS_QUERY, {
+      owner: repo.owner,
+      name: repo.name,
+      cursor,
+      pageSize: options.pageSize ?? 20,
+    });
+    if (!page.repository) throw new Error(`Repositório não encontrado ou sem acesso: ${repo.owner}/${repo.name}`);
+
+    const { nodes, pageInfo } = page.repository.pullRequests;
+    let reachedWindowStart = false;
+    for (const node of nodes) {
+      if (node.createdAt < sinceIso) {
+        reachedWindowStart = true;
+        break;
+      }
+      result.push(toPullRequest(node));
+      if (options.maxPrs !== undefined && result.length >= options.maxPrs) return result;
+    }
+    const oldest = nodes.at(-1)?.createdAt;
+    if (oldest) options.onPage?.(result.length, oldest);
+    if (reachedWindowStart || !pageInfo.hasNextPage) return result;
+    cursor = pageInfo.endCursor;
+  }
+}

@@ -1,0 +1,56 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import type { Classification, PullRequest, RepoRef } from "../domain/types.ts";
+
+export interface CachedClassification extends Classification {
+  classifier: string;
+  taxonomyVersion: number;
+  classifiedAt: string;
+}
+
+export type ClassificationCache = Record<string, CachedClassification>;
+
+/**
+ * Per-repo cache outside the repository, so review data never lands in a commit.
+ * `$XDG_CACHE_HOME/apontiq/<owner>/<name>`, defaulting to `~/.cache`.
+ */
+export function cacheDir(repo: RepoRef, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+  const base = env.APONTIQ_CACHE_DIR || join(env.XDG_CACHE_HOME || join(home, ".cache"), "apontiq");
+  return join(base, repo.owner, repo.name);
+}
+
+async function readJson<T>(file: string, fallback: T): Promise<T> {
+  try {
+    return JSON.parse(await readFile(file, "utf8")) as T;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return fallback;
+    throw error;
+  }
+}
+
+async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  await writeFile(tmp, JSON.stringify(value), "utf8");
+  await rename(tmp, file);
+}
+
+export function createCache(dir: string) {
+  const classificationsFile = join(dir, "classifications.json");
+  const pullRequestsFile = join(dir, "pull-requests.json");
+  return {
+    dir,
+    loadClassifications: () => readJson<ClassificationCache>(classificationsFile, {}),
+    async saveClassifications(cache: ClassificationCache) {
+      await mkdir(dir, { recursive: true });
+      await writeJsonAtomic(classificationsFile, cache);
+    },
+    async savePullRequests(prs: PullRequest[]) {
+      await mkdir(dir, { recursive: true });
+      await writeJsonAtomic(pullRequestsFile, prs);
+    },
+  };
+}
+
+export type Cache = ReturnType<typeof createCache>;

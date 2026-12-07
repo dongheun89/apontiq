@@ -1,0 +1,63 @@
+export type ReviewerKind = "self" | "peer" | "bot";
+
+export type Closure =
+  | "corrigido"
+  | "recusado"
+  | "resolvido_sem_registro"
+  | "alterado_sem_registro"
+  | "ignorado";
+
+export const CLOSURES: readonly Closure[] = [
+  "corrigido",
+  "recusado",
+  "resolvido_sem_registro",
+  "alterado_sem_registro",
+  "ignorado",
+];
+
+/** What the replies of a thread say, as judged by the classifier. */
+export type ReplyVerdict = "aceite" | "recusa" | "ambigua" | "sem_resposta";
+
+export const REPLY_VERDICTS: readonly ReplyVerdict[] = ["aceite", "recusa", "ambigua", "sem_resposta"];
+
+export interface ThreadComment {
+  author: string;
+  authorIsBot: boolean;
+  body: string;
+  createdAt: string;
+  url: string;
+}
+
+export interface ReviewThread {
+  /** GitHub node id; stable across runs, used as the cache key. */
+  id: string;
+  path: string;
+  line: number | null;
+  isResolved: boolean;
+  isOutdated: boolean;
+  /** The first comment opens the thread; the rest are replies. */
+  comments: ThreadComment[];
+}
+
+export interface PullRequest {
+  number: number;
+  title: string;
+  url: string;
+  author: string;
+  createdAt: string;
+  mergedAt: string;
+  commitShas: string[];
+  threads: ReviewThread[];
+}
+
+export interface RepoRef {
+  owner: string;
+  name: string;
+}
+
+export interface Classification {
+  theme: string;
+  /** Free label proposed when no seed theme fits (theme === "outro"). */
+  newLabel: string | null;
+  verdict: ReplyVerdict;
+}
