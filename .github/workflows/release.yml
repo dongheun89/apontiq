@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Tag confere com o package.json
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comparar a tag com a versão do package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::A tag $TAG não bate com a versão do package.json (v$version). Ajuste a versão ou marque a tag certa."
+            exit 1
+          fi
+
+  checks:
+    name: Verificações
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publicar no npm
+    needs: [tag, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Decidir se publica
+        id: gate
+        run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "::warning::Publicação no npm pulada: o secret NPM_TOKEN não está configurado. A release no GitHub segue normalmente."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif [ "$(node -p "require('./package.json').private === true")" = "true" ]; then
+            echo "::warning::Publicação no npm pulada: o package.json ainda tem \"private\": true (o npm recusa publicar pacote privado). Ver o ticket #35. A release no GitHub segue normalmente."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.publish == 'true'
+        run: npm ci
+      - if: steps.gate.outputs.publish == 'true'
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  release:
+    name: Release no GitHub
+    needs: [tag, checks, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Extrair a seção do CHANGELOG
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/release-notes.ts "${TAG#v}" > "$RUNNER_TEMP/release-notes.md"
+      - name: Criar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag

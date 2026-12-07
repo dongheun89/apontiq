@@ -15,3 +15,4 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - `apontiq resolve`: brief com os achados pendentes de um PR, para o agente do dev.
 - `apontiq reply`: registra a decisão (SHA ou recusa) na thread de um achado.
 - Pacote npm instalável a partir do tarball de `npm pack`, que contém só o build, e `npm run smoke`, que empacota, instala num projeto temporário e roda `apontiq --help` e `apontiq --version`. O CI executa o smoke em cada mudança. O pacote continua privado.
+- Workflow de release por tag (`v*.*.*`): roda as verificações, publica no npm com proveniência quando há `NPM_TOKEN` e o pacote deixa de ser privado, e cria a release no GitHub com a seção do CHANGELOG.

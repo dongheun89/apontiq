@@ -320,6 +320,16 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 - **A chamada `codex exec` também roda isolada.** Ela usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.
 - **A conta usada é sempre a assinatura.** O Apontiq tira `ANTHROPIC_API_KEY` (e `OPENAI_API_KEY` e `CODEX_API_KEY`, no Codex) do ambiente dessa chamada, para que ela não seja cobrada como uso de API.
 
+## Release
+
+Uma versão sai de uma tag. O workflow `.github/workflows/release.yml` roda typecheck, testes, build e o smoke do pacote, publica no npm com proveniência e cria a release no GitHub com a seção do CHANGELOG.
+
+1. Ajuste `version` no `package.json` (por exemplo `0.2.0`).
+2. No `CHANGELOG.md`, mova o que está em `[Não lançado]` para uma seção `## [0.2.0] - AAAA-MM-DD`. Sem essa seção o workflow falha.
+3. Faça o commit, abra o PR e, depois do merge, marque a tag: `git tag v0.2.0 && git push origin v0.2.0`. A tag precisa ser `v` mais a versão do `package.json`, senão o workflow falha.
+
+Sem o secret `NPM_TOKEN`, ou enquanto o `package.json` tiver `"private": true`, a publicação é pulada com um aviso e o workflow termina com sucesso; a release no GitHub é criada do mesmo jeito, então dá para marcar tags de teste. Escolher a licença, remover a flag privada e configurar o `NPM_TOKEN` são passos do dono, no ticket [#35](https://github.com/douglaskurotaki/apontiq/issues/35).
+
 ## Desenvolvimento
 
 ```bash
