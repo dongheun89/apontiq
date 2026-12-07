@@ -110,7 +110,7 @@ describe("measurePreflight", () => {
     assert.match(markdown, /^## Preflight/);
     assert.match(markdown, /2 de 3 PRs mergeados passaram por preflight: \[#1\]\(https:\/\/github.com\/acme\/api\/pull\/1\), \[#2\]/);
     assert.match(markdown, /1 de 2 temas previstos \(50%\) apareceram no review mesmo assim/);
-    assert.match(markdown, /\| migration-schema \| `db\/migrate` \| 1 de 2 PRs \(50%\) \| 1 de 1 PRs \(100%\) \| poucos dados \|/);
+    assert.match(markdown, /\| migration-schema \| `db\/migrate` \| 1 de 2 PRs \(50%\) \| 1 de 1 PR \(100%\) \| poucos dados \|/);
     assert.match(markdown, /Ainda são poucos PRs com preflight/);
   });
 

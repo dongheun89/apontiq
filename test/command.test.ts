@@ -104,7 +104,8 @@ describe("open PR lookup", () => {
     await assert.rejects(resolvePullRequestNumber(undefined, REPO, detached), /HEAD destacado/);
 
     const none = fakeContext({ git: async () => "feat-y", graphql: async () => (async () => ({ repository: { pullRequests: { nodes: [] } } })) as GraphQL });
-    await assert.rejects(resolvePullRequestNumber(undefined, REPO, none), /Nenhum PR aberto para a branch "feat-y"/);
+    await assert.rejects(resolvePullRequestNumber(undefined, REPO, none), /Nenhum PR aberto para a branch "feat-y". Passe o número do PR./);
+    await assert.rejects(resolvePullRequestNumber(undefined, REPO, none, "Passe --pr <número>."), /Passe --pr <número>\./);
   });
 });
 

@@ -100,7 +100,7 @@ export async function resolveConfig(context: CommandContext): Promise<ApontiqCon
 }
 
 /** The PR number given as argument, else the open PR of the current branch. */
-export async function resolvePullRequestNumber(arg: string | undefined, repo: RepoRef, context: CommandContext): Promise<number> {
+export async function resolvePullRequestNumber(arg: string | undefined, repo: RepoRef, context: CommandContext, missing = "Passe o número do PR."): Promise<number> {
   if (arg !== undefined) {
     const number = Number(arg.replace(/^#/, ""));
     if (!Number.isInteger(number) || number < 1) throw new Error(`Número de PR inválido: "${arg}".`);
@@ -108,7 +108,7 @@ export async function resolvePullRequestNumber(arg: string | undefined, repo: Re
   }
   const branch = await currentBranch(context.git, context.cwd);
   const number = await findOpenPullRequestForBranch(await context.graphql(), repo, branch);
-  if (number === null) throw new Error(`Nenhum PR aberto para a branch "${branch}". Passe o número do PR.`);
+  if (number === null) throw new Error(`Nenhum PR aberto para a branch "${branch}". ${missing}`);
   return number;
 }
 

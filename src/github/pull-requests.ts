@@ -131,6 +131,16 @@ function notFound(repo: RepoRef): Error {
   return new Error(`Repositório não encontrado ou sem acesso: ${repo.owner}/${repo.name}`);
 }
 
+const NOT_RESOLVED = /Could not resolve to a (PullRequest|Repository)\b/;
+
+/** GitHub's English "Could not resolve to a …" as the pt-BR message for the repository or PR asked for; other errors pass through. */
+function translateNotFound(error: unknown, repo: RepoRef, number?: number): unknown {
+  const kind = error instanceof Error ? NOT_RESOLVED.exec(error.message)?.[1] : undefined;
+  if (kind === "PullRequest") return new Error(`PR #${number ?? "?"} não encontrado em ${repo.owner}/${repo.name}.`);
+  if (kind === "Repository") return notFound(repo);
+  return error;
+}
+
 export interface FetchOptions {
   since: Date;
   maxPrs?: number;
@@ -150,6 +160,8 @@ export async function fetchMergedPullRequests(graphql: GraphQL, repo: RepoRef, o
       name: repo.name,
       cursor,
       pageSize: options.pageSize ?? 20,
+    }).catch((error: unknown) => {
+      throw translateNotFound(error, repo);
     });
     if (!page.repository) throw notFound(repo);
 
@@ -161,7 +173,10 @@ export async function fetchMergedPullRequests(graphql: GraphQL, repo: RepoRef, o
         break;
       }
       result.push(toPullRequest(node));
-      if (options.maxPrs !== undefined && result.length >= options.maxPrs) return result;
+      if (options.maxPrs !== undefined && result.length >= options.maxPrs) {
+        options.onPage?.(result.length, node.createdAt);
+        return result;
+      }
     }
     const oldest = nodes.at(-1)?.createdAt;
     if (oldest) options.onPage?.(result.length, oldest);
@@ -176,6 +191,8 @@ export async function fetchPullRequest(graphql: GraphQL, repo: RepoRef, number: 
     owner: repo.owner,
     name: repo.name,
     number,
+  }).catch((error: unknown) => {
+    throw translateNotFound(error, repo, number);
   });
   if (!data.repository) throw notFound(repo);
   if (!data.repository.pullRequest) throw new Error(`PR #${number} não encontrado em ${repo.owner}/${repo.name}.`);
@@ -187,7 +204,9 @@ export async function findOpenPullRequestForBranch(graphql: GraphQL, repo: RepoR
   const data = await graphql<{ repository: { pullRequests: { nodes: Array<{ number: number }> } } | null }>(
     PULL_REQUEST_FOR_BRANCH_QUERY,
     { owner: repo.owner, name: repo.name, branch },
-  );
+  ).catch((error: unknown) => {
+    throw translateNotFound(error, repo);
+  });
   if (!data.repository) throw notFound(repo);
   return data.repository.pullRequests.nodes[0]?.number ?? null;
 }

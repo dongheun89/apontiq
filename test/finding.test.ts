@@ -94,6 +94,11 @@ describe("findingSummary", () => {
     assert.equal(findingSummary(CODERABBIT_BODY), "The invoice export never reaches GraphQL clients.");
   });
 
+  it("takes the title of a bold line whose badge is a <sub> image", () => {
+    const body = "**<sub><sub>![P1 Badge](https://img.shields.io/badge/P1-orange?style=flat)</sub></sub>  Valide o tenant antes de exportar**\n\nO export lê o tenant do corpo da requisição.";
+    assert.equal(findingSummary(body), "Valide o tenant antes de exportar");
+  });
+
   it("skips lines left with no text once badges are gone", () => {
     assert.equal(findingSummary('<img src="x.svg">\n\nUse `includes` aqui.'), "Use `includes` aqui.");
   });

@@ -148,7 +148,7 @@ apareceram no review.
 
   --repo <dono/nome>   repositório do cache (padrão: remote origin do diretório atual)
   --base <ref>         base do diff (padrão: branch padrão do origin, ou origin/main)
-  --window <janela>    histórico considerado: 90d, 6w, 6m ou AAAA-MM-DD
+  --window <janela>    histórico considerado: 90d, 6w, 6m, 1y ou AAAA-MM-DD
                        (padrão: .apontiq.json ou 90d)
   --json               brief em JSON no lugar de markdown
   --run [claude|codex] entrega o brief ao agente (claude -p ou codex exec), que

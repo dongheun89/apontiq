@@ -31,6 +31,17 @@ describe("cli", () => {
     assert.equal(unknown.code, 2);
     assert.match(unknown.stderr, /comando desconhecido "deploy"/);
 
+    const bogus = await cli("scan", "--bogus");
+    assert.equal(bogus.code, 1);
+    assert.match(bogus.stderr, /Opção desconhecida: --bogus\. Veja apontiq scan --help\./);
+    assert.doesNotMatch(bogus.stderr, /Unknown option/);
+
+    const missingValue = await cli("scan", "--repo");
+    assert.match(missingValue.stderr, /A opção --repo precisa de um valor\. Veja apontiq scan --help\./);
+
+    const extra = await cli("scan", "sobra");
+    assert.match(extra.stderr, /Argumento inesperado: sobra\. Veja apontiq scan --help\./);
+
     const badRepo = await cli("scan", "--repo", "nope");
     assert.equal(badRepo.code, 1);
     assert.match(badRepo.stderr, /Repositório inválido/);

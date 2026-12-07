@@ -69,3 +69,18 @@ describe("cleanCommentText", () => {
     assert.match(text, /\[…\]/);
   });
 });
+
+describe("cleanCommentText with badge images", () => {
+  const BADGE = "<sub><sub>![P1 Badge](https://img.shields.io/badge/P1-orange?style=flat)</sub></sub>";
+
+  it("drops the badge inside a bold title line and keeps the title", () => {
+    assert.equal(
+      cleanCommentText(`**${BADGE}  Valide o tenant antes de exportar**\n\nO export lê o tenant do corpo.`, 1000),
+      "**Valide o tenant antes de exportar**\n\nO export lê o tenant do corpo.",
+    );
+  });
+
+  it("drops bare markdown images and <sub> wrappers left empty, but not <sub> text", () => {
+    assert.equal(cleanCommentText("![P2 Badge](https://img.shields.io/badge/P2-yellow) Título\n\nH<sub>2</sub>O", 1000), "Título\n\nH<sub>2</sub>O");
+  });
+});

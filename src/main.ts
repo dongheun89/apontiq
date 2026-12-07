@@ -35,6 +35,25 @@ function version(): string {
   return pkg.version;
 }
 
+/** `parseArgs` errors arrive in English from Node; the user gets them in pt-BR, pointing at the command's help. */
+function userMessage(error: unknown, commandName: string): string {
+  if (!(error instanceof Error)) return String(error);
+  const help = `Veja apontiq ${commandName} --help.`;
+  const option = /'(--?[\w-]+)/.exec(error.message)?.[1];
+  switch ((error as { code?: string }).code) {
+    case "ERR_PARSE_ARGS_UNKNOWN_OPTION":
+      return `Opção desconhecida: ${option ?? "?"}. ${help}`;
+    case "ERR_PARSE_ARGS_INVALID_OPTION_VALUE":
+      return /does not take an argument/.test(error.message)
+        ? `A opção ${option ?? "?"} não recebe valor. ${help}`
+        : `A opção ${option ?? "?"} precisa de um valor. ${help}`;
+    case "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL":
+      return `Argumento inesperado: ${/'([^']*)'/.exec(error.message)?.[1] ?? "?"}. ${help}`;
+    default:
+      return error.message;
+  }
+}
+
 export async function main(argv: string[], context: CommandContext = defaultContext()): Promise<number> {
   const [name, ...rest] = argv;
   if (name === undefined || name === "-h" || name === "--help" || name === "help") {
@@ -57,7 +76,7 @@ export async function main(argv: string[], context: CommandContext = defaultCont
   try {
     return (await command.run(rest, context)) ?? 0;
   } catch (error) {
-    context.log(`apontiq: ${error instanceof Error ? error.message : String(error)}`);
+    context.log(`apontiq: ${userMessage(error, command.name)}`);
     return 1;
   }
 }

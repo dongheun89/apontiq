@@ -86,7 +86,7 @@ time lê o histórico git do CLAUDE.md, do AGENTS.md e das skills e mostra,
 por regra, a fatia do tema antes e depois de ela entrar.
 
   --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
-  --since <janela>     90d, 6w, 6m ou AAAA-MM-DD (padrão: 6m)
+  --since <janela>     90d, 6w, 6m, 1y ou AAAA-MM-DD (padrão: 6m)
   --max-prs <n>        lê no máximo n PRs, dos mais novos para os mais antigos
   --classifier <nome>  claude ou codex (padrão: .apontiq.json ou claude)
   --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);

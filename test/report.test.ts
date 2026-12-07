@@ -85,7 +85,7 @@ describe("buildReport + renderMarkdown", () => {
     assert.match(markdown, /PRs mergeados criados de 06\/06\/2026 a 06\/12\/2026/);
     assert.match(markdown, /\| Classificadas \| 3, com claude-code:sonnet \|/);
     assert.match(markdown, /\| \*\*Total\*\* \| 4 \| 25% \| 25% \| 25% \| 0% \| 25% \|/);
-    assert.match(markdown, /\*\*Achados graves ignorados:\*\* 1 de 1 \(100%\), em 1 PRs: \[#7\]/);
+    assert.match(markdown, /\*\*Achados graves ignorados:\*\* 1 de 1 \(100%\), em 1 PR: \[#7\]/);
     assert.match(markdown, /\| autorizacao-tenant \(grave\) \| 1 \|/);
     assert.match(markdown, /`termo-dominio` \(1\)/);
     assert.match(markdown, /Nenhum caminho com volume suficiente/);

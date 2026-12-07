@@ -42,3 +42,10 @@ describe("cacheDir", () => {
     assert.equal(cacheDir(repo, { APONTIQ_CACHE_DIR: "/tmp/q" }, "/home/ana"), "/tmp/q/acme/api");
   });
 });
+
+describe("parseSince with years", () => {
+  it("accepts 1y and 2y", () => {
+    assert.equal(parseSince("1y", NOW).toISOString(), "2025-12-06T15:00:00.000Z");
+    assert.equal(parseSince("2y", NOW, "--window").toISOString(), "2024-12-06T15:00:00.000Z");
+  });
+});

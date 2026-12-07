@@ -2,6 +2,10 @@ const INNERMOST_DETAILS = /<details\b[^>]*>((?:(?!<details\b)[\s\S])*?)<\/detail
 const AGENT_PROMPT_REGION = /<!--\s*ai-agent-prompt:start\s*-->[\s\S]*?<!--\s*ai-agent-prompt:end\s*-->/gi;
 /** Summaries of the `<details>` blocks where bots keep a code suggestion ("Committable suggestion", "Suggested fix"). */
 const SUGGESTION_SUMMARY = /committable suggestion|suggested (?:fix|change)|sugest[aã]o/i;
+/** Markdown image (`![P1 Badge](https://img.shields.io/...)`), with the blanks after it. */
+const MARKDOWN_IMAGE = /!\[[^\]]*\]\([^)]*\)[ \t]*/g;
+/** A `<sub>` left with nothing inside once its image is gone; nested ones go in the next pass. */
+const EMPTY_SUB = /<sub\b[^>]*>\s*<\/sub>[ \t]*/gi;
 const SUGGESTION_FENCE = /^[ \t]*```(?:suggestion|diff)[^\n]*\n[\s\S]*?\n[ \t]*```[ \t]*$/gm;
 
 export interface CleanOptions {
@@ -43,10 +47,16 @@ export function cleanCommentText(body: string, limit: number, options: CleanOpti
   text = text
     .replace(/<picture\b[^>]*>[\s\S]*?<\/picture>[ \t]*/gi, "")
     .replace(/<img\b[^>]*>[ \t]*/gi, "")
+    .replace(MARKDOWN_IMAGE, "")
     .replace(/\r\n/g, "\n")
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  do {
+    previous = text;
+    text = text.replace(EMPTY_SUB, "");
+  } while (text !== previous);
+  text = text.replace(/\n{3,}/g, "\n\n").trim();
   if (text.length <= limit) return text;
   const cut = `${text.slice(0, limit)} […]`;
   const fences = cut.match(/^\s*```/gm)?.length ?? 0;

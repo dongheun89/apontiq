@@ -7,7 +7,7 @@ import type { Classifier } from "../src/classify/classifier.ts";
 import { runScan } from "../src/commands/scan.ts";
 import type { Classification } from "../src/domain/types.ts";
 import { createGraphQL, resolveGitHubToken, type GraphQL } from "../src/github/graphql.ts";
-import { fetchMergedPullRequests, type PullRequestNode } from "../src/github/pull-requests.ts";
+import { fetchMergedPullRequests, fetchPullRequest, type PullRequestNode } from "../src/github/pull-requests.ts";
 import { prNode, threadNode } from "./fixtures.ts";
 import { createCache } from "../src/store/cache.ts";
 
@@ -49,6 +49,29 @@ describe("fetchMergedPullRequests", () => {
     const graphql = fakeGraphQL([[prNode(3, "2026-11-20T00:00:00Z"), prNode(2, "2026-11-10T00:00:00Z")]]);
     const prs = await fetchMergedPullRequests(graphql, { owner: "acme", name: "api" }, { since: new Date("2026-01-01"), maxPrs: 1 });
     assert.deepEqual(prs.map((pr) => pr.number), [3]);
+  });
+});
+
+describe("fetchMergedPullRequests progress", () => {
+  it("counts every PR read, including the page that hits maxPrs", async () => {
+    const graphql = fakeGraphQL([
+      [prNode(4, "2026-11-20T00:00:00Z"), prNode(3, "2026-11-19T00:00:00Z")],
+      [prNode(2, "2026-11-10T00:00:00Z"), prNode(1, "2026-11-09T00:00:00Z")],
+    ]);
+    const seen: number[] = [];
+    const options = { since: new Date("2026-01-01"), maxPrs: 3, onPage: (fetched: number) => void seen.push(fetched) };
+    await fetchMergedPullRequests(graphql, { owner: "acme", name: "api" }, options);
+    assert.deepEqual(seen, [2, 3]);
+  });
+});
+
+describe("GitHub not-found errors in pt-BR", () => {
+  const repo = { owner: "acme", name: "api" };
+  it("maps a missing PR and a missing repository", async () => {
+    const missing = (message: string) => (async () => Promise.reject(new Error(message))) as GraphQL;
+    await assert.rejects(fetchPullRequest(missing("Could not resolve to a PullRequest with the number of 99999."), repo, 99999), /^Error: PR #99999 não encontrado em acme\/api\.$/);
+    await assert.rejects(fetchPullRequest(missing("Could not resolve to a Repository with the name 'acme/api'."), repo, 1), /Repositório não encontrado ou sem acesso: acme\/api/);
+    await assert.rejects(fetchPullRequest(missing("boom"), repo, 1), /boom/);
   });
 });
 

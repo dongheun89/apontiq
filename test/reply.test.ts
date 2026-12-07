@@ -147,6 +147,13 @@ describe("apontiq reply (CLI)", () => {
     assert.equal(mutations(calls).length, 0);
   });
 
+  it("asks for --pr when the current branch has no open PR", async () => {
+    const none = (async () => ({ repository: { pullRequests: { nodes: [] } } })) as GraphQL;
+    const ctx = fakeContext({ git: async () => "feat-y", graphql: async () => none });
+    assert.equal(await main(["reply", "T_ONE", "--sha", SHA.slice(0, 7), "--repo", "acme/api"], ctx), 1);
+    assert.match(ctx.logs.join("\n"), /Passe --pr <número>/);
+  });
+
   it("requires exactly one of --sha and --refuse", async () => {
     const ctx = context(fakeGraphQL([]));
     assert.equal(await main(["reply", "T_ONE", "--pr", "7", "--repo", "acme/api"], ctx), 1);

@@ -1,10 +1,10 @@
 import type { PreflightMeasure, ThemeSample } from "../domain/preflight-measure.ts";
-import { percent } from "./markdown.ts";
+import { percent, plural } from "./markdown.ts";
 
 const MAX_PR_LINKS = 15;
 
 function sample(value: ThemeSample): string {
-  return `${value.appeared} de ${value.prs} PRs (${percent(value.appeared, value.prs)})`;
+  return `${value.appeared} de ${plural(value.prs, "PR", "PRs")} (${percent(value.appeared, value.prs)})`;
 }
 
 /** The "Preflight" section of the diagnóstico; a single line while the repository has no run. */
@@ -25,7 +25,7 @@ export function renderPreflight(measure: PreflightMeasure, counts: { threads: nu
 
   const links = withPreflight.slice(0, MAX_PR_LINKS).map((pr) => `[#${pr.number}](${pr.url})`).join(", ");
   const more = withPreflight.length > MAX_PR_LINKS ? ` e mais ${withPreflight.length - MAX_PR_LINKS}` : "";
-  out.push(`${withPreflight.length} de ${measure.pullRequests} PRs mergeados passaram por preflight: ${links}${more}.`, "");
+  out.push(`${withPreflight.length} de ${plural(measure.pullRequests, "PR mergeado", "PRs mergeados")} passaram por preflight: ${links}${more}.`, "");
 
   if (counts.threads > 0 && counts.classified === 0) {
     out.push("_Sem classificação: rode sem `--no-classify` para comparar os temas previstos com os recebidos._", "");

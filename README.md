@@ -42,7 +42,7 @@ Sem build, direto do código: `npm run dev -- scan --repo dono/nome`.
 | Opção | Padrão | O que faz |
 |---|---|---|
 | `--repo <dono/nome>` | remote `origin` | Repositório analisado |
-| `--since <janela>` | `6m` | `90d`, `6w`, `6m` ou `AAAA-MM-DD` |
+| `--since <janela>` | `6m` | `90d`, `6w`, `6m`, `1y` ou `AAAA-MM-DD` |
 | `--max-prs <n>` | todos | Limita os PRs lidos, dos mais novos para os mais antigos |
 | `--classifier <nome>` | `claude` | `claude` (`claude -p`) ou `codex` (`codex exec`) |
 | `--model <modelo>` | `sonnet` no claude; o do próprio codex no codex | Modelo do classificador (`haiku`, `sonnet`, `opus`… no Claude) |
@@ -378,7 +378,7 @@ apontiq preflight --json            # para o agente ou uma automação
 |---|---|---|
 | `--repo <dono/nome>` | remote `origin` | Repositório do cache usado |
 | `--base <ref>` | branch padrão do origin (`origin/HEAD`), ou `origin/main` | Base do diff: conta a partir do merge-base com ela |
-| `--window <janela>` | `90d` | Histórico considerado: `90d`, `6w`, `6m` ou `AAAA-MM-DD` |
+| `--window <janela>` | `90d` | Histórico considerado: `90d`, `6w`, `6m`, `1y` ou `AAAA-MM-DD` |
 | `--json` | — | Brief em JSON |
 | `--run [claude\|codex]` | `run.agent` | Entrega o brief ao agente, que só edita os arquivos (veja [`--run`](#executar-o-brief---run)) |
 

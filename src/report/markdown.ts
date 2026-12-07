@@ -71,7 +71,7 @@ function scanSections(report: ScanReport): string[] {
     const more = graveIgnored.prs.length > MAX_PR_LINKS ? ` e mais ${graveIgnored.prs.length - MAX_PR_LINKS}` : "";
     out.push(
       `**Achados graves ignorados:** ${graveIgnored.threads} de ${graveIgnored.graveThreads} (${percent(graveIgnored.threads, graveIgnored.graveThreads)})` +
-        (graveIgnored.prs.length > 0 ? `, em ${graveIgnored.prs.length} PRs: ${links}${more}.` : "."),
+        (graveIgnored.prs.length > 0 ? `, em ${plural(graveIgnored.prs.length, "PR", "PRs")}: ${links}${more}.` : "."),
       "",
     );
   }
@@ -106,7 +106,8 @@ function quoteRule(text: string): string {
   return text.length > MAX_RULE_CHARS ? `${text.slice(0, MAX_RULE_CHARS).trimEnd()}…` : text;
 }
 
-function plural(count: number, singular: string, pluralForm: string): string {
+/** "1 PR", "2 PRs": the count with the right form. */
+export function plural(count: number, singular: string, pluralForm: string): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
 

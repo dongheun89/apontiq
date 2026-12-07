@@ -110,7 +110,7 @@ export const replyCommand: Command = {
       values.sha !== undefined ? { kind: "fixed", sha: values.sha.trim() } : { kind: "refused", reason: values.refuse!.trim() };
 
     const repo = await resolveRepo(values.repo, context);
-    const number = await resolvePullRequestNumber(values.pr, repo, context);
+    const number = await resolvePullRequestNumber(values.pr, repo, context, "Passe --pr <número>.");
     const result = await runReply(
       { repo, number, id: positionals[0]!, decision, message: values.message, dryRun: values["dry-run"] },
       { graphql: await context.graphql(), log: context.log },

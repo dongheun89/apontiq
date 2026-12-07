@@ -1,5 +1,5 @@
 import type { PredictedTheme, PreflightBrief } from "../domain/preflight.ts";
-import { percent } from "./markdown.ts";
+import { percent, plural } from "./markdown.ts";
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" });
@@ -60,7 +60,7 @@ export function renderBrief(brief: PreflightBrief): string {
     "",
   );
   out.push(
-    `Histórico usado: ${brief.history.pullRequests} PRs mergeados desde ${day(brief.since)}, ${brief.history.classified} threads classificadas.`,
+    `Histórico usado: ${plural(brief.history.pullRequests, "PR mergeado", "PRs mergeados")} desde ${day(brief.since)}, ${plural(brief.history.classified, "thread classificada", "threads classificadas")}.`,
     "",
   );
 
