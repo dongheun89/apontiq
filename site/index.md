@@ -1,5 +1,7 @@
 ---
 layout: home
+title: Apontiq
+titleTemplate: O review que aprende e fecha
 
 hero:
   name: Apontiq
