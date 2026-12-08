@@ -700,6 +700,6 @@ src/
 test/                      um arquivo por área, com fakes de GitHub e do classificador
 ```
 
-Convenções de contribuição: [`AGENTS.md`](AGENTS.md). Arquitetura para agentes: [`CLAUDE.md`](CLAUDE.md). Vocabulário do domínio: [`GLOSSARY.md`](GLOSSARY.md). Decisões: [`docs/adr/`](docs/adr/). O trabalho é planejado em issues do GitHub: specs com o rótulo `spec` e tickets como sub-issues. O CI roda typecheck, testes, build e o smoke do pacote em cada PR.
+Convenções de contribuição e instruções para agentes: [`AGENTS.md`](AGENTS.md), que o [`CLAUDE.md`](CLAUDE.md) importa; regras por área, skills e o hook do Claude Code ficam em `.claude/`. Vocabulário do domínio: [`GLOSSARY.md`](GLOSSARY.md). Decisões: [`docs/adr/`](docs/adr/). O trabalho é planejado em issues do GitHub: specs com o rótulo `spec` e tickets como sub-issues. O CI roda typecheck, testes, build e o smoke do pacote em cada PR.
 
 O código do Apontiq v1 (o visualizador de reviews colados) saiu do repositório e continua no histórico do git, até o commit `59a7a35`.

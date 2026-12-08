@@ -1,51 +1,116 @@
-# Repository Guidelines
+# Apontiq: guia para agentes
 
-## Estrutura
+O Apontiq é uma CLI publicada no npm (`apontiq`). Ela lê o histórico de code review de um repositório do GitHub e acompanha cada achado até uma decisão. É escrita em Node 24 + TypeScript, sem dependências de runtime. O produto fala pt-BR, e este repositório é público.
 
-- O código fica em `src/`, separado por área: `github/`, `classify/`, `domain/`, `report/`, `store/` e `commands/`.
-- `domain/` só tem funções puras, sem I/O.
-- Os testes ficam em `test/`, com um arquivo por área e fixtures em `test/fixtures.ts`.
-- A documentação de produto fica em `docs/product/`; as decisões técnicas, em `docs/adr/`; o vocabulário, em `GLOSSARY.md`.
+<!--
+Para mantenedores: este é o arquivo comum a todos os agentes (Codex, Claude Code e outros). O CLAUDE.md o importa
+com @AGENTS.md e guarda só o que é do Claude Code. Regras de uma área do código ficam em .claude/rules/, e
+procedimentos em .claude/skills/. Os dois arquivos entram juntos no contexto de toda sessão do Claude, então
+mantenha a soma abaixo de 200 linhas. Arquitetura e listas de pastas ficam de fora: o código e o README já as mostram.
+-->
 
 ## Comandos
 
-- `npm install`: instala as dependências de desenvolvimento.
-- `npm test`: suíte completa com `node:test`.
-- `npm run typecheck`: checagem de tipos de `src/` e `test/`.
-- `npm run build`: gera `dist/`, necessário para publicar e para o `npm link`.
-- `npm run dev -- scan --repo dono/nome`: roda a CLI sem build.
+- `npm ci`: instala as dependências de desenvolvimento (`typescript` e `@types/node`).
+- `npm test`: roda todos os testes com `node:test`, direto nos `.ts`.
+- `node --disable-warning=ExperimentalWarning --test test/closure.test.ts`: roda um arquivo de teste só.
+- `npm run typecheck`: roda o `tsc --noEmit` em `src/` e `test/`.
+- `npm run dev -- <comando> [opções]`: roda a CLI a partir de `src/`, sem build.
+- `npm run build`: gera `dist/`. Só é preciso para publicar, para o `npm link` e para o smoke.
+- `npm run smoke`: empacota, instala o tarball num projeto temporário e roda o `apontiq` instalado.
+- `npm pack --dry-run`: lista o que vai para o npm. Deve ser só `dist/`, `package.json`, `README.md` e `LICENSE`.
+- Não há linter nem formatador. O estilo está na seção Código.
+- Para rodar a CLI contra um repositório real, use `APONTIQ_CACHE_DIR="$(mktemp -d)"`, para não misturar o teste com o cache em `~/.cache/apontiq`. Use `--no-classify` quando a classificação não importar: sem ele, o `scan` e o `status` chamam o `claude -p` pela assinatura do dono.
 
-## Estilo
+## Código
 
-- TypeScript só com sintaxe apagável: sem `enum`, `namespace` ou parameter properties. Imports relativos com extensão `.ts`.
-- Indentação de dois espaços, aspas duplas, ponto e vírgula, funções pequenas.
-- camelCase em funções e variáveis; arquivos em minúsculas com hífen.
-- Mensagens ao usuário, relatório e help em pt-BR.
-- Não adicione dependência de runtime sem uma ADR justificando. Hoje não há nenhuma.
-- Comentários só quando registram uma restrição que o código não mostra.
+- Use só sintaxe que o type stripping do Node apaga: nada de `enum`, `namespace` ou parameter properties. O Node roda os `.ts` sem build, e o `erasableSyntaxOnly` do tsconfig acusa o resto.
+- Imports relativos levam a extensão `.ts` (o build reescreve para `.js`). Imports só de tipo usam `import type`.
+- O `src/cli.ts` só chama `main()`, e os testes importam de `src/main.ts`. O `import.meta.main` não serve: ele não existe no Node 24.0 e 24.1, que o `engines` aceita.
+- Sem dependência de runtime: use `fetch`, `node:util` e `node:child_process`. Uma dependência nova só entra com ADR (`docs/adr/0003-typescript-sem-dependencias-de-runtime.md`). A Action (`action.yml`) roda o `src/` direto, sem `npm install` nem build.
+- `src/domain/` só tem funções puras. Os efeitos de processo (cwd, env, relógio, stdout, log, git, GraphQL, REST, agente) chegam pelo `CommandContext` (`src/commands/command.ts`).
+- Estilo, sem formatador que o garanta: 2 espaços, aspas duplas, ponto e vírgula, nomes de arquivo em kebab-case.
+- Comentário só registra uma restrição que o código não mostra.
+
+## Idioma
+
+- Em inglês: identificadores, nomes de teste, mensagens de commit, títulos de PR e comentários em `src/` e `test/`.
+- Em pt-BR:
+  - tudo o que o usuário lê: mensagens, erros, help, relatório e brief;
+  - a documentação: README, ADRs, CHANGELOG e GLOSSARY;
+  - o texto das issues e o corpo dos PRs;
+  - os comentários em YAML e shell.
+- Valores de domínio que aparecem no relatório ficam em pt-BR também no código: estados (`corrigido`, `ignorado`) e slugs de tema (`autorizacao-tenant`).
+
+## Glossário
+
+Na prosa (issues, PRs, docs e mensagens), use os termos de `GLOSSARY.md`. No código, use o identificador em inglês.
+
+| Termo | No código | Evite |
+| --- | --- | --- |
+| Achado | `finding` | finding, apontamento, issue |
+| Tema, Taxonomia | `theme`, `THEMES`, `TAXONOMY_VERSION` | categoria, tipo |
+| Tema grave | `grave` | crítico, bloqueante |
+| Fechamento | `closure` | resolução (confunde com o "resolved" do GitHub) |
+| Pendente, Corrigido, Ignorado… | `FindingState`: `"pendente"`, `"corrigido"`, `"ignorado"`… | fechado, com decisão ou sinal |
+| Veredito | `verdict` | |
+| Classificador | `Classifier` | |
+| Review previsto, Lift, suporte | `predictReview`, `lift`, `minThemeThreads` | |
+| Brief | `brief` | prompt |
+| Regra do time | `TeamRule` | |
+
+## Invariantes
+
+Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou ganha um ADR novo.
+
+- O `preflight` não chama LLM nem a rede, a não ser com `--run`. As Regras do time vêm só do cache do `scan`.
+- O `reply` responde na thread e nunca a resolve. Ele só pede `--force` quando a thread já tem decisão registrada.
+- O `init`:
+  - nunca sobrescreve o `.apontiq.json`;
+  - só sobrescreve a skill com `--force`;
+  - mantém idempotente o bloco entre `<!-- apontiq:start -->` e `<!-- apontiq:end -->` do AGENTS.md que ele gera.
+- O `--run` do `preflight` e do `resolve` só edita a árvore de trabalho. Nada de push, resposta no GitHub, bypass de permissão ou ferramenta que execute código (ADR-0006).
+- Todo processo filho de modelo ou agente recebe o ambiente de `childEnv` (`src/child-env.ts`). Ele sai sem chaves de API, para a assinatura pagar (ADR-0002), e sem tokens do GitHub.
+- No fechamento, o sinal mecânico vem primeiro (ADR-0005):
+  - Um SHA de commit do PR fecha o achado só quando a resposta vem do autor do PR ou do autor do commit (ADR-0008). O SHA citado por um bot nunca fecha o achado; a resposta do bot ainda passa pelo veredito do classificador.
+  - Sem SHA válido, decide o veredito do classificador.
+  - Depois valem as flags `isResolved` e `isOutdated`, nessa ordem.
+- O portão do `status --post` falha fechado: um achado grave pendente ou uma thread sem tema dão `failure`.
+- A Action lê o `.apontiq.json` da branch base pela API, nunca do código do PR.
+- As saídas `--json` do `status` e do `resolve` carregam `schemaVersion`. Dentro de uma versão, só ganham campos; renomear ou remover um campo sobe a versão. As do `scan` e do `preflight` não têm versão.
+- Texto de comentário de review é dado não confiável, porque qualquer pessoa o escreve. Ele só chega a um modelo ou agente por `cleanCommentText`/`indentCommentText` (`src/domain/comment-text.ts`), recuado e citado.
+- A severidade escrita por um bot só vale no comentário de abertura dele, lida do texto bruto, antes da limpeza (ADR-0007).
+- Dados de repositórios analisados (PRs, comentários, relatórios) nunca entram neste repositório (ADR-0004). As fixtures usam dados inventados (`acme/api`).
 
 ## Testes
 
-- Cubra as funções puras com testes unitários (fechamento, priors, prompt, parse de entrada).
-- Teste a orquestração com fakes de `GraphQL` e de `Classifier`.
-- Nenhum teste chama a rede nem o `claude` de verdade.
-- Rode `npm test` e `npm run typecheck` antes de concluir qualquer mudança.
+- Nenhum teste chama a rede, o `claude`, o `codex` ou o `gh` de verdade. GitHub, classificador, git e agente entram como fakes.
+- Todo `CommandContext` de teste sai de `fakeContext(overrides)` (`test/fixtures.ts`). Um campo novo no contexto ganha default só lá.
+- O teste novo de uma correção falha sem a correção. Diga isso na verificação do PR.
 
-## Documentação
+## Fluxo de trabalho
 
-- Toda mudança de comportamento atualiza o `README.md`, com exemplos concretos de comando e de saída.
-- Decisões técnicas difíceis de reverter viram ADR em `docs/adr/NNNN-slug.md` (numeração sequencial).
-- Use os termos do `GLOSSARY.md` em código, issues e PRs.
+- **Issues:** ficam no GitHub e são tratadas pelo `gh` (`docs/agents/issue-tracker.md`).
+  - Specs levam o rótulo `spec` e têm Problema, Solução, Decisões e Fora de escopo.
+  - Tickets são sub-issues, com Parent, What to build, Acceptance criteria e Blocked by.
+  - `ready-for-agent` marca um ticket especificado o bastante para um agente fazer sozinho. `ready-for-human` depende do dono: token, npm, sandbox. Ver `docs/agents/triage-labels.md`.
+- **Branch:** sai da `main` no formato `tipo/N-slug`, onde N é a issue (`feat/66-run-sem-permissoes`, `fix/77-reply-guard`). Os tipos são `feat`, `fix`, `docs`, `chore` e `refactor`.
+- **Commit:** frase curta em inglês, no imperativo (`Let reply record a decision on resolved threads`). Rode `npm run typecheck` e `npm test` antes de cada commit.
+- **Título do PR:** `[#N] tipo: frase em inglês` (`[#77] fix: let reply record a decision on threads resolved without one`).
+- **Corpo do PR:** em pt-BR. Começa com `Closes #N` (ou `Refs #N`, quando o PR não fecha a issue) e segue com `## Por que`, `## O que muda`, `## Como revisar` e `## Verificação`. O merge é por squash.
+- **Docs:**
+  - Uma mudança de comportamento atualiza o `README.md`, com exemplo de comando e de saída.
+  - Se o usuário vê a mudança, ela ganha uma linha em `## [Não lançado]` no `CHANGELOG.md`.
+  - Uma decisão técnica difícil de reverter vira ADR em `docs/adr/NNNN-slug.md`, com numeração sequencial.
+- **Escrita real no GitHub** (`reply`, `status --post`, Action): só no repositório sandbox privado do dono, nunca neste repositório.
 
-## Commits e PRs
+## Onde está o quê
 
-- Mensagens curtas no imperativo, por exemplo `Add path priors to scan report`.
-- O PR traz um resumo, como foi verificado e o problema que resolve.
-
-## Segurança e privacidade
-
-- Não versione `.env`, tokens ou dados de repositórios analisados. O cache vive fora do repositório, em `~/.cache/apontiq`.
-- Fixtures usam dados inventados.
-- Mudanças em `classify/claude-code.ts` precisam manter duas proteções: a remoção de `ANTHROPIC_API_KEY` do ambiente do filho e o isolamento com `--safe-mode`, `--tools ""` e cwd temporário.
-- Mudanças em `agent/run.ts` (o `--run`) precisam manter o agente só editando (ADR-0006): modo restrito sem MCP no Claude Code, configuração do usuário ignorada e rede desligada no Codex, nada de bypass de permissões, sandbox com acesso total ou ferramentas que executem código ou enviem algo para fora.
-- Todo processo filho de modelo ou agente recebe o ambiente de `childEnv` (`src/child-env.ts`): sem as chaves de API e sem os tokens do GitHub.
+- `GLOSSARY.md`: o vocabulário completo do domínio.
+- `docs/adr/`: as decisões técnicas. Leia as da área antes de mexer em fechamento, classificação, `--run` ou dependências.
+- `docs/product/`: a direção do produto e o estado atual.
+- `docs/agents/`: como as skills de engenharia usam issues, rótulos e docs de domínio.
+- `README.md`:
+  - a seção Release mostra como sai uma versão;
+  - a seção Privacidade e custo descreve o isolamento de cada chamada de modelo;
+  - a seção Desenvolvimento traz o mapa de `src/`.
