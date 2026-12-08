@@ -72,7 +72,17 @@ npm install -g apontiq
 
 O pacote não tem dependências de runtime e leva só o build (`dist/`), o `package.json`, o README e a licença. `apontiq --version` mostra a versão instalada. As mudanças ficam no [`CHANGELOG.md`](CHANGELOG.md). Licença: [MIT](LICENSE).
 
-**Pela fonte.** `git clone https://github.com/douglaskurotaki/apontiq.git`, depois `npm ci`, `npm run build` e `npm link`, que deixa o comando `apontiq` disponível. Sem build, direto do código: `npm run dev -- scan --repo dono/nome`. O `npm run smoke` empacota, instala o tarball num projeto temporário e roda o comando instalado; é um passo do CI.
+**Pela fonte.**
+
+```bash
+git clone https://github.com/douglaskurotaki/apontiq.git
+cd apontiq
+npm ci
+npm run build
+npm link            # deixa o comando `apontiq` disponível
+```
+
+Sem build, direto do código: `npm run dev -- scan --repo dono/nome`. O `npm run smoke` empacota, instala o tarball num projeto temporário e roda o comando instalado; é um passo do CI.
 
 ## Diagnóstico: `apontiq scan`
 
@@ -656,9 +666,10 @@ Uma versão sai de uma tag. O workflow `.github/workflows/release.yml` roda type
 2. No `CHANGELOG.md`, mova o que está em `[Não lançado]` para uma seção `## [0.2.0] - AAAA-MM-DD`. Sem essa seção o workflow falha.
 3. Faça o commit, abra o PR e, depois do merge, marque a tag: `git tag v0.2.0 && git push origin v0.2.0`. A tag precisa ser `v` mais a versão do `package.json`, senão o workflow falha.
 
-**Publicação sem token.** O npm aceita o `release.yml` deste repositório pelo OIDC do GitHub (trusted publishing): nenhum token fica guardado em secret, e cada versão publicada sai com atestado de proveniência. A relação de confiança é criada uma vez, por quem mantém o pacote no npm, com 2FA ligado na conta:
+**Publicação sem token.** O npm aceita o `release.yml` deste repositório pelo OIDC do GitHub (trusted publishing): nenhum token fica guardado em secret, e cada versão publicada sai com atestado de proveniência. A relação de confiança é criada uma vez, por quem mantém o pacote no npm, com 2FA ligado na conta e npm 11.15.0 ou mais novo (o Node 24.0 vem com o 11.3):
 
 ```bash
+npm install -g npm@11   # o npm trust pede 11.15.0 ou mais novo
 npm trust github apontiq --file release.yml --repo douglaskurotaki/apontiq --allow-publish
 ```
 
