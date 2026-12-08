@@ -6,7 +6,11 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 ## [0.1.1] - 2026-12-08
 
-Primeira versão publicada no npm: `npm install -g apontiq`. Licença MIT. A 0.1.0 ficou retida no staged publishing do npm e não foi publicada; o número não pode ser reaproveitado.
+Mesmo código da 0.1.0. É a primeira versão publicada pelo workflow de release, por trusted publishing, com atestado de proveniência.
+
+## [0.1.0] - 2026-12-08
+
+Primeira versão no npm: `npm install -g apontiq`. Licença MIT. Publicada da máquina do dono, pelo staged publishing do npm, sem proveniência.
 
 ### Adicionado
 

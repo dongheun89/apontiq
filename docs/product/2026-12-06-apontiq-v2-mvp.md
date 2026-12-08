@@ -269,9 +269,9 @@ O que mudou em relação ao desenho:
 - **A Action antecipa parte do App.** O fechamento em cada PR já roda sem nada na máquina do dev, sem servidor, publicando como `github-actions[bot]`. Em 2026-12-08 ela rodou de ponta a ponta no sandbox com o token da assinatura ([#37](https://github.com/douglaskurotaki/apontiq/issues/37)): classificou, publicou `failure` com o grave pendente e `success` depois de uma recusa e de um `reply --sha`.
 - **O texto dos comentários é tratado como dado não confiável.** O `preflight` e o `resolve` dizem isso ao agente, e o `--run` não pode fazer commit, push nem responder no PR.
 
-### Depende do dono
+### Publicação
 
-- **Primeira publicação no npm** ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)). A licença é MIT, o pacote existe no npm e a relação de confiança com o `release.yml` está criada; a 0.1.1 sai da tag, sem token e com proveniência.
+- **No npm desde 2026-12-08** ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)), licença MIT. A 0.1.0 saiu da máquina do dono; a 0.1.1 em diante sai da tag pelo `release.yml`, por trusted publishing, sem token e com proveniência.
 
 ### Sem servidor por enquanto
 
