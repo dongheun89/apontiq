@@ -27,6 +27,9 @@ jobs:
     name: Verificações
     uses: ./.github/workflows/ci.yml
 
+  # Trusted publishing: o npm autentica este workflow pelo OIDC do GitHub, sem token guardado, e gera a
+  # proveniência sozinho. A relação de confiança é criada uma vez pelo dono (README, seção Release) e
+  # aponta para este arquivo pelo nome: renomear o release.yml quebra a publicação.
   publish:
     name: Publicar no npm
     needs: [tag, checks]
@@ -34,8 +37,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,14 +44,19 @@ jobs:
           node-version: 24
           cache: npm
           registry-url: https://registry.npmjs.org
+      # O trusted publishing pede npm 11.5.1 ou mais novo, e o npm que vem com o Node 24 pode ser anterior.
+      - name: Atualizar o npm
+        run: npm install --global npm@11
       - name: Decidir se publica
         id: gate
         run: |
-          if [ -z "$NPM_TOKEN" ]; then
-            echo "::warning::Publicação no npm pulada: o secret NPM_TOKEN não está configurado. A release no GitHub segue normalmente."
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          if [ "$(node -p "require('./package.json').private === true")" = "true" ]; then
+            echo "::warning::Publicação no npm pulada: o package.json tem \"private\": true. A release no GitHub segue normalmente."
             echo "publish=false" >> "$GITHUB_OUTPUT"
-          elif [ "$(node -p "require('./package.json').private === true")" = "true" ]; then
-            echo "::warning::Publicação no npm pulada: o package.json ainda tem \"private\": true (o npm recusa publicar pacote privado). Ver o ticket #35. A release no GitHub segue normalmente."
+          elif [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "::notice::$name@$version já está no npm; a publicação é pulada e a release no GitHub segue normalmente."
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -58,9 +64,7 @@ jobs:
       - if: steps.gate.outputs.publish == 'true'
         run: npm ci
       - if: steps.gate.outputs.publish == 'true'
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
 
   release:
     name: Release no GitHub

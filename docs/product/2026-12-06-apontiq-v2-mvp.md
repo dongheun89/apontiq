@@ -266,13 +266,12 @@ As seções acima são o desenho de 2026-12-06 e ficam como estão. Esta seção
 O que mudou em relação ao desenho:
 
 - **Commit status no lugar do check run.** Sem App, o fechamento sai como commit status pela conta do dev ([ADR-0001](../adr/0001-cli-primeiro-sem-app.md)). Não há estado `neutral`: o modo aviso é um status fora da lista de obrigatórios, e o modo bloqueio é marcá-lo como obrigatório na proteção de branch.
-- **A Action antecipa parte do App.** O fechamento em cada PR já roda sem nada na máquina do dev, sem servidor, publicando como `github-actions[bot]`.
+- **A Action antecipa parte do App.** O fechamento em cada PR já roda sem nada na máquina do dev, sem servidor, publicando como `github-actions[bot]`. Em 2026-12-08 ela rodou de ponta a ponta no sandbox com o token da assinatura ([#37](https://github.com/douglaskurotaki/apontiq/issues/37)): classificou, publicou `failure` com o grave pendente e `success` depois de uma recusa e de um `reply --sha`.
 - **O texto dos comentários é tratado como dado não confiável.** O `preflight` e o `resolve` dizem isso ao agente, e o `--run` não pode fazer commit, push nem responder no PR.
 
 ### Depende do dono
 
-- **Licença e publicação no npm** ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)). Até lá, a instalação é pela fonte (`npm link`) ou pelo tarball.
-- **Teste de ponta a ponta da Action com o token da assinatura** ([#37](https://github.com/douglaskurotaki/apontiq/issues/37)), no repositório sandbox.
+- **Primeira publicação no npm** ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)). A licença é MIT e o pacote é público; falta o dono publicar a 0.1.0 da própria máquina, porque o npm só aceita trusted publishing para um pacote que já existe, e criar a relação de confiança com o `release.yml`. As versões seguintes saem da tag, sem token.
 - **GitHub App e hospedagem** ([#10](https://github.com/douglaskurotaki/apontiq/issues/10)): o desenho das seções 3.1, 4 e 5.2 continua sendo o destino.
 
 ### Limites conhecidos

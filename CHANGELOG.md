@@ -4,6 +4,10 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 ## [Não lançado]
 
+## [0.1.0] - 2026-12-08
+
+Primeira versão publicada no npm: `npm install -g apontiq`. Licença MIT.
+
 ### Adicionado
 
 - `apontiq scan`: diagnóstico de review de um repositório a partir dos PRs mergeados, com fechamento dos achados, temas por caminho e classificação das threads (cache fora do repositório).
@@ -18,8 +22,8 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - `--run [claude|codex]` no `preflight` e no `resolve`: entrega o brief ao agente do dev (`claude -p` ou `codex exec`), que só edita a árvore de trabalho; commit, push e os `apontiq reply` ficam com o dev, que recebe os próximos passos. O agente padrão vem de `run.agent` no `.apontiq.json`.
 - GitHub Action reutilizável (`uses: douglaskurotaki/apontiq@<ref>`) que publica o `apontiq/fechamento` em cada PR, com cache de classificação e `CLAUDE_CODE_OAUTH_TOKEN` opcional.
 - Texto de comentário endurecido: o prompt do classificador recua cada linha do comentário (nenhum comentário abre uma thread nova), o brief do `resolve` mantém a sugestão commitável dos bots sem o prompt para agentes, o `status --json` traz `groupState` em cada achado e a skill e o bloco do AGENTS.md do `init` dizem que o texto dos comentários é dado de revisor.
-- Pacote npm instalável a partir do tarball de `npm pack`, que contém só o build, e `npm run smoke`, que empacota, instala num projeto temporário e roda `apontiq --help` e `apontiq --version`. O CI executa o smoke em cada mudança. O pacote continua privado.
-- Workflow de release por tag (`v*.*.*`): roda as verificações, publica no npm com proveniência quando há `NPM_TOKEN` e o pacote deixa de ser privado, e cria a release no GitHub com a seção do CHANGELOG.
+- Pacote npm com só o build, e `npm run smoke`, que empacota, instala num projeto temporário e roda `apontiq --help` e `apontiq --version`. O CI executa o smoke em cada mudança.
+- Workflow de release por tag (`v*.*.*`): roda as verificações, publica no npm por trusted publishing (OIDC do GitHub, sem token guardado, com atestado de proveniência), pula a versão que já está no npm e cria a release no GitHub com a seção do CHANGELOG.
 
 ### Mudado
 

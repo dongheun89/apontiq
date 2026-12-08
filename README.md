@@ -14,14 +14,10 @@ O Apontiq não é mais um revisor de IA e não exige nenhuma entrada manual. O d
 
 Do zero até o primeiro PR com todos os achados decididos. Precisa de Node 24, do [`gh`](https://cli.github.com) logado e do [Claude Code](https://claude.com/claude-code) logado com a sua assinatura (detalhes em [Requisitos](#requisitos)).
 
-**1. Instale pela fonte.** O pacote ainda não está no npm; `npm i -g apontiq` passa a valer quando o ticket [#35](https://github.com/douglaskurotaki/apontiq/issues/35) sair.
+**1. Instale.** Para instalar pela fonte, veja [Instalação](#instalação).
 
 ```bash
-git clone https://github.com/douglaskurotaki/apontiq.git
-cd apontiq
-npm ci
-npm run build
-npm link            # deixa o comando `apontiq` disponível
+npm install -g apontiq
 apontiq --version
 ```
 
@@ -60,7 +56,7 @@ Com a skill do `init`, o Claude Code roda o `preflight`, o `resolve` e o `reply`
 
 ## Status
 
-Os seis comandos (`scan`, `init`, `preflight`, `status`, `resolve`, `reply`) e a GitHub Action estão entregues e testados. Dependem do dono: a licença e a publicação no npm ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)), o teste de ponta a ponta da Action com token ([#37](https://github.com/douglaskurotaki/apontiq/issues/37)) e o GitHub App ([#10](https://github.com/douglaskurotaki/apontiq/issues/10)). Ainda há pouco histórico de review real nos repositórios do piloto, então os priors por caminho, o efeito das Regras do time e a medição do preflight não foram testados em escala. O estado detalhado está no [documento de produto](docs/product/2026-12-06-apontiq-v2-mvp.md#14-estado-em-2026-12-07).
+Os seis comandos (`scan`, `init`, `preflight`, `status`, `resolve`, `reply`) e a GitHub Action estão entregues e testados. A Action foi testada de ponta a ponta, com classificação pela assinatura, num repositório sandbox ([#37](https://github.com/douglaskurotaki/apontiq/issues/37)). Dependem do dono: a primeira publicação no npm ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)) e o GitHub App ([#10](https://github.com/douglaskurotaki/apontiq/issues/10)). Ainda há pouco histórico de review real nos repositórios do piloto, então os priors por caminho, o efeito das Regras do time e a medição do preflight não foram testados em escala. O estado detalhado está no [documento de produto](docs/product/2026-12-06-apontiq-v2-mvp.md#14-estado-em-2026-12-07).
 
 ## Requisitos
 
@@ -70,9 +66,13 @@ Os seis comandos (`scan`, `init`, `preflight`, `status`, `resolve`, `reply`) e a
 
 ## Instalação
 
-Pela fonte, como no [Comece em 5 minutos](#comece-em-5-minutos): `npm ci`, `npm run build` e `npm link`. Sem build, direto do código: `npm run dev -- scan --repo dono/nome`.
+```bash
+npm install -g apontiq
+```
 
-**A partir do pacote.** O pacote ainda é privado (`private: true`): não está no npm, e a publicação espera a escolha da licença ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)). Dá para gerar o tarball e instalá-lo em outro projeto: `npm run build && npm pack` cria `apontiq-<versão>.tgz`, que contém só o build (`dist/`), o `package.json` e o README, e `npm install ./apontiq-<versão>.tgz` deixa o comando `apontiq` disponível, sem dependências de runtime. `apontiq --version` mostra a versão do pacote instalado. O `npm run smoke` faz esse caminho inteiro num projeto temporário e é um passo do CI. As mudanças ficam no [`CHANGELOG.md`](CHANGELOG.md).
+O pacote não tem dependências de runtime e leva só o build (`dist/`), o `package.json`, o README e a licença. `apontiq --version` mostra a versão instalada. As mudanças ficam no [`CHANGELOG.md`](CHANGELOG.md). Licença: [MIT](LICENSE).
+
+**Pela fonte.** `git clone https://github.com/douglaskurotaki/apontiq.git`, depois `npm ci`, `npm run build` e `npm link`, que deixa o comando `apontiq` disponível. Sem build, direto do código: `npm run dev -- scan --repo dono/nome`. O `npm run smoke` empacota, instala o tarball num projeto temporário e roda o comando instalado; é um passo do CI.
 
 ## Diagnóstico: `apontiq scan`
 
@@ -650,13 +650,19 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 
 ## Release
 
-Uma versão sai de uma tag. O workflow `.github/workflows/release.yml` roda typecheck, testes, build e o smoke do pacote, publica no npm com proveniência e cria a release no GitHub com a seção do CHANGELOG.
+Uma versão sai de uma tag. O workflow `.github/workflows/release.yml` roda typecheck, testes, build e o smoke do pacote, publica no npm e cria a release no GitHub com a seção do CHANGELOG.
 
 1. Ajuste `version` no `package.json` (por exemplo `0.2.0`).
 2. No `CHANGELOG.md`, mova o que está em `[Não lançado]` para uma seção `## [0.2.0] - AAAA-MM-DD`. Sem essa seção o workflow falha.
 3. Faça o commit, abra o PR e, depois do merge, marque a tag: `git tag v0.2.0 && git push origin v0.2.0`. A tag precisa ser `v` mais a versão do `package.json`, senão o workflow falha.
 
-Sem o secret `NPM_TOKEN`, ou enquanto o `package.json` tiver `"private": true`, a publicação é pulada com um aviso e o workflow termina com sucesso; a release no GitHub é criada do mesmo jeito, então dá para marcar tags de teste. Escolher a licença, remover a flag privada e configurar o `NPM_TOKEN` são passos do dono, no ticket [#35](https://github.com/douglaskurotaki/apontiq/issues/35).
+**Publicação sem token.** O npm aceita o `release.yml` deste repositório pelo OIDC do GitHub (trusted publishing): nenhum token fica guardado em secret, e cada versão publicada sai com atestado de proveniência. A relação de confiança é criada uma vez, por quem mantém o pacote no npm, com 2FA ligado na conta:
+
+```bash
+npm trust github apontiq --file release.yml --repo douglaskurotaki/apontiq --allow-publish
+```
+
+Ela aponta para o arquivo pelo nome: renomear o `release.yml` quebra a publicação. Uma versão que já está no npm é pulada com um aviso, e a release no GitHub sai do mesmo jeito.
 
 ## Desenvolvimento
 
