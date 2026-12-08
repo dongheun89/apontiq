@@ -1,6 +1,6 @@
 ---
 name: ticket-ate-pr
-description: Leva uma issue do Apontiq com o rótulo ready-for-agent até um PR aberto. Lê o ticket e o spec pai, cria a branch, escreve o teste primeiro, roda as verificações, atualiza README e CHANGELOG e abre o PR no formato do repositório. Use quando pedirem para pegar, implementar ou fazer um ticket ou issue (#N) do Apontiq.
+description: Leva uma issue do Apontiq com o rótulo ready-for-agent até um PR aberto. Lê o ticket e o spec pai, cria a branch, escreve o teste primeiro, roda as verificações, atualiza a documentação (site e README) e o CHANGELOG e abre o PR no formato do repositório. Use quando pedirem para pegar, implementar ou fazer um ticket ou issue (#N) do Apontiq.
 ---
 
 # Do ticket ao PR
@@ -16,7 +16,8 @@ As convenções de branch, commit, PR e docs estão no `AGENTS.md`. Esta skill p
    - Pronto quando todo critério testável tiver um teste que falhou sem a mudança.
 4. **Implementar** até os testes ficarem verdes, dentro dos invariantes do `AGENTS.md`.
 5. **Docs.**
-   - README com exemplo de comando e de saída.
+   - A página do comando em `site/comandos/`, com exemplo de comando e de saída. O README só quando muda o essencial.
+   - `cd site && npm run build`, que falha com link quebrado entre páginas.
    - Uma linha em `## [Não lançado]` do CHANGELOG, se o usuário vê a mudança.
    - ADR, se a decisão é difícil de reverter.
 6. **Verificar.** Rode `npm run typecheck` e `npm test`. Se mexeu no empacotamento, rode também `npm run smoke`. Depois releia os critérios de aceite um por um.

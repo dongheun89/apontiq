@@ -6,3 +6,5 @@ dist/
 .claude/worktrees/
 .claude/settings.local.json
 CLAUDE.local.md
+site/.vitepress/cache/
+site/.vitepress/dist/

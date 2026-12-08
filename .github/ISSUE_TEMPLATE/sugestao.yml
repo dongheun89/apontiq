@@ -1,0 +1,43 @@
+name: Sugestão
+description: Uma ideia, um caso de uso ou uma melhoria para o Apontiq.
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Veja antes o [Roadmap](https://apontiq.com/roadmap): se a ideia já tem issue, comente lá.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: O que acontece hoje no review do seu time que o Apontiq não resolve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+      description: Como você imagina a solução? Um comando, uma flag, uma seção no relatório…
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      multiple: true
+      options:
+        - scan
+        - init
+        - preflight
+        - status
+        - resolve
+        - reply
+        - --run
+        - GitHub Action
+        - Documentação
+        - Outra
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas
+      description: O que você já tentou ou considerou.

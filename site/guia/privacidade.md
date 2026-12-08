@@ -1,0 +1,62 @@
+# Dados e privacidade
+
+O que um time precisa saber antes de rodar o Apontiq num repositório da empresa. Não há servidor do Apontiq: tudo roda na máquina de quem usa (ou no runner da [GitHub Action](/github-action)), com as contas e assinaturas dessa pessoa ([ADR-0009](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0009-sem-servidor-por-enquanto.md)).
+
+## O que vai para o modelo
+
+A classificação roda no Claude Code do dev (`claude -p`), ou no Codex (`codex exec`) com `--classifier codex`. O texto sai para a Anthropic ou para a OpenAI, como em qualquer uso dessas ferramentas. **Para repositórios da empresa, confirme antes se isso é permitido.**
+
+| Comando | O que o modelo recebe |
+|---|---|
+| `scan`, `status`, `resolve` | Por thread: o caminho do arquivo, o papel de quem comentou (autor do PR, colega ou bot, sem o login), o comentário de abertura (até 1.500 caracteres) e as 3 respostas mais recentes (até 500 cada), já com a [limpeza do texto](/guia/como-funciona#texto-dos-comentarios) |
+| `scan` dentro de um clone | Também as Regras do time: o texto de cada regra (até 600 caracteres) e o arquivo de origem |
+| `--no-classify` | Nada para classificar. Com `--run`, o brief ainda vai para o agente ([`--run`](/comandos/run)) |
+| `preflight`, `reply`, `init` | Nada: não chamam modelo |
+| `preflight --run`, `resolve --run` | O brief vai para o agente do dev, que roda no repositório e lê os arquivos para editar ([`--run`](/comandos/run)) |
+
+O classificador não recebe os arquivos do repositório nem o diff. Um trecho de código escrito no próprio comentário, como um bloco `suggestion` fora de `<details>`, vai junto com o texto. Rodar de novo só manda ao classificador o que ainda não está no cache: threads novas, threads que ganharam ou perderam respostas, e Regras do time novas. O `--reclassify` do `scan` e uma mudança de versão da taxonomia mandam de novo o que já tinha sido classificado.
+
+**A conta usada é sempre a assinatura.** O Apontiq tira do ambiente de cada chamada a chave de API do provedor (`ANTHROPIC_API_KEY` no Claude; `OPENAI_API_KEY` e `CODEX_API_KEY` no Codex), para que nada seja cobrado como uso de API. O login da assinatura (inclusive o `CLAUDE_CODE_OAUTH_TOKEN`) fica.
+
+**Nenhum modelo ou agente recebe o token do GitHub.** `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` e `GITHUB_ENTERPRISE_TOKEN` saem do ambiente dos classificadores e do agente do `--run`: o texto dos comentários chega ao modelo e não pode usá-lo para alcançar o GitHub.
+
+**As chamadas rodam isoladas.**
+
+- `claude -p` usa `--safe-mode` (sem CLAUDE.md, skills, hooks ou MCP) e `--tools ""`, a partir de um diretório temporário.
+- `codex exec` usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.
+- O `--run` é a única chamada que roda no repositório, e por isso só edita arquivos: nada de commit, push ou acesso ao GitHub ([ADR-0006](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0006-run-so-edita.md)).
+
+## O que fica em cache local
+
+O cache fica fora do repositório analisado, por repositório:
+
+| Variável | Caminho |
+|---|---|
+| padrão | `~/.cache/apontiq/<dono>/<nome>` |
+| `XDG_CACHE_HOME` definido | `$XDG_CACHE_HOME/apontiq/<dono>/<nome>` |
+| `APONTIQ_CACHE_DIR` definido | `$APONTIQ_CACHE_DIR/<dono>/<nome>` |
+
+| Arquivo | Conteúdo |
+|---|---|
+| `pull-requests.json` | PRs mergeados lidos pelo `scan`, com as threads e o texto dos comentários |
+| `classifications.json` | Tema e veredito de cada thread, com o classificador, a versão da taxonomia e a impressão das respostas |
+| `rule-classifications.json` | Tema de cada Regra do time, pelo hash do texto |
+| `preflight-runs.json` | Cada execução do `preflight`: branch, head SHA, base, temas previstos e horário |
+
+Apagar a pasta do repositório no cache apaga tudo o que o Apontiq guardou sobre ele; a próxima execução busca e classifica de novo. Na [GitHub Action](/github-action), o cache fica no `actions/cache` do próprio repositório.
+
+Nada é gravado no repositório analisado, a não ser pelo [`init`](/comandos/init), que grava `.apontiq.json`, `.claude/skills/apontiq/SKILL.md` e o bloco do `AGENTS.md`, e pelo agente de um `--run`, que edita a árvore de trabalho sem commitar. O `--out` do [`scan`](/comandos/scan) grava o relatório no caminho que você passar, e o relatório traz caminhos, links de PRs e Regras do time: se o caminho ficar dentro do clone, deixe o arquivo fora do commit.
+
+## Em nome de quem a CLI publica no GitHub
+
+Só dois comandos escrevem no GitHub, e os dois pela conta do token em uso: `GH_TOKEN`, `GITHUB_TOKEN` ou, sem eles, o login do `gh`.
+
+| Comando | O que publica | Conta |
+|---|---|---|
+| [`status --post`](/comandos/status#post) | Commit status `apontiq/fechamento` no head do PR | A sua, pelo token |
+| [`reply`](/comandos/reply) | Uma resposta na thread do achado (nunca resolve a thread) | A sua, pelo token |
+| [GitHub Action](/github-action) | O mesmo commit status, a cada evento do PR | `github-actions[bot]`, pelo `github-token` do workflow |
+
+O `scan`, o `status` sem `--post` e o `resolve` só leem do GitHub; o `preflight` e o `init` não falam com o GitHub. O `--dry-run` do `status --post` e do `reply` mostra o que seria publicado, sem publicar.
+
+O `reply` pela sua conta só fecha o achado por SHA quando você é o autor do PR ou do commit citado ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)); o comando avisa antes quando não é o caso.

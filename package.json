@@ -1,22 +1,27 @@
 {
   "name": "apontiq",
   "version": "0.1.1",
-  "description": "Diagnóstico e fechamento de code review na era dos agentes: aprende com o histórico de review do repositório.",
+  "description": "Lê o histórico de code review do repositório, prevê o que os revisores vão apontar e acompanha cada apontamento do PR até ter uma decisão.",
   "keywords": [
     "code-review",
     "pull-request",
     "github",
     "claude-code",
     "codex",
-    "cli"
+    "cli",
+    "ai-agents",
+    "github-actions"
   ],
   "license": "MIT",
-  "author": "Douglas Kurotaki",
+  "author": {
+    "name": "Douglas Kurotaki",
+    "url": "https://github.com/douglaskurotaki"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/douglaskurotaki/apontiq.git"
   },
-  "homepage": "https://github.com/douglaskurotaki/apontiq#readme",
+  "homepage": "https://apontiq.com/",
   "bugs": {
     "url": "https://github.com/douglaskurotaki/apontiq/issues"
   },

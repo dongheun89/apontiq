@@ -28,7 +28,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   # Trusted publishing: o npm autentica este workflow pelo OIDC do GitHub, sem token guardado, e gera a
-  # proveniência sozinho. A relação de confiança é criada uma vez pelo dono (README, seção Release) e
+  # proveniência sozinho. A relação de confiança é criada uma vez pelo dono (CONTRIBUTING, seção Release) e
   # aponta para este arquivo pelo nome: renomear o release.yml quebra a publicação.
   publish:
     name: Publicar no npm

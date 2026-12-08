@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Release
 
-Quem publica é o `.github/workflows/release.yml`, a partir de uma tag `vX.Y.Z`. O passo a passo também está na seção Release do README. Uma versão publicada no npm não se desfaz.
+Quem publica é o `.github/workflows/release.yml`, a partir de uma tag `vX.Y.Z`. O passo a passo também está na seção Release do `CONTRIBUTING.md`. Uma versão publicada no npm não se desfaz.
 
 1. **Versão.** Leia `## [Não lançado]` no `CHANGELOG.md`.
    - Se a seção estiver vazia, pare: não há o que lançar.

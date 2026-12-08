@@ -6,7 +6,7 @@ O Apontiq é uma CLI publicada no npm (`apontiq`). Ela lê o histórico de code 
 Para mantenedores: este é o arquivo comum a todos os agentes (Codex, Claude Code e outros). O CLAUDE.md o importa
 com @AGENTS.md e guarda só o que é do Claude Code. Regras de uma área do código ficam em .claude/rules/, e
 procedimentos em .claude/skills/. Os dois arquivos entram juntos no contexto de toda sessão do Claude, então
-mantenha a soma abaixo de 200 linhas. Arquitetura e listas de pastas ficam de fora: o código e o README já as mostram.
+mantenha a soma abaixo de 200 linhas. Arquitetura e listas de pastas ficam de fora: o código e o CONTRIBUTING já as mostram.
 -->
 
 ## Comandos
@@ -37,7 +37,7 @@ mantenha a soma abaixo de 200 linhas. Arquitetura e listas de pastas ficam de fo
 - Em inglês: identificadores, nomes de teste, mensagens de commit, títulos de PR e comentários em `src/` e `test/`.
 - Em pt-BR:
   - tudo o que o usuário lê: mensagens, erros, help, relatório e brief;
-  - a documentação: README, ADRs, CHANGELOG e GLOSSARY;
+  - a documentação: README, site, CONTRIBUTING, ADRs, CHANGELOG e GLOSSARY;
   - o texto das issues e o corpo dos PRs;
   - os comentários em YAML e shell.
 - Valores de domínio que aparecem no relatório ficam em pt-BR também no código: estados (`corrigido`, `ignorado`) e slugs de tema (`autorizacao-tenant`).
@@ -99,7 +99,7 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
 - **Título do PR:** `[#N] tipo: frase em inglês` (`[#77] fix: let reply record a decision on threads resolved without one`).
 - **Corpo do PR:** em pt-BR. Começa com `Closes #N` (ou `Refs #N`, quando o PR não fecha a issue) e segue com `## Por que`, `## O que muda`, `## Como revisar` e `## Verificação`. O merge é por squash.
 - **Docs:**
-  - Uma mudança de comportamento atualiza o `README.md`, com exemplo de comando e de saída.
+  - Uma mudança de comportamento atualiza a página do comando em `site/comandos/`, com exemplo de comando e de saída, e o `README.md` quando muda o essencial (o que o comando faz, instalação, requisitos, privacidade).
   - Se o usuário vê a mudança, ela ganha uma linha em `## [Não lançado]` no `CHANGELOG.md`.
   - Uma decisão técnica difícil de reverter vira ADR em `docs/adr/NNNN-slug.md`, com numeração sequencial.
 - **Escrita real no GitHub** (`reply`, `status --post`, Action): só no repositório sandbox privado do dono, nunca neste repositório.
@@ -110,7 +110,7 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
 - `docs/adr/`: as decisões técnicas. Leia as da área antes de mexer em fechamento, classificação, `--run` ou dependências.
 - `docs/product/`: a direção do produto e o estado atual.
 - `docs/agents/`: como as skills de engenharia usam issues, rótulos e docs de domínio.
-- `README.md`:
-  - a seção Release mostra como sai uma versão;
-  - a seção Privacidade e custo descreve o isolamento de cada chamada de modelo;
-  - a seção Desenvolvimento traz o mapa de `src/`.
+- `site/`: a documentação publicada em https://apontiq.com (VitePress).
+  - `site/comandos/` tem a referência de cada comando, e `site/comandos/run.md` as flags do `--run`;
+  - `site/guia/privacidade.md` descreve o que vai para o modelo e o isolamento de cada chamada.
+- `CONTRIBUTING.md`: a seção Release mostra como sai uma versão, e a seção Código traz o mapa de `src/`.

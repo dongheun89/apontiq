@@ -247,7 +247,7 @@ O M1 vem primeiro porque é o mais barato, não exige instalar nada no GitHub e 
 
 ## 14. Estado em 2026-12-07
 
-As seções acima são o desenho de 2026-12-06 e ficam como estão. Esta seção registra o que saiu dele um dia depois. O uso de cada comando está no [README](../../README.md).
+As seções acima são o desenho de 2026-12-06 e ficam como estão. Esta seção registra o que saiu dele um dia depois. O uso de cada comando está no [site de documentação](https://apontiq.com/comandos/).
 
 ### Entregue, por comando
 

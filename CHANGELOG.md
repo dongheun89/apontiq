@@ -4,6 +4,18 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 ## [Não lançado]
 
+### Adicionado
+
+- Identidade visual: símbolo (um "a" cuja haste é um check), logo, banners para os temas claro e escuro e prévia social, em `.github/assets/brand/`.
+- Site de documentação em <https://apontiq.com/> (VitePress, em `site/`), publicado no GitHub Pages pelo workflow `docs.yml`, com a referência de cada comando, da configuração, da GitHub Action e de dados e privacidade.
+- GIF de demonstração no README, gravado com o VHS a partir de `.github/assets/demo.tape`, com dados inventados e sem rede.
+- `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`, formulários de issue (bug e sugestão) e template de PR.
+
+### Mudado
+
+- README só com o essencial: o que é, como funciona, instalação, começo rápido, comandos, configuração, dados e privacidade e roadmap. A referência completa foi para o site.
+- `package.json`: `description` nova, `homepage` no site de documentação e `author` com URL.
+
 ## [0.1.1] - 2026-12-08
 
 Mesmo código da 0.1.0. É a primeira versão publicada pelo workflow de release, por trusted publishing, com atestado de proveniência.
@@ -37,3 +49,7 @@ Primeira versão no npm: `npm install -g apontiq`. Licença MIT. Publicada da m�
 - `status --json` e `resolve --json` passam para `schemaVersion: 2`: o `id` traz o prefixo `a-`; no `status`, o `summary` conta achados (`findings` e `byState`) e ganha `threads`, `pending` e `decided`; no `resolve`, cada thread ganha `duplicateOf`.
 - O portão do `apontiq/fechamento` falha fechado: o `status`, o `resolve` e o `reply` leem todas as páginas de threads, de comentários de cada thread e de commits do PR (um "Corrigido em <sha>" no 21º comentário ou o SHA de um commit antigo passam a contar). Com classificador, `status --post` publica `failure` quando alguma thread ficou sem tema (lote que falhou, id que o modelo pulou), diz quantas na descrição e sai com código 1. O `scan` mantém os cortes por PR e avisa no relatório quantos PRs tinham mais threads, comentários ou commits do que ele lê.
 - `apontiq reply` avisa e para quando a thread já está corrigida ou recusada; `--force` responde mesmo assim, e o `--dry-run` mostra o aviso. Thread resolvida ou desatualizada sem registro passa sem `--force`: a resposta é o registro que falta, e o push da correção desatualiza a thread antes do `reply --sha`. No brief do `resolve`, a thread duplicata leva "duplicata de `<id>`".
+
+[Não lançado]: https://github.com/douglaskurotaki/apontiq/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/douglaskurotaki/apontiq/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/douglaskurotaki/apontiq/releases/tag/v0.1.0

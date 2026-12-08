@@ -1,0 +1,132 @@
+# Diagnóstico: `apontiq scan`
+
+Mede o review de um repositório a partir dos PRs mergeados: quanto fecha, sobre o que é e onde cada tema aparece.
+
+```bash
+cd ~/codigo/meu-repo
+apontiq scan                          # últimos 6 meses do remote origin
+apontiq scan --since 90d --out diagnostico.md
+apontiq scan --repo dono/nome --max-prs 100 --model haiku
+apontiq scan --classifier codex       # classifica pelo Codex em vez do Claude
+apontiq scan --no-classify            # só o fechamento, sem chamar o classificador
+```
+
+```
+# Diagnóstico de review: dono/nome
+
+PRs mergeados criados de 07/06/2026 a 07/12/2026.
+
+| | |
+|---|---|
+| PRs | 80 (61 com threads de review) |
+| Threads | 289 |
+| Classificadas | 289, com claude-code:haiku |
+
+## Fechamento
+
+Estado de cada achado no merge. **Ignorado**: nenhuma resposta com decisão, thread não resolvida e código intocado.
+
+| Revisor | Threads | Corrigido | Recusado | Resolvido sem registro | Alterado sem registro | Ignorado |
+|---|---|---|---|---|---|---|
+| Bot | 170 | 12% | 4,1% | 31% | 22% | 31% |
+…
+```
+
+Depois do fechamento vêm os achados graves ignorados, os temas, o review previsto por caminho, as Regras do time e a medição do preflight (veja [O que o relatório mostra](#o-que-o-relatorio-mostra)).
+
+## Opções
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `--repo <dono/nome>` | remote `origin` | Repositório analisado |
+| `--since <janela>` | `6m` | `90d`, `6w`, `6m`, `1y` ou `AAAA-MM-DD` |
+| `--max-prs <n>` | todos | Limita os PRs lidos, dos mais novos para os mais antigos |
+| `--classifier <nome>` | `claude` | `claude` (`claude -p`) ou `codex` (`codex exec`) |
+| `--model <modelo>` | `sonnet` no claude; o do próprio codex no codex | Modelo do classificador (`haiku`, `sonnet`, `opus`… no Claude) |
+| `--batch-size <n>` | `30` | Threads por chamada ao classificador |
+| `--concurrency <n>` | `2` | Chamadas em paralelo |
+| `--reclassify` | — | Classifica de novo o que já está no cache |
+| `--no-classify` | — | Não chama o classificador; mostra só o fechamento |
+| `--json` | — | Relatório em JSON |
+| `--out <arquivo>` | stdout | Grava o relatório num arquivo |
+
+Para referência de tempo: 80 PRs de um repositório público grande deram 289 threads, classificadas em cerca de 1 minuto. Dentro de um clone, a primeira execução também liga as Regras do time a temas (veja [Regras do time](#regras-do-time)), e essa parte é a mais lenta: algumas centenas de regras levam alguns minutos, com o progresso no log (`Regras: 40/180`). O resultado fica no cache, então as execuções seguintes pulam essa etapa.
+
+## O que o relatório mostra
+
+### Fechamento
+
+É o estado de cada achado (thread de review) no merge, por tipo de revisor: bot, colega ou o próprio autor do PR (self-review).
+
+| Estado | Como é detectado |
+|---|---|
+| Corrigido | O autor do PR ou o autor do commit responde citando um commit do PR (SHA ou link), ou o classificador lê numa resposta que a correção foi feita |
+| Recusado | A resposta recusa ou adia, com motivo |
+| Resolvido sem registro | Thread resolvida sem resposta com decisão |
+| Alterado sem registro | O código da linha mudou (thread desatualizada) sem resposta com decisão |
+| Ignorado | Nada disso: sem decisão, sem resolver e com o código intocado |
+
+O SHA só fecha o achado quando vem de quem pode afirmar a correção ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)): o autor do PR ou o autor do commit citado (a conta do GitHub ligada ao e-mail do commit). O revisor escrevendo "ainda quebra em abc1234", um bot (mesmo um bot autor do PR, como o Dependabot) ou qualquer outra pessoa citando um commit não fecham nada: a resposta conta como uma resposta sem SHA, e o classificador decide. Quando o e-mail do commit não está ligado a nenhuma conta do GitHub, só o autor do PR fecha com aquele SHA. O mesmo vale para PRs lidos de um cache gravado antes dessa regra.
+
+### Achados graves ignorados
+
+São os temas de autorização/tenant, segredo ou dado sensível, quebra de contrato, corrida/lock, transação/efeito colateral, nil/caso de borda e validação de entrada. O relatório traz o link de cada PR onde algum deles foi ignorado.
+
+### Temas
+
+O tema de cada achado vem de uma taxonomia de 26 temas (`src/domain/taxonomy.ts`). O que não se encaixa vira um rótulo novo sugerido.
+
+### PRs grandes
+
+O `scan` lê, de cada PR, as primeiras 100 threads, os primeiros 20 comentários de cada thread e os últimos 100 commits. Quando um PR tem mais que isso, o relatório avisa logo abaixo do resumo: "N PRs tinham mais threads, comentários ou commits do que o scan lê". Nesses PRs, um "Corrigido em `<sha>`" além do corte não é visto. O `status`, o `resolve` e o `reply` leem o PR inteiro.
+
+### Review previsto por caminho
+
+Lista os temas que aparecem pelo menos 2× mais num diretório do que no repositório todo, por exemplo "em `db/migrate`, 64% das threads são sobre migration". O caminho precisa de pelo menos 10 threads, e o tema de pelo menos 3. É a base do `apontiq preflight`.
+
+## Regras do time
+
+A seção mostra as regras que o time escreveu para os agentes e se o tema delas caiu no review depois. Vem depois do review previsto, e só aparece completa quando o scan roda dentro de um clone local do repositório analisado (o remote `origin` precisa ser o mesmo do `--repo`). Fora do clone, a seção diz que precisa dele, e o resto do relatório sai igual.
+
+A mesma regra escrita em dois arquivos (AGENTS.md e CLAUDE.md) conta como duas regras, cada uma com a própria data de entrada e de remoção: apagá-la de um arquivo não a remove do outro. O histórico é lido com prefixos `a/` e `b/` fixos, então o `diff.noprefix` da configuração do dev não atrapalha.
+
+```
+## Regras do time
+
+Regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico git: 48 regras (6 removidas depois), 31 ligadas a um tema.
+
+- AGENTS.md removido em 30/09/2026: 5 regras
+
+- A regra "Comentário não afirma fato de outro arquivo sem spec." entrou em 21/08/2026 (CLAUDE.md, 3f2a9c1); o tema comentario-afirma-sem-trava passou de 1% (3 de 290 threads) para 3,4% (10 de 294), em 60 dias antes e depois.
+```
+
+- **De onde vêm as regras.** Do histórico git do `CLAUDE.md`, do `AGENTS.md` (na raiz ou em subpastas) e das skills em `.claude/skills/**/SKILL.md`. Cada bullet, item numerado ou parágrafo que um commit adiciona ou edita vira uma regra, com a data e o SHA curto do commit. Títulos, blocos de código, tabelas, links soltos, chaves de front matter e linhas curtas ficam de fora, assim como o que não é regra: uma introdução que termina em dois-pontos ("Na pasta do serviço de cobrança:"), um caminho sozinho (`src/billing/invoice.ts`) e um comando sozinho (`npm test`, ou uma linha que começa com `npm`, `npx`, `pnpm`, `yarn`, `just`, `make`, `cargo`, `go`, `bundle`, `rails`, `python`, `pip`, `uv` ou `git`). "Rode `npm test` antes de abrir PR" continua sendo uma regra. Uma regra editada conta como regra nova na data da edição, e a versão anterior fica marcada como removida.
+- **Tema da regra.** Uma chamada estruturada ao mesmo classificador do scan (`claude -p` ou `codex exec`, com o mesmo modelo), separada da classificação das threads e em lotes de 40 regras (com uma linha de progresso por lote, como nas threads), liga cada regra a um tema da taxonomia, a um rótulo novo (`outro`) ou a nenhum (`nenhum`, para descrições de comando e contexto). O resultado fica no cache, pelo hash do texto da regra e pela versão da taxonomia: a segunda execução não reclassifica regras iguais. Só vão ao classificador as regras que estiveram em vigor em algum momento da janela do scan (adicionadas antes do fim dela e não removidas antes do começo): num histórico longo, as removidas há meses não custam chamada nem entram no cálculo de efeito. Com `--no-classify`, só aparece o que já estava no cache.
+- **Efeito.** Para cada regra com tema, compara a fatia do tema entre as threads classificadas nos 60 dias antes e nos 60 dias depois da data da regra. As duas janelas encolhem juntas para caber no período do scan, então têm sempre o mesmo tamanho. Só entram no markdown as regras com **pelo menos 20 threads classificadas em cada janela**; as outras ficam no `--json`. A diferença não prova que a regra causou a mudança.
+
+Quando nenhuma regra tem threads suficientes, a seção diz isso: "_Nenhuma regra com dados suficientes: cada janela precisa de pelo menos 20 threads classificadas._". Quando um commit apaga um arquivo de regras inteiro (detectado no histórico, não por heurística), as remoções dele aparecem agrupadas numa linha "AGENTS.md removido em 30/09/2026: 5 regras", em vez de só engrossar a contagem de removidas. No `--json`, o campo `teamRules` traz `deletedFiles` (`file`, `removedAt`, `rules`), `unclassifiedInWindow` e todas as regras, com `file`, `sha`, `addedAt`, `removedAt`, `fileDeleted`, `theme`, `newLabel` e `effect` (`windowDays`, `before` e `after` com `threads`, `themeThreads` e `share`).
+
+## Medição do preflight
+
+A última seção mede o `apontiq preflight`: os temas previstos ainda caem no review?
+
+```
+## Preflight
+
+7 de 120 PRs mergeados passaram por preflight: [#812](https://github.com/dono/nome/pull/812), [#809](https://github.com/dono/nome/pull/809), …
+
+**Previstos que caíram:** 3 de 11 temas previstos (27%) apareceram no review mesmo assim.
+
+| Tema | Caminhos | Com preflight | Sem preflight (linha de base) | |
+|---|---|---|---|---|
+| migration-schema | `db/migrate` | 1 de 5 PRs (20%) | 14 de 22 PRs (64%) | |
+| autorizacao-tenant | `app/graphql/mutations` | 2 de 4 PRs (50%) | 9 de 17 PRs (53%) | poucos dados |
+```
+
+O scan lê as execuções registradas em `preflight-runs.json` no cache e liga cada PR mergeado da janela à execução mais recente antes do merge, pela branch de origem do PR ou por um head SHA que seja um dos commits do PR (o nome da branch sobrevive a um rebase; o SHA, a uma branch renomeada). Para esses PRs, compara os temas previstos com os temas das threads classificadas que o PR recebeu.
+
+- **Previstos que caíram.** Quantos dos temas previstos apareceram no review mesmo assim, somando os PRs com preflight.
+- **Por tema previsto.** Em quantos PRs com preflight o tema ainda apareceu numa thread dos caminhos previstos, contra a linha de base: os PRs sem preflight que receberam threads classificadas nesses mesmos caminhos, e em quantos deles o tema apareceu. Toda porcentagem vem com a contagem ao lado. Como o scan não lê os arquivos dos PRs, a linha de base só enxerga PRs que receberam alguma thread no caminho.
+- **Poucos dados.** Com menos de 5 PRs de algum lado, a linha leva "poucos dados"; com menos de 5 PRs com preflight no total, a seção avisa que ainda não dá para concluir.
+
+Sem nenhuma execução registrada, a seção é uma linha só, dizendo para rodar o `apontiq preflight` antes de abrir os PRs. Com execuções mas nenhum PR mergeado casado, ela diz isso em vez de mostrar números vazios. No `--json`, o campo `preflight` traz `runs`, `pullRequests`, `withPreflight` (por PR: `number`, `url`, `runAt`, `predicted`, `received`, `hits`), `predicted`, `hits`, `themes` (por tema: `theme`, `prefixes`, `withPreflight` e `baseline` com `prs` e `appeared`, e `enoughData`) e `minSample`.
