@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Os tipos acompanham a versão mínima do engines (Node 24): @types/node 26 deixaria passar API que o 24 não tem.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # Cobre .github/workflows/ e o action.yml da raiz.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
