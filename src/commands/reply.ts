@@ -111,8 +111,8 @@ do PR ou do commit citado; se não for, o comando avisa antes de responder.
   --message <texto>    texto extra depois da frase padrão
   --pr <n>             número do PR (padrão: PR aberto da branch atual)
   --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
-  --force              responde mesmo numa thread que já está corrigida, recusada,
-                       resolvida ou desatualizada (sem --force, o comando avisa e para)
+  --force              responde mesmo numa thread que já está corrigida ou recusada
+                       (sem --force, o comando avisa e para)
   --dry-run            mostra a resposta, o alvo e o aviso, sem publicar
 `;
 

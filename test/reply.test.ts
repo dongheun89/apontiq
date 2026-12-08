@@ -238,7 +238,7 @@ describe("apontiq reply (CLI)", () => {
 });
 
 describe("runReply on a thread that needs no reply", () => {
-  /** PR #8, open: a thread fixed by a cited SHA, a resolved one, a pending one, and a duplicate pair. */
+  /** PR #8, open: a thread fixed by a cited SHA, a resolved one, an outdated one, a pending one, and a duplicate pair. */
   function guardedGraphQL(calls: Call[]): GraphQL {
     const placed = (id: string, bodies: Array<[string, string, string?]>, line: number, createdAt: string, flags: Record<string, unknown> = {}) => {
       const node = threadNode(id, bodies);
@@ -254,6 +254,7 @@ describe("runReply on a thread that needs no reply", () => {
     const node = prNode(8, "2026-12-01T00:00:00Z", [
       placed("T_FIXED", [["coderabbitai", "**N+1**", "Bot"], ["ana", `Corrigido em ${SHA.slice(0, 7)}.`]], 100, "2026-12-01T01:00:00Z"),
       placed("T_RESOLVED", [["bruno", "log faltando"]], 200, "2026-12-01T01:00:00Z", { isResolved: true }),
+      placed("T_OUTDATED", [["bruno", "falta o índice"]], 250, "2026-12-01T01:00:00Z", { isOutdated: true }),
       placed("T_OPEN", [["bruno", "sem limite"]], 300, "2026-12-01T01:00:00Z"),
       placed("T_LEAD", [["bruno", "vaza tenant"]], 400, "2026-12-01T01:00:00Z"),
       placed("T_DUP", [["coderabbitai", "**Escopo de tenant**", "Bot"]], 404, "2026-12-01T02:00:00Z"),
@@ -280,11 +281,20 @@ describe("runReply on a thread that needs no reply", () => {
 
   const guarded = (id: string, extra: Partial<ReplyOptions> = {}): ReplyOptions => ({ ...base, number: 8, id: findingShortId(id), ...extra });
 
-  it("refuses a thread already fixed or resolved, saying why, and posts nothing", async () => {
+  it("refuses a thread that already has a recorded decision, saying why, and posts nothing", async () => {
     const calls: Call[] = [];
     await assert.rejects(runReply(guarded("T_FIXED"), { graphql: guardedGraphQL(calls), log: () => {} }), /Esta thread já está corrigida\..*--force/);
-    await assert.rejects(runReply(guarded("T_RESOLVED"), { graphql: guardedGraphQL(calls), log: () => {} }), /Esta thread já está resolvida sem registro\..*--force/);
     assert.equal(mutations(calls).length, 0);
+  });
+
+  it("lets a thread resolved or changed without a record through: the reply is the record it lacks", async () => {
+    for (const id of ["T_RESOLVED", "T_OUTDATED"]) {
+      const calls: Call[] = [];
+      const result = await runReply(guarded(id), { graphql: guardedGraphQL(calls), log: () => {} });
+      assert.equal(result.url, REPLY_URL, id);
+      assert.deepEqual(result.warnings, [], id);
+      assert.equal(mutations(calls).length, 1, id);
+    }
   });
 
   it("lets every thread of a duplicate group through: each one needs its reply for the group to close", async () => {
@@ -308,10 +318,10 @@ describe("runReply on a thread that needs no reply", () => {
   it("shows the warning on --dry-run too, without failing", async () => {
     const calls: Call[] = [];
     const logs: string[] = [];
-    const result = await runReply(guarded("T_RESOLVED", { dryRun: true }), { graphql: guardedGraphQL(calls), log: (line) => logs.push(line) });
+    const result = await runReply(guarded("T_FIXED", { dryRun: true }), { graphql: guardedGraphQL(calls), log: (line) => logs.push(line) });
     assert.equal(result.url, null);
-    assert.deepEqual(result.warnings, ["Esta thread já está resolvida sem registro."]);
-    assert.match(logs.join("\n"), /Esta thread já está resolvida sem registro\. Sem --force, o reply não seria publicado\./);
+    assert.deepEqual(result.warnings, ["Esta thread já está corrigida."]);
+    assert.match(logs.join("\n"), /Esta thread já está corrigida\. Sem --force, o reply não seria publicado\./);
   });
 
   it("lets a pending thread through without --force", async () => {

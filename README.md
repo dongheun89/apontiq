@@ -537,11 +537,13 @@ O `--sha` precisa ser um commit do PR; se ainda não foi enviado, o comando pede
 A resposta sai pela conta zeca, que não fecha o achado pelo SHA: só o autor do PR (ana) e o autor do commit 3f9c2ab (carla) fecham. O estado vai depender do classificador ler a resposta como aceite. Para fechar pelo SHA, peça para ana ou carla responder.
 ```
 
-**Thread que não pede resposta.** Antes de publicar, o `reply` calcula o estado da thread como o `status` faria e para, com um aviso, quando ela já está corrigida, recusada, resolvida sem registro ou alterada sem registro:
+**Thread que não pede resposta.** Antes de publicar, o `reply` calcula o estado da thread como o `status` faria e para, com um aviso, quando ela já tem uma decisão registrada (corrigida ou recusada):
 
 ```
 Esta thread já está corrigida. Para responder mesmo assim, use --force.
 ```
+
+Thread resolvida sem registro ou alterada sem registro passa sem aviso: a resposta é o registro que falta. É o caso comum, porque o push da correção muda a linha comentada e desatualiza a thread antes do `reply --sha`.
 
 Com `--force`, o aviso sai e a resposta é publicada. No `--dry-run`, o aviso aparece e nada é publicado. O `reply` nunca chama o classificador: o estado vem dos sinais mecânicos (SHA de commit do PR citado numa resposta do autor do PR ou do commit, thread resolvida, thread desatualizada) e do veredito que já estiver no cache. Duplicata não dispara o aviso: um grupo só sai de Pendentes quando cada thread dele tem a sua decisão, então responder a cada uma é o fluxo normal do `resolve`.
 

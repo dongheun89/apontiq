@@ -1,5 +1,5 @@
 import { mayCloseBySha, type ClosureEvidence } from "./closure.ts";
-import { findingShortId, needsDecision, SHORT_ID_PREFIX, type FindingState } from "./finding.ts";
+import { findingShortId, SHORT_ID_PREFIX, type FindingState } from "./finding.ts";
 import type { ReviewThread } from "./types.ts";
 
 const HEX = /^[0-9a-f]{7,40}$/;
@@ -62,20 +62,19 @@ export function replyBody(decision: Decision, message?: string): string {
   return extra ? `${head}\n\n${extra}` : head;
 }
 
-const THREAD_STATE_LABEL: Record<FindingState, string> = {
-  pendente: "pendente",
-  ignorado: "ignorada",
+/** States whose thread already carries a decision reply. */
+const RECORDED_STATE_LABEL: Partial<Record<FindingState, string>> = {
   corrigido: "corrigida",
   recusado: "recusada",
-  resolvido_sem_registro: "resolvida sem registro",
-  alterado_sem_registro: "alterada sem registro",
 };
 
 /**
- * Why a reply on this thread is probably a mistake: it already has a decision
- * or a signal. Empty when the thread still waits for its reply. A duplicate
- * gets no warning: each thread of a group needs its own reply for the group to close.
+ * Why a reply on this thread is probably a mistake: it already has a recorded
+ * decision. Resolved or changed without a record pass, because the reply is
+ * the missing record: pushing the fix outdates the thread before `reply --sha`
+ * runs. A duplicate gets no warning: each thread of a group needs its own reply for the group to close.
  */
 export function replyWarnings(thread: { state: FindingState }): string[] {
-  return needsDecision(thread.state) ? [] : [`Esta thread já está ${THREAD_STATE_LABEL[thread.state]}.`];
+  const label = RECORDED_STATE_LABEL[thread.state];
+  return label ? [`Esta thread já está ${label}.`] : [];
 }
