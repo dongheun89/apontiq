@@ -1,6 +1,6 @@
 {
   "name": "apontiq",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Diagnóstico e fechamento de code review na era dos agentes: aprende com o histórico de review do repositório.",
   "keywords": [
     "code-review",

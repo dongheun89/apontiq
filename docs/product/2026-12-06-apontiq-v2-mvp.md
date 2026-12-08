@@ -271,7 +271,7 @@ O que mudou em relação ao desenho:
 
 ### Depende do dono
 
-- **Primeira publicação no npm** ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)). A licença é MIT e o pacote é público; falta o dono publicar a 0.1.0 da própria máquina, porque o npm só aceita trusted publishing para um pacote que já existe, e criar a relação de confiança com o `release.yml`. As versões seguintes saem da tag, sem token.
+- **Primeira publicação no npm** ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)). A licença é MIT, o pacote existe no npm e a relação de confiança com o `release.yml` está criada; a 0.1.1 sai da tag, sem token e com proveniência.
 
 ### Sem servidor por enquanto
 
