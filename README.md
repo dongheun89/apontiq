@@ -56,7 +56,7 @@ Com a skill do `init`, o Claude Code roda o `preflight`, o `resolve` e o `reply`
 
 ## Status
 
-Os seis comandos (`scan`, `init`, `preflight`, `status`, `resolve`, `reply`) e a GitHub Action estão entregues e testados. A Action foi testada de ponta a ponta, com classificação pela assinatura, num repositório sandbox ([#37](https://github.com/douglaskurotaki/apontiq/issues/37)). Dependem do dono: a primeira publicação no npm ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)) e o GitHub App ([#10](https://github.com/douglaskurotaki/apontiq/issues/10)). Ainda há pouco histórico de review real nos repositórios do piloto, então os priors por caminho, o efeito das Regras do time e a medição do preflight não foram testados em escala. O estado detalhado está no [documento de produto](docs/product/2026-12-06-apontiq-v2-mvp.md#14-estado-em-2026-12-07).
+Os seis comandos (`scan`, `init`, `preflight`, `status`, `resolve`, `reply`) e a GitHub Action estão entregues e testados. A Action foi testada de ponta a ponta, com classificação pela assinatura, num repositório sandbox ([#37](https://github.com/douglaskurotaki/apontiq/issues/37)). Depende do dono a primeira publicação no npm ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)). O GitHub App com servidor ficou para quando houver um time que precise dele ([ADR-0009](docs/adr/0009-sem-servidor-por-enquanto.md)). Ainda há pouco histórico de review real nos repositórios do piloto, então os priors por caminho, o efeito das Regras do time e a medição do preflight não foram testados em escala. O estado detalhado está no [documento de produto](docs/product/2026-12-06-apontiq-v2-mvp.md#14-estado-em-2026-12-07).
 
 ## Requisitos
 

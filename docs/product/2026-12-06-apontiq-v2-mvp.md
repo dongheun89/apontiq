@@ -272,7 +272,10 @@ O que mudou em relação ao desenho:
 ### Depende do dono
 
 - **Primeira publicação no npm** ([#35](https://github.com/douglaskurotaki/apontiq/issues/35)). A licença é MIT e o pacote é público; falta o dono publicar a 0.1.0 da própria máquina, porque o npm só aceita trusted publishing para um pacote que já existe, e criar a relação de confiança com o `release.yml`. As versões seguintes saem da tag, sem token.
-- **GitHub App e hospedagem** ([#10](https://github.com/douglaskurotaki/apontiq/issues/10)): o desenho das seções 3.1, 4 e 5.2 continua sendo o destino.
+
+### Sem servidor por enquanto
+
+O GitHub App ([#10](https://github.com/douglaskurotaki/apontiq/issues/10)) ficou adiado ([ADR-0009](../adr/0009-sem-servidor-por-enquanto.md)): a Action entrega o fechamento em cada PR de uma branch do próprio repositório, sem hospedagem e sem custo de API (em PRs de fork ela não publica o status). O desenho das seções 3.1, 4 e 5.2 continua sendo o destino quando aparecer um destes casos: um time que precise de instalação em um clique, muitos PRs de fork ou orçamento para classificar pela Claude API.
 
 ### Limites conhecidos
 
