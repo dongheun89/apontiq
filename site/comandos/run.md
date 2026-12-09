@@ -29,15 +29,18 @@ O agente só edita arquivos ([ADR-0006](https://github.com/douglaskurotaki/apont
 - os dois agentes guardam o histórico da sessão, com o brief, na pasta deles, fora do repositório: o Claude Code em `~/.claude/projects`, e o Codex em `$CODEX_HOME/sessions` (por padrão `~/.codex/sessions`). É o próprio agente que grava, fora do sandbox, como em qualquer uso; o `--run` não passa `--no-session-persistence` nem `--ephemeral`;
 - a partir da raiz do repositório, com o brief no stdin, sem `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` e `CODEX_API_KEY` no ambiente (a conta usada é a da assinatura) e sem os tokens do GitHub (`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`). O login da assinatura, inclusive o `CLAUDE_CODE_OAUTH_TOKEN`, fica.
 
-Depois que o agente sai, o Apontiq compara o `git status` (e a configuração local do git) de antes e de depois. Se o agente mexeu em algo que roda código ou muda permissões no seu próximo commit, push ou install (`.git/`, `.github/`, `.husky/`, `.claude/`, `.codex/`, `package.json` ou um lockfile), ele avisa antes dos próximos passos:
+Depois que o agente sai, o Apontiq compara o antes e o depois: o `git status`, a configuração local do git, os arquivos ignorados pelo git dentro de `.github/`, `.husky/`, `.claude/` e `.codex/` (como o `.claude/settings.local.json`) e os hooks do git (`.git/hooks/`, ou a pasta do `core.hooksPath`), inclusive um hook que só ganhou permissão de execução. Se o agente mexeu em algo que roda código ou muda permissões no seu próximo commit, push ou install (`.git/`, `.github/`, `.husky/`, `.claude/`, `.codex/`, `package.json` ou um lockfile), ele avisa antes dos próximos passos:
 
 ```text
 Atenção: o agente mexeu em caminhos sensíveis, que rodam código ou mudam permissões no seu próximo commit, push, install ou sessão de agente. Revise cada um antes de seguir:
+  .claude/settings.local.json
   .husky/pre-commit
   package.json
 ```
 
-O aviso só enxerga o que o `git status` e a configuração local do git mostram. Ainda ficam de fora os arquivos ignorados pelo git, como o `.claude/settings.local.json`, e o resto de `.git/`, como `.git/hooks/` ([#95](https://github.com/douglaskurotaki/apontiq/issues/95)).
+Numa worktree ligada (`git worktree add`), os hooks de `.git/hooks/` são os do clone principal, e o aviso mostra o caminho completo deles. Com um `core.hooksPath` relativo, como o `.husky/_` do husky, o git roda os hooks da própria worktree, e o aviso mostra o caminho relativo, como `.husky/_/pre-commit`. A pasta de hooks comparada é a de antes do agente: se ele trocar o `core.hooksPath`, o aviso lista `.git/config`, e a pasta nova precisa ser conferida à mão.
+
+Em `.git/`, o aviso só compara a configuração local e os hooks, então uma mudança em outro arquivo, como o `.git/info/attributes` ou a configuração própria de uma worktree (`config.worktree`), não gera aviso. Ele também não olha dentro de um repositório aninhado no clone, como uma worktree em `.claude/worktrees/<nome>/`. O git lista essa pasta como uma entrada só, então uma mudança nos arquivos dela não gera aviso.
 
 O brief ganha uma seção final para o agente: não fazer commit nem push, não rodar `apontiq reply`, não resolver threads e terminar com a decisão de cada id (`<id>: corrigir` ou `<id>: recusar: <motivo>`).
 

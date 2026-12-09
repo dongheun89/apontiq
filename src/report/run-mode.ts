@@ -32,11 +32,16 @@ function reviewAndPush(): string[] {
   return ["1. Revise as mudanças: `git status` (arquivos novos) e `git diff`.", "2. Faça o commit e o `git push`."];
 }
 
+/** The agent names these files, and a name can carry a line break, a terminal escape or a bidi override. */
+function printablePath(path: string): string {
+  return path.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
 /** Logged after the agent exits when it touched hooks, CI, agent settings or package scripts. */
 export function sensitivePathsWarning(paths: readonly string[]): string {
   return [
     "Atenção: o agente mexeu em caminhos sensíveis, que rodam código ou mudam permissões no seu próximo commit, push, install ou sessão de agente. Revise cada um antes de seguir:",
-    ...paths.map((path) => `  ${path}`),
+    ...paths.map((path) => `  ${printablePath(path)}`),
   ].join("\n");
 }
 

@@ -65,4 +65,14 @@ describe("touchedSensitivePaths", () => {
     assert.deepEqual(touchedSensitivePaths(after, before), [".git/config", ".husky/pre-commit", "package.json"], "a removed file counts too");
     assert.deepEqual(touchedSensitivePaths(before, before), []);
   });
+
+  it("flags any file in the hooks dir git runs, even outside the sensitive dirs", () => {
+    const before = new Map([[".githooks/pre-push", "100755 aaa"]]);
+    const after = new Map([
+      [".githooks/pre-push", "100755 bbb"],
+      [".githooks-notes/todo.md", "?? .githooks-notes/todo.md"],
+    ]);
+    assert.deepEqual(touchedSensitivePaths(before, after, ".githooks"), [".githooks/pre-push"]);
+    assert.deepEqual(touchedSensitivePaths(before, after), [], "without core.hooksPath, .githooks/ is ordinary code");
+  });
 });

@@ -497,7 +497,7 @@ describe("runPreflight", () => {
         ...GIT,
         "status --porcelain --untracked-files=all": " M package.json\n?? app/new.rb",
         "hash-object -- package.json": "abc123",
-        "config --local --list": "core.bare=false",
+        "config --local --includes --list": "core.bare=false",
       });
       const context = fakeContext({ env: { APONTIQ_CACHE_DIR: base }, now: () => NOW, git, spawnAgent });
       const cache = createCache(join(base, "acme", "api"));

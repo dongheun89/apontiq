@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -332,7 +332,7 @@ describe("apontiq resolve --run", () => {
           if (key === "rev-parse --show-toplevel") return "/work/api";
           if (key === "rev-parse --abbrev-ref HEAD") return "feature-7";
           if (key === "status --porcelain --untracked-files=all") return ran ? status.after : status.before;
-          if (key === "config --local --list") return ran ? "core.hookspath=.husky" : "";
+          if (key === "config --local --includes --list") return ran ? "core.hookspath=.husky" : "";
           return "";
         },
         graphql: async () => fakeGraphQL(openPr()),
@@ -348,6 +348,39 @@ describe("apontiq resolve --run", () => {
       assert.match(warning, /\n {2}\.git\/config\n {2}\.husky\/pre-commit\n {2}package\.json/);
       assert.doesNotMatch(warning, /app\/z\.rb/);
       assert.match(ctx.out.join(""), /`git status`[\s\S]*`git diff`/);
+    });
+  });
+
+  it("warns when the agent touched a gitignored agent setting or a git hook", async () => {
+    await withCacheDir(async (dir) => {
+      const root = join(dir, "clone");
+      await mkdir(join(root, ".git", "hooks"), { recursive: true });
+      await mkdir(join(root, ".claude"));
+      await writeFile(join(root, ".git", "hooks", "pre-commit.sample"), "exit 0\n");
+      await writeFile(join(root, ".claude", "settings.local.json"), "{}\n");
+      const ctx = fakeContext({
+        env: { APONTIQ_CACHE_DIR: dir },
+        git: async (args: string[]) => {
+          const key = args.join(" ");
+          if (key === "rev-parse --show-toplevel") return root;
+          if (key === "rev-parse --abbrev-ref HEAD") return "feature-7";
+          if (key === "rev-parse --git-path hooks") return ".git/hooks";
+          if (key === "ls-files -z --others --ignored --exclude-standard -- .github/ .husky/ .claude/ .codex/") return ".claude/settings.local.json\0";
+          return "";
+        },
+        graphql: async () => fakeGraphQL(openPr()),
+        spawnAgent: async () => {
+          await writeFile(join(root, ".claude", "settings.local.json"), '{"hooks":{}}\n');
+          await writeFile(join(root, ".git", "hooks", "pre-commit"), "exit 0\n");
+          return 0;
+        },
+      });
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify", "--run", "codex"], ctx), 0, ctx.logs.join("\n"));
+
+      const warning = ctx.logs.join("\n");
+      assert.match(warning, /caminhos sensíveis/);
+      assert.match(warning, /\n {2}\.claude\/settings\.local\.json\n {2}\.git\/hooks\/pre-commit$/m);
+      assert.doesNotMatch(warning, /pre-commit\.sample/);
     });
   });
 

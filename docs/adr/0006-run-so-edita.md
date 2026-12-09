@@ -17,7 +17,7 @@ A primeira versão rodava só `claude -p --permission-mode acceptEdits` e `codex
 - **`--ignore-user-config` e `--ignore-rules`** fazem o Codex ignorar o `config.toml` e as regras de execução do usuário, e **`-c sandbox_workspace_write.network_access=false`** desliga a rede por cima de qualquer arquivo de configuração, inclusive um que o PR traga;
 - **sem tokens do GitHub** no ambiente, nem o modelo dos classificadores nem o agente alcançam o GitHub com a conta do dev.
 
-O brief ganha uma seção final que proíbe commit, push, `apontiq reply` e resolver threads, e pede uma lista com a decisão de cada id. Depois que o agente sai, o Apontiq compara o `git status` e a configuração local do git de antes e de depois e avisa se o agente mexeu em caminhos que rodam código depois (`.git/`, `.github/`, `.husky/`, `.claude/`, `.codex/`, `package.json` e lockfiles). Então imprime os próximos passos do dev: revisar o `git status` (arquivos novos) e o `git diff`, fazer commit e push, e os `apontiq reply` de cada id.
+O brief ganha uma seção final que proíbe commit, push, `apontiq reply` e resolver threads, e pede uma lista com a decisão de cada id. Depois que o agente sai, o Apontiq compara o `git status`, a configuração local do git, os arquivos ignorados pelo git nas pastas sensíveis e os hooks do git de antes e de depois e avisa se o agente mexeu em caminhos que rodam código depois (`.git/`, `.github/`, `.husky/`, `.claude/`, `.codex/`, `package.json` e lockfiles). Então imprime os próximos passos do dev: revisar o `git status` (arquivos novos) e o `git diff`, fazer commit e push, e os `apontiq reply` de cada id.
 
 Editar a árvore de trabalho é revisável e reversível; push e respostas no PR não são.
 

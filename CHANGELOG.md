@@ -16,6 +16,10 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - README só com o essencial: o que é, como funciona, instalação, começo rápido, comandos, configuração, dados e privacidade e roadmap. A referência completa foi para o site.
 - `package.json`: `description` nova, `homepage` no site de documentação e `author` com URL.
 
+### Corrigido
+
+- O aviso de caminhos sensíveis do `--run` passa a ver os arquivos ignorados pelo git dentro de `.github/`, `.husky/`, `.claude/` e `.codex/`, como o `.claude/settings.local.json` e os hooks do husky em `.husky/_/`, e os hooks do git (`.git/hooks/`, ou a pasta do `core.hooksPath`), inclusive um hook que só ganhou permissão de execução.
+
 ## [0.1.1] - 2026-12-08
 
 Mesmo código da 0.1.0. É a primeira versão publicada pelo workflow de release, por trusted publishing, com atestado de proveniência.
