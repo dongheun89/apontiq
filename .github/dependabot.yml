@@ -21,6 +21,10 @@ updates:
     groups:
       site:
         patterns: ["*"]
+    ignore:
+      # O vitepress-plugin-mermaid 2.0.17 só aceita o mermaid 10 ou 11, e o npm ci do site falha com o 12. Tire a regra quando o plugin aceitar o 12.
+      - dependency-name: "mermaid"
+        update-types: ["version-update:semver-major"]
 
   # Cobre .github/workflows/ e o action.yml da raiz.
   - package-ecosystem: github-actions
