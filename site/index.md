@@ -1,46 +1,46 @@
 ---
 layout: home
 title: Apontiq
-titleTemplate: O review que aprende e fecha
+titleTemplate: Code review that learns and closes the loop
 
 hero:
   name: Apontiq
-  text: O review que aprende e fecha.
-  tagline: Lê o histórico de code review do seu repositório, prevê o que os revisores vão apontar e acompanha cada apontamento do PR até ter uma decisão.
+  text: Code review that learns and closes the loop.
+  tagline: Reads your repository's code review history, predicts what reviewers will flag and tracks every PR finding until it has a decision.
   image:
     src: /mark.svg
-    alt: Símbolo do Apontiq, um "a" cuja haste é um check
+    alt: The Apontiq mark, an "a" whose stem is a check mark
   actions:
     - theme: brand
-      text: Começar
-      link: /guia/comecar
+      text: Get started
+      link: /guide/getting-started
     - theme: alt
-      text: Como funciona
-      link: /guia/como-funciona
+      text: How it works
+      link: /guide/how-it-works
     - theme: alt
       text: GitHub
       link: https://github.com/douglaskurotaki/apontiq
 
 features:
-  - title: Diagnóstico do histórico
-    details: O scan mede quanto do review fecha, sobre o que ele é e onde cada tema aparece, inclusive os achados graves ignorados no merge.
-    link: /comandos/scan
+  - title: Review history diagnosis
+    details: The scan command measures how much of the review gets closed, what it is about and where each theme shows up, including the severe findings ignored at merge.
+    link: /commands/scan
     linkText: apontiq scan
-  - title: Review previsto
-    details: Antes de abrir o PR, o preflight diz ao agente que temas os caminhos do diff costumam receber, com exemplos e as regras do time.
-    link: /comandos/preflight
+  - title: Predicted review
+    details: Before you open the PR, the preflight command tells the agent which themes the diff's paths usually get, with examples and the team rules.
+    link: /commands/preflight
     linkText: apontiq preflight
-  - title: Cada apontamento com decisão
-    details: O status lista os achados do PR; o resolve entrega os pendentes ao agente; o reply registra o SHA da correção ou a recusa na thread.
-    link: /comandos/status
-    linkText: status, resolve e reply
-  - title: Fechamento em cada PR
-    details: A GitHub Action publica o commit status apontiq/fechamento a cada review, sem servidor e sem crédito de API.
+  - title: A decision for every finding
+    details: The status command lists the PR's findings; resolve hands the pending ones to the agent; reply records the fix's SHA or the refusal in the thread.
+    link: /commands/status
+    linkText: status, resolve and reply
+  - title: Closure on every PR
+    details: The GitHub Action publishes the apontiq/fechamento (closure) commit status on every review, with no server and no API credits.
     link: /github-action
     linkText: GitHub Action
 ---
 
-## Instale
+## Install
 
 ```bash
 npm install -g apontiq
@@ -48,6 +48,6 @@ cd ~/codigo/meu-repo
 apontiq scan --out diagnostico.md
 ```
 
-Precisa de Node 24, do `gh` logado e do Claude Code (ou do Codex) logado com a sua assinatura. O passo a passo está em [Começar](/guia/comecar).
+You need Node 24, `gh` logged in, and Claude Code (or Codex) logged in with your subscription. The step-by-step guide is in [Getting started](/guide/getting-started).
 
-![Demonstração do Apontiq no terminal: preflight, status, reply e status --post num PR de exemplo com dados inventados](https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/demo.gif)
+![Apontiq demo in the terminal: preflight, status, reply and status --post on a sample PR with made-up data](https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/demo.gif)

@@ -71,7 +71,7 @@ site/                      documentação (VitePress), publicada no GitHub Pages
 
 ## Documentação
 
-Mudança de comportamento atualiza o README (se tocar no essencial) e a página do comando em `site/`. O site é publicado em <https://apontiq.com/> a cada merge na `main`; para ver localmente:
+Mudança de comportamento atualiza o README (se tocar no essencial) e a página do comando em `site/`, nas duas línguas: o inglês na raiz e o pt-BR em `site/pt-BR/`. O site é publicado em <https://apontiq.com/> a cada merge na `main`; para ver localmente:
 
 ```bash
 cd site
@@ -97,9 +97,9 @@ Uma versão sai de uma tag. O workflow `.github/workflows/release.yml` roda type
 
 1. Ajuste `version` no `package.json` (por exemplo `0.2.0`).
 2. No `CHANGELOG.md`, mova o que está em `[Não lançado]` para uma seção `## [0.2.0] - AAAA-MM-DD`. Sem essa seção o workflow falha.
-3. Troque a tag dos exemplos da Action (`douglaskurotaki/apontiq@v…`) no `README.md` e em `site/github-action.md` pela versão nova. O `test/action-docs.test.ts` falha enquanto ela não bater com o `package.json`.
+3. Troque a tag dos exemplos da Action (`douglaskurotaki/apontiq@v…`) no `README.md`, em `site/github-action.md` e em `site/pt-BR/github-action.md` pela versão nova. O `test/action-docs.test.ts` falha enquanto ela não bater com o `package.json`.
 4. Faça o commit, abra o PR e, depois do merge, marque a tag: `git tag v0.2.0 && git push origin v0.2.0`. A tag precisa ser `v` mais a versão do `package.json`, senão o workflow falha.
-5. Num PR de docs, troque o SHA do exemplo "fixar pelo commit" de `site/github-action.md` pelo commit da tag nova (`git rev-parse 'v0.2.0^{commit}'`) e o comentário pela versão nova.
+5. Num PR de docs, troque o SHA do exemplo "fixar pelo commit" de `site/github-action.md` e de `site/pt-BR/github-action.md` pelo commit da tag nova (`git rev-parse 'v0.2.0^{commit}'`) e o comentário pela versão nova.
 
 As tags `vX.Y.Z` não se movem nem se apagam: um ruleset do repositório bloqueia, e as releases são imutáveis. Uma versão errada se corrige com outra.
 

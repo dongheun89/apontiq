@@ -26,7 +26,7 @@ apontiq init:
 
 | Arquivo | O que o `init` faz |
 |---|---|
-| `.apontiq.json` | Cria com os padrões da [configuração](/guia/configuracao). Se já existe, pula: nunca sobrescreve |
+| `.apontiq.json` | Cria com os padrões da [configuração](/pt-BR/guia/configuracao). Se já existe, pula: nunca sobrescreve |
 | `.claude/skills/apontiq/SKILL.md` | Skill do Claude Code: rodar `apontiq preflight` antes de abrir o PR, `apontiq resolve` ao tratar o review e `apontiq reply` depois de cada correção ou recusa. Uma skill existente com outro conteúdo só é sobrescrita com `--force` |
 | `AGENTS.md` | O mesmo fluxo para o Codex e outros agentes, num bloco entre `<!-- apontiq:start -->` e `<!-- apontiq:end -->`. O resto do arquivo fica como está; sem AGENTS.md, cria o arquivo só com o bloco |
 

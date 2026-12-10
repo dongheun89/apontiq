@@ -1,0 +1,31 @@
+# Comandos
+
+```bash
+apontiq <comando> [opções]
+apontiq <comando> --help   # ajuda de um comando
+apontiq --version
+```
+
+| Comando | Quando usar | O que faz | Fala com |
+|---|---|---|---|
+| [`scan`](/pt-BR/comandos/scan) | Uma vez, e de tempos em tempos | Diagnóstico de review a partir dos PRs mergeados: fechamento, temas, review previsto por caminho, Regras do time e medição do preflight | GitHub (leitura) e classificador |
+| [`init`](/pt-BR/comandos/init) | Uma vez por repositório | Cria o `.apontiq.json`, a skill do Claude Code e um bloco no AGENTS.md | Só arquivos locais |
+| [`preflight`](/pt-BR/comandos/preflight) | Antes de abrir o PR | Review previsto para o diff local, com a probabilidade histórica e exemplos | Só o git local e o cache |
+| [`status`](/pt-BR/comandos/status) | Com o PR aberto | Achados e fechamento do PR; `--post` publica o commit status `apontiq/fechamento` | GitHub e classificador |
+| [`resolve`](/pt-BR/comandos/resolve) | Depois do review | Brief com todos os achados pendentes, para o agente do dev | GitHub e classificador |
+| [`reply`](/pt-BR/comandos/reply) | Depois de cada correção ou recusa | Registra a decisão (`--sha` ou `--refuse`) na thread do achado | GitHub (escrita) |
+
+O `preflight` e o `resolve` aceitam [`--run [claude|codex]`](/pt-BR/comandos/run), que entrega o brief ao agente do dev em vez de imprimi-lo. O agente só edita arquivos.
+
+## Opções comuns
+
+| Opção | Comandos | O que faz |
+|---|---|---|
+| `--repo <dono/nome>` | todos menos `init` | Repositório; o padrão é o remote `origin` do diretório atual |
+| `--classifier <nome>` | `scan`, `status`, `resolve` | `claude` (`claude -p`) ou `codex` (`codex exec`) |
+| `--model <modelo>` | `scan`, `status`, `resolve` | Modelo do classificador (`haiku`, `sonnet`, `opus`… no Claude) |
+| `--no-classify` | `scan`, `status`, `resolve` | Não chama o classificador; usa só o fechamento mecânico e o cache |
+| `--json` | `scan`, `preflight`, `status`, `resolve` | Saída em JSON. A do `status` e a do `resolve` têm `schemaVersion` |
+| `--dry-run` | `init`, `status --post`, `reply` | Mostra o que faria, sem gravar nem publicar |
+
+O GitHub é acessado com `GH_TOKEN`, `GITHUB_TOKEN` ou o login do `gh`. A configuração opcional fica no [`.apontiq.json`](/pt-BR/guia/configuracao).

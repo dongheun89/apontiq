@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 const ROOT = new URL("../", import.meta.url);
-const DOCS = ["README.md", "site/github-action.md"];
+const DOCS = ["README.md", "site/github-action.md", "site/pt-BR/github-action.md"];
 const { version } = JSON.parse(readFileSync(new URL("package.json", ROOT), "utf8")) as { version: string };
 
 /** Every `douglaskurotaki/apontiq@<ref>` in the text, with the `# vX.Y.Z` comment that may follow it. */

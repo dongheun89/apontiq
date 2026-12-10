@@ -99,7 +99,7 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
 - **Título do PR:** `[#N] tipo: frase em inglês` (`[#77] fix: let reply record a decision on threads resolved without one`).
 - **Corpo do PR:** em pt-BR. Começa com `Closes #N` (ou `Refs #N`, quando o PR não fecha a issue) e segue com `## Por que`, `## O que muda`, `## Como revisar` e `## Verificação`. O merge é por squash.
 - **Docs:**
-  - Uma mudança de comportamento atualiza a página do comando em `site/comandos/`, com exemplo de comando e de saída, e o `README.md` quando muda o essencial (o que o comando faz, instalação, requisitos, privacidade).
+  - Uma mudança de comportamento atualiza a página do comando nas duas línguas (`site/commands/` e `site/pt-BR/comandos/`), com exemplo de comando e de saída, e o `README.md` quando muda o essencial (o que o comando faz, instalação, requisitos, privacidade).
   - Se o usuário vê a mudança, ela ganha uma linha em `## [Não lançado]` no `CHANGELOG.md`.
   - Uma decisão técnica difícil de reverter vira ADR em `docs/adr/NNNN-slug.md`, com numeração sequencial.
 - **Escrita real no GitHub** (`reply`, `status --post`, Action) feita por um agente: só no repositório sandbox privado do dono, nunca neste repositório. A exceção é o workflow `.github/workflows/apontiq.yml`, que roda a própria Action nos PRs daqui e publica o `apontiq/fechamento` em nome do `github-actions[bot]`.
@@ -111,6 +111,7 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
 - `docs/product/`: a direção do produto e o estado atual.
 - `docs/agents/`: como as skills de engenharia usam issues, rótulos e docs de domínio.
 - `site/`: a documentação publicada em https://apontiq.com (VitePress).
-  - `site/comandos/` tem a referência de cada comando, e `site/comandos/run.md` as flags do `--run`;
-  - `site/guia/privacidade.md` descreve o que vai para o modelo e o isolamento de cada chamada.
+  - o inglês fica na raiz e o pt-BR em `site/pt-BR/`, e `site/.vitepress/pages.ts` liga cada página à tradução dela;
+  - `site/commands/` tem a referência de cada comando, e `site/commands/run.md` as flags do `--run`;
+  - `site/guide/privacy.md` descreve o que vai para o modelo e o isolamento de cada chamada.
 - `CONTRIBUTING.md`: a seção Release mostra como sai uma versão, e a seção Código traz o mapa de `src/`.

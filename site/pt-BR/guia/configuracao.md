@@ -23,7 +23,7 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 | `preflight.minSupport` | `3` | Mínimo de threads do tema no caminho |
 | `run.agent` | `claude` | `claude` ou `codex`: o agente de um `--run` sem valor no `preflight` e no `resolve` |
 
-O [`apontiq init`](/comandos/init) cria o arquivo com os padrões. Chave desconhecida, tema que não existe na [taxonomia](/guia/como-funciona#temas-e-graves) ou valor de tipo errado param o comando com a lista de erros. O `check.mode` não muda o que o `status --post` publica: o bloqueio vem de marcar o status como obrigatório na proteção de branch (veja [Aviso ou bloqueio](/comandos/status#aviso-ou-bloqueio)). A [GitHub Action](/github-action) lê o `.apontiq.json` da branch base do PR, nunca do código do PR.
+O [`apontiq init`](/pt-BR/comandos/init) cria o arquivo com os padrões. Chave desconhecida, tema que não existe na [taxonomia](/pt-BR/guia/como-funciona#temas-e-graves) ou valor de tipo errado param o comando com a lista de erros. O `check.mode` não muda o que o `status --post` publica: o bloqueio vem de marcar o status como obrigatório na proteção de branch (veja [Aviso ou bloqueio](/pt-BR/comandos/status#aviso-ou-bloqueio)). A [GitHub Action](/pt-BR/github-action) lê o `.apontiq.json` da branch base do PR, nunca do código do PR.
 
 ## Variáveis de ambiente
 
@@ -37,4 +37,4 @@ O [`apontiq init`](/comandos/init) cria o arquivo com os padrões. Chave desconh
 
 O cache fica fora do repositório, em `~/.cache/apontiq/<dono>/<nome>`, e guarda os PRs lidos, as classificações das threads, o tema de cada Regra do time e o registro das execuções do `preflight`. Rodar de novo só classifica as threads e as regras novas, e as threads que receberam respostas depois de classificadas. Mudar a versão da taxonomia descarta o que veio da versão anterior, e `apontiq scan --reclassify` refaz tudo.
 
-Dois processos do Apontiq no mesmo repositório (o `status` local e um `scan`, por exemplo) não apagam as classificações um do outro: cada gravação relê o arquivo e mescla por thread, ficando com a classificação mais recente. Os arquivos e o que cada um guarda estão em [Dados e privacidade](/guia/privacidade#o-que-fica-em-cache-local).
+Dois processos do Apontiq no mesmo repositório (o `status` local e um `scan`, por exemplo) não apagam as classificações um do outro: cada gravação relê o arquivo e mescla por thread, ficando com a classificação mais recente. Os arquivos e o que cada um guarda estão em [Dados e privacidade](/pt-BR/guia/privacidade#o-que-fica-em-cache-local).

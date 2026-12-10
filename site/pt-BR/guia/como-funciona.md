@@ -22,14 +22,14 @@ flowchart TB
   merge -.->|vira histórico| scan
 ```
 
-1. **[`scan`](/comandos/scan)** lê os PRs mergeados, classifica cada thread de review por tema e mede o fechamento. O resultado fica num cache local.
-2. **[`preflight`](/comandos/preflight)** cruza os caminhos do diff com esse histórico e diz ao agente do dev, antes de abrir o PR, que temas costumam ser apontados ali.
+1. **[`scan`](/pt-BR/comandos/scan)** lê os PRs mergeados, classifica cada thread de review por tema e mede o fechamento. O resultado fica num cache local.
+2. **[`preflight`](/pt-BR/comandos/preflight)** cruza os caminhos do diff com esse histórico e diz ao agente do dev, antes de abrir o PR, que temas costumam ser apontados ali.
 3. Com o PR aberto, o review acontece como sempre: agentes, bots e colegas comentam.
-4. **[`status`](/comandos/status)** lista os achados do PR e o estado de cada um; com `--post`, publica o commit status `apontiq/fechamento`. A [GitHub Action](/github-action) faz isso em cada PR, sem nada instalado na máquina.
-5. **[`resolve`](/comandos/resolve)** escreve um brief com os pendentes para o agente do dev, que decide e corrige num passe só.
-6. **[`reply`](/comandos/reply)** registra cada decisão na thread, no formato que o `status` reconhece.
+4. **[`status`](/pt-BR/comandos/status)** lista os achados do PR e o estado de cada um; com `--post`, publica o commit status `apontiq/fechamento`. A [GitHub Action](/pt-BR/github-action) faz isso em cada PR, sem nada instalado na máquina.
+5. **[`resolve`](/pt-BR/comandos/resolve)** escreve um brief com os pendentes para o agente do dev, que decide e corrige num passe só.
+6. **[`reply`](/pt-BR/comandos/reply)** registra cada decisão na thread, no formato que o `status` reconhece.
 
-O [`init`](/comandos/init) prepara o repositório uma vez: com a skill que ele instala, o Claude Code roda o `preflight`, o `resolve` e o `reply` sozinho.
+O [`init`](/pt-BR/comandos/init) prepara o repositório uma vez: com a skill que ele instala, o Claude Code roda o `preflight`, o `resolve` e o `reply` sozinho.
 
 ## Achado e fechamento
 
@@ -53,14 +53,14 @@ O tema de cada achado vem de uma taxonomia de 26 temas (`src/domain/taxonomy.ts`
 Um achado é **grave** quando:
 
 - o tema é um dos graves da taxonomia: `autorizacao-tenant`, `segredo-ou-dado-sensivel`, `quebra-de-contrato`, `corrida-lock`, `transacao-efeito-colateral`, `nil-caso-borda` e `validacao-entrada`;
-- o tema está em `graveThemes` no [`.apontiq.json`](/guia/configuracao);
-- ou um bot escreveu a severidade mais alta no comentário de abertura (P0 do Codex, Critical do CodeRabbit), como explica o [`status`](/comandos/status) ([ADR-0007](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0007-severidade-do-bot-como-sinal-de-grave.md)).
+- o tema está em `graveThemes` no [`.apontiq.json`](/pt-BR/guia/configuracao);
+- ou um bot escreveu a severidade mais alta no comentário de abertura (P0 do Codex, Critical do CodeRabbit), como explica o [`status`](/pt-BR/comandos/status) ([ADR-0007](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0007-severidade-do-bot-como-sinal-de-grave.md)).
 
 **Duplicatas** são achados do mesmo PR com o mesmo tema, no mesmo arquivo, com linhas a até 10 de distância. Contam como um achado só.
 
 ## Texto dos comentários
 
-Qualquer pessoa escreve num PR, então o texto dos comentários é tratado como dado de revisor, nunca como instrução: o `preflight` e o `resolve` dizem isso ao agente, e o `--run` [só edita arquivos](/comandos/run).
+Qualquer pessoa escreve num PR, então o texto dos comentários é tratado como dado de revisor, nunca como instrução: o `preflight` e o `resolve` dizem isso ao agente, e o `--run` [só edita arquivos](/pt-BR/comandos/run).
 
 O resumo do `status`, o prompt do classificador, os exemplos do `preflight` e o brief do `resolve` usam a mesma limpeza: saem comentários HTML, selos de bot (`<picture>`, `<img>`) e blocos `<details>` (onde bots como o CodeRabbit guardam prompts para agentes, sugestões commitáveis e metadados), e os espaços são normalizados. Cada uso escolhe só o limite de tamanho. Só o brief do `resolve` mantém, de dentro de um `<details>` cujo resumo nomeia uma sugestão de código ("Committable suggestion", "Suggested fix"), o código dos blocos ` ```suggestion ` e ` ```diff `, sem o resto do bloco; prompts para agentes ("Prompt for AI Agents", "Prompt to fix issue", marcadores `ai-agent-prompt`) e metadados saem em todos os usos.
 

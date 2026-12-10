@@ -1,8 +1,8 @@
-# GitHub Action: o fechamento em cada PR, sem instalar nada
+# GitHub Action: closure on every PR, with nothing to install
 
-Publica o `apontiq/fechamento` a cada revisão, comentário ou commit, sem rodar nada na máquina, sem servidor e sem crédito de API. A cada disparo ela instala o Apontiq pela fonte, restaura o cache de classificação, roda `apontiq status <PR> --post` e salva o cache. O status sai em nome do `github-actions[bot]`.
+Posts the `apontiq/fechamento` (closure) status on every review, comment or commit, without running anything on your machine, with no server and no API credits. On each trigger, it installs Apontiq from source, restores the classification cache, runs `apontiq status <PR> --post` and saves the cache. The status is posted as `github-actions[bot]`.
 
-Crie `.github/workflows/apontiq.yml` no repositório do time:
+Create `.github/workflows/apontiq.yml` in your team's repository:
 
 ```yaml
 name: Apontiq
@@ -33,29 +33,29 @@ jobs:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
 
-## Fixar a versão
+## Pin the version
 
-A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.1.1`, roda o código da 0.1.1, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) não se movem: o repositório bloqueia apagar ou mover uma delas. Nas versões depois da 0.1.1, o log começa com a versão que rodou:
+The Action does not download Apontiq from npm: it runs the source at its own ref. With `@v0.1.1`, it runs the 0.1.1 code, because the release workflow only publishes a tag that matches the version in `package.json`. Version tags (`vX.Y.Z`) do not move: the repository blocks deleting or moving them. In versions after 0.1.1, the log starts with the version that ran:
 
 ```text
 Apontiq 0.2.0, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.2.0.
 ```
 
-Para fixar pelo commit, use o SHA completo no lugar da tag e deixe a versão num comentário:
+To pin to a commit, use the full SHA instead of the tag and keep the version in a comment:
 
 ```yaml
       - uses: douglaskurotaki/apontiq@1c9bce14697bbf75b89ac1a1bc2bf6734cd36dd2 # v0.1.1
 ```
 
-Para achar o SHA de outra versão:
+To find the SHA of another version:
 
 ```bash
 git ls-remote https://github.com/douglaskurotaki/apontiq 'refs/tags/v0.1.1' 'refs/tags/v0.1.1^{}'
 ```
 
-Uma tag anotada aparece em duas linhas, e o SHA do commit é o da linha terminada em `^{}`: a outra é o objeto da tag. Uma tag leve aparece numa linha só, que já é o commit.
+An annotated tag shows up on two lines, and the commit SHA is the one on the line ending in `^{}`: the other one is the tag object. A lightweight tag shows up on a single line, which is already the commit.
 
-Com o Dependabot para `github-actions` no repositório do time, as atualizações chegam como PR, e ele troca a tag ou o SHA junto com o comentário da versão:
+With Dependabot for `github-actions` in your team's repository, updates arrive as PRs, and Dependabot changes the tag or the SHA along with the version comment:
 
 ```yaml
 # .github/dependabot.yml
@@ -67,50 +67,50 @@ updates:
       interval: weekly
 ```
 
-A partir da 1.0, a tag `v1` vai acompanhar a última versão 1.x.y: com `@v1`, o workflow recebe correções e recursos compatíveis sem trocar a referência. Na 0.x não há tag maior, porque uma versão minor ainda pode mudar o comportamento.
+From 1.0 on, the `v1` tag will follow the latest 1.x.y version: with `@v1`, the workflow gets fixes and compatible features without changing the reference. In 0.x there is no major tag, because a minor version can still change behavior.
 
-## Entradas
+## Inputs
 
-| Entrada | Padrão | O que faz |
+| Input | Default | What it does |
 |---|---|---|
-| `claude-code-oauth-token` | — | Token da assinatura do Claude Code. Com ele, as threads novas são classificadas pelo `claude -p`. Sem ele, a Action roda com `--no-classify` |
-| `model` | `haiku` | Modelo usado na classificação |
-| `github-token` | <code v-pre>${{ github.token }}</code> | Token que publica o status |
-| `pull-request` | número do PR do evento | Só mude para chamar a Action fora dos eventos de PR |
+| `claude-code-oauth-token` | — | Claude Code subscription token. With it, new threads are classified by `claude -p`. Without it, the Action runs with `--no-classify` |
+| `model` | `haiku` | Model used for classification |
+| `github-token` | <code v-pre>${{ github.token }}</code> | Token that posts the status |
+| `pull-request` | PR number from the event | Only change it to call the Action outside PR events |
 
-## Permissões
+## Permissions
 
-`statuses: write` publica o commit status; `pull-requests: read` lê as threads de review; `contents: read` é o mínimo para o workflow existir. Nada mais.
+`statuses: write` posts the commit status; `pull-requests: read` reads the review threads; `contents: read` is the minimum for the workflow to exist. Nothing else.
 
-## Token da assinatura
+## Subscription token
 
-A classificação usa a sua assinatura do Claude Code, não uma chave de API ([ADR-0002](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0002-classificacao-pela-assinatura-do-claude-code.md)); a Action nunca lê `ANTHROPIC_API_KEY`. Quem é dono do repositório gera o token uma vez:
+Classification uses your Claude Code subscription, not an API key ([ADR-0002](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0002-classificacao-pela-assinatura-do-claude-code.md)); the Action never reads `ANTHROPIC_API_KEY`. The repository owner generates the token once:
 
-1. Na sua máquina, com o Claude Code instalado, rode `claude setup-token` e copie o token (`sk-ant-oat01-…`).
-2. No repositório, abra **Settings → Secrets and variables → Actions → New repository secret**, com o nome `CLAUDE_CODE_OAUTH_TOKEN`, e cole o token.
+1. On your machine, with Claude Code installed, run `claude setup-token` and copy the token (`sk-ant-oat01-…`).
+2. In the repository, open **Settings → Secrets and variables → Actions → New repository secret**, name it `CLAUDE_CODE_OAUTH_TOKEN`, and paste the token.
 
-O token fica na sua conta: quem roda a classificação gasta o limite da sua assinatura. Por isso o `model` padrão é o `haiku`.
+The token belongs to your account: whoever runs the classification uses up your subscription's limit. That is why the default `model` is `haiku`.
 
-## Sem o secret
+## Without the secret
 
-A Action funciona do mesmo jeito, com `--no-classify`: o status traz só as contagens do fechamento mecânico, e o log avisa que os graves não são detectados sem classificação (o status pode sair `success` mesmo com um grave pendente).
+The Action works the same way, with `--no-classify`: the status only has the mechanical closure counts, and the log warns that severe findings are not detected without classification (the status can come out `success` even with a pending severe finding).
 
-## Configuração do time
+## Team configuration
 
-A Action roda sem checkout, então lê o `.apontiq.json` da branch base do PR pela API do GitHub (`GET /contents/.apontiq.json?ref=<SHA da base>`), nunca do código do PR: o autor do PR não consegue tirar temas graves nem quebrar o arquivo. O log diz de onde veio: `Configuração: .apontiq.json lido da branch base (abc1234) pela API do GitHub, não do código do PR.` Sem o arquivo na base, o log avisa e valem os padrões. Arquivo inválido na base (JSON quebrado, tema desconhecido) ou erro da API que não seja 404 falham o job com a causa no log, sem publicar o status. Mudar o `.apontiq.json` num PR só vale depois do merge. Por dentro, a Action grava o arquivo em `$RUNNER_TEMP/apontiq-config.json` e chama `apontiq status --config-file <caminho>`, uma flag interna que ignora o `.apontiq.json` local e não é para uso manual. Fora da Action, o comando continua lendo o arquivo da raiz do repositório.
+The Action runs without a checkout, so it reads `.apontiq.json` from the PR's base branch through the GitHub API (`GET /contents/.apontiq.json?ref=<base SHA>`), never from the PR's code: the PR author cannot remove severe themes or break the file. The log says where it came from: `Configuração: .apontiq.json lido da branch base (abc1234) pela API do GitHub, não do código do PR.` Without the file on the base branch, the log warns you and the defaults apply. An invalid file on the base branch (broken JSON, unknown theme) or an API error other than 404 fails the job with the cause in the log, without posting the status. A change to `.apontiq.json` in a PR only takes effect after the merge. Internally, the Action writes the file to `$RUNNER_TEMP/apontiq-config.json` and calls `apontiq status --config-file <caminho>`, an internal flag that ignores the local `.apontiq.json` and is not meant for manual use. Outside the Action, the command still reads the file at the repository root.
 
-## Versão do Claude Code
+## Claude Code version
 
-O passo de instalação fixa o pacote (`@anthropic-ai/claude-code@2.1.337` no `action.yml`), porque o job roda com o token da sua assinatura no ambiente. Para atualizar, troque a versão nessa linha (`npm view @anthropic-ai/claude-code version` mostra a mais recente), leia o changelog e rode a Action num PR de teste antes de fixar uma tag.
+The install step pins the package (`@anthropic-ai/claude-code@2.1.337` in `action.yml`), because the job runs with your subscription token in the environment. To update it, change the version on that line (`npm view @anthropic-ai/claude-code version` shows the latest one), read the changelog and run the Action on a test PR before you pin a tag.
 
 ## Cache
 
-O cache de classificação fica no `actions/cache`, com uma chave rolante por repositório e PR (`apontiq-<dono>/<nome>-pr<N>-<execução>`): cada execução restaura a entrada mais recente e salva uma nova, mesmo quando o passo falha, e só threads novas ou com respostas novas chamam o `claude`. O Actions só deixa um PR restaurar o cache criado por ele mesmo ou pela branch padrão.
+The classification cache lives in `actions/cache`, with a rolling key per repository and PR (`apontiq-<owner>/<name>-pr<N>-<run>`): each run restores the most recent entry and saves a new one, even when the step fails, and only new threads or threads with new replies call `claude`. GitHub Actions only lets a PR restore a cache created by that same PR or by the default branch.
 
-## Modo aviso
+## Warning mode
 
-O status é um aviso: o merge só fica bloqueado se o time marcar `apontiq/fechamento` como obrigatório (veja [Aviso ou bloqueio](/comandos/status#aviso-ou-bloqueio)). Se um lote de classificação falhar, o status sai `failure` com quantas threads ficaram sem tema, e o passo falha; a próxima execução classifica só o que faltou.
+The status is a warning: the merge is only blocked if the team marks `apontiq/fechamento` as required (see [Warning or blocking](/commands/status#warning-or-blocking)). If a classification batch fails, the status comes out `failure` with the number of threads left without a theme, and the step fails; the next run classifies only what was left.
 
-## Limitação: PR vindo de um fork
+## Limitation: PRs from a fork
 
-O GitHub não entrega secrets nem escrita ao `pull_request` de um fork. Nesse caso a Action roda com `--no-classify` e, como o token é somente leitura, não publica o status: o fechamento aparece só no log do job. Não troque o gatilho por `pull_request_target` para contornar isso: ele roda com secrets e escrita sobre código que não é do time.
+GitHub does not give secrets or write access to a `pull_request` from a fork. In that case the Action runs with `--no-classify` and, since the token is read-only, it does not post the status: the closure only shows up in the job log. Do not switch the trigger to `pull_request_target` to get around this: it runs with secrets and write access on code that is not the team's.

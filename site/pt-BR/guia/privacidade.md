@@ -1,6 +1,6 @@
 # Dados e privacidade
 
-O que um time precisa saber antes de rodar o Apontiq num repositório da empresa. Não há servidor do Apontiq: tudo roda na máquina de quem usa (ou no runner da [GitHub Action](/github-action)), com as contas e assinaturas dessa pessoa ([ADR-0009](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0009-sem-servidor-por-enquanto.md)).
+O que um time precisa saber antes de rodar o Apontiq num repositório da empresa. Não há servidor do Apontiq: tudo roda na máquina de quem usa (ou no runner da [GitHub Action](/pt-BR/github-action)), com as contas e assinaturas dessa pessoa ([ADR-0009](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0009-sem-servidor-por-enquanto.md)).
 
 ## O que vai para o modelo
 
@@ -8,11 +8,11 @@ A classificação roda no Claude Code do dev (`claude -p`), ou no Codex (`codex 
 
 | Comando | O que o modelo recebe |
 |---|---|
-| `scan`, `status`, `resolve` | Por thread: o caminho do arquivo, o papel de quem comentou (autor do PR, colega ou bot, sem o login), o comentário de abertura (até 1.500 caracteres) e as 3 respostas mais recentes (até 500 cada), já com a [limpeza do texto](/guia/como-funciona#texto-dos-comentarios) |
+| `scan`, `status`, `resolve` | Por thread: o caminho do arquivo, o papel de quem comentou (autor do PR, colega ou bot, sem o login), o comentário de abertura (até 1.500 caracteres) e as 3 respostas mais recentes (até 500 cada), já com a [limpeza do texto](/pt-BR/guia/como-funciona#texto-dos-comentarios) |
 | `scan` dentro de um clone | Também as Regras do time: o texto de cada regra (até 600 caracteres) e o arquivo de origem |
-| `--no-classify` | Nada para classificar. Com `--run`, o brief ainda vai para o agente ([`--run`](/comandos/run)) |
+| `--no-classify` | Nada para classificar. Com `--run`, o brief ainda vai para o agente ([`--run`](/pt-BR/comandos/run)) |
 | `preflight`, `reply`, `init` | Nada: não chamam modelo |
-| `preflight --run`, `resolve --run` | O brief vai para o agente do dev, que roda no repositório e lê os arquivos para editar ([`--run`](/comandos/run)) |
+| `preflight --run`, `resolve --run` | O brief vai para o agente do dev, que roda no repositório e lê os arquivos para editar ([`--run`](/pt-BR/comandos/run)) |
 
 O classificador não recebe os arquivos do repositório nem o diff. Um trecho de código escrito no próprio comentário, como um bloco `suggestion` fora de `<details>`, vai junto com o texto. Rodar de novo só manda ao classificador o que ainda não está no cache: threads novas, threads que ganharam ou perderam respostas, e Regras do time novas. O `--reclassify` do `scan` e uma mudança de versão da taxonomia mandam de novo o que já tinha sido classificado.
 
@@ -43,9 +43,9 @@ O cache fica fora do repositório analisado, por repositório:
 | `rule-classifications.json` | Tema de cada Regra do time, pelo hash do texto |
 | `preflight-runs.json` | Cada execução do `preflight`: branch, head SHA, base, temas previstos e horário |
 
-Apagar a pasta do repositório no cache apaga tudo o que o Apontiq guardou sobre ele; a próxima execução busca e classifica de novo. Na [GitHub Action](/github-action), o cache fica no `actions/cache` do próprio repositório.
+Apagar a pasta do repositório no cache apaga tudo o que o Apontiq guardou sobre ele; a próxima execução busca e classifica de novo. Na [GitHub Action](/pt-BR/github-action), o cache fica no `actions/cache` do próprio repositório.
 
-Nada é gravado no repositório analisado, a não ser pelo [`init`](/comandos/init), que grava `.apontiq.json`, `.claude/skills/apontiq/SKILL.md` e o bloco do `AGENTS.md`, e pelo agente de um `--run`, que edita a árvore de trabalho sem commitar. O `--out` do [`scan`](/comandos/scan) grava o relatório no caminho que você passar, e o relatório traz caminhos, links de PRs e Regras do time: se o caminho ficar dentro do clone, deixe o arquivo fora do commit.
+Nada é gravado no repositório analisado, a não ser pelo [`init`](/pt-BR/comandos/init), que grava `.apontiq.json`, `.claude/skills/apontiq/SKILL.md` e o bloco do `AGENTS.md`, e pelo agente de um `--run`, que edita a árvore de trabalho sem commitar. O `--out` do [`scan`](/pt-BR/comandos/scan) grava o relatório no caminho que você passar, e o relatório traz caminhos, links de PRs e Regras do time: se o caminho ficar dentro do clone, deixe o arquivo fora do commit.
 
 ## Em nome de quem a CLI publica no GitHub
 
@@ -53,9 +53,9 @@ Só dois comandos escrevem no GitHub, e os dois pela conta do token em uso: `GH_
 
 | Comando | O que publica | Conta |
 |---|---|---|
-| [`status --post`](/comandos/status#post) | Commit status `apontiq/fechamento` no head do PR | A sua, pelo token |
-| [`reply`](/comandos/reply) | Uma resposta na thread do achado (nunca resolve a thread) | A sua, pelo token |
-| [GitHub Action](/github-action) | O mesmo commit status, a cada evento do PR | `github-actions[bot]`, pelo `github-token` do workflow |
+| [`status --post`](/pt-BR/comandos/status#post) | Commit status `apontiq/fechamento` no head do PR | A sua, pelo token |
+| [`reply`](/pt-BR/comandos/reply) | Uma resposta na thread do achado (nunca resolve a thread) | A sua, pelo token |
+| [GitHub Action](/pt-BR/github-action) | O mesmo commit status, a cada evento do PR | `github-actions[bot]`, pelo `github-token` do workflow |
 
 O `scan`, o `status` sem `--post` e o `resolve` só leem do GitHub; o `preflight` e o `init` não falam com o GitHub. O `--dry-run` do `status --post` e do `reply` mostra o que seria publicado, sem publicar.
 
