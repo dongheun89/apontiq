@@ -1,4 +1,5 @@
 import { reviewerKind } from "./closure.ts";
+import { removeAll } from "./comment-text.ts";
 import type { ThreadComment } from "./types.ts";
 
 export type SeverityLevel = "maxima" | "alta" | "media" | "baixa";
@@ -62,7 +63,7 @@ function marker(raw: string): string {
  * who wrote the comment; `openingSeverity` is the gate that does.
  */
 export function botSeverity(rawBody: string): BotSeverity | null {
-  const header = rawBody.replace(HTML_COMMENT, "").trimStart().slice(0, HEADER_LENGTH);
+  const header = removeAll(rawBody, HTML_COMMENT).trimStart().slice(0, HEADER_LENGTH);
   for (const { pattern, levels } of FORMATS) {
     const found = header.match(pattern)?.[1];
     const level = found ? levels[found.toLowerCase()] : undefined;

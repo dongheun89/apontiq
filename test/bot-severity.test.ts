@@ -37,6 +37,10 @@ describe("botSeverity", () => {
     assert.equal(botSeverity(""), null);
   });
 
+  it("does not read a severity left inside a comment assembled from the pieces of another", () => {
+    assert.equal(botSeverity(`<!-<!-- -->- ${RABBIT_OLD} -->\n\n**Typo.**`), null);
+  });
+
   it("ignores a severity quoted far below the header", () => {
     assert.equal(botSeverity(`**Typo**\n\n${"x".repeat(600)}\n\n${CODEX_P0}`), null);
   });
