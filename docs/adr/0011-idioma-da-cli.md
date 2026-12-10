@@ -32,7 +32,7 @@ A CLI passa a falar inglês e pt-BR:
 - **A GitHub Action ganha a entrada `language`**, com inglês por padrão. O runner não tem o locale do time.
 - **O prompt do classificador não muda.** O usuário não o lê, e mudá-lo mexeria na classificação.
 
-A migração sai por partes, nas sub-issues da #136. Enquanto ela não termina, o que ainda não foi para as tabelas sai em pt-BR nos dois idiomas.
+A migração saiu por partes, nas sub-issues da #136, e terminou em 2026-12-10. Desde então, só os identificadores (estados, slugs de tema, `apontiq/fechamento`, chaves do `.apontiq.json`), os campos do `--json` citados acima e o prompt do classificador ficam em pt-BR nos dois idiomas.
 
 ## Considered Options
 

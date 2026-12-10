@@ -41,7 +41,6 @@ mantenha a soma abaixo de 200 linhas. Arquitetura e listas de pastas ficam de fo
 - Nas duas línguas, inglês e pt-BR: tudo o que o usuário lê na CLI (mensagens, erros, help, relatório e brief).
   - O texto fica nas tabelas de `src/i18n/` (`en.ts` e `pt-br.ts`), e uma mensagem nova nasce nas duas no mesmo PR.
   - O idioma vem de `APONTIQ_LANG`, `LC_ALL`, `LC_MESSAGES` ou `LANG` e chega ao código pelo `context.language` (ADR-0011).
-  - A migração ainda não terminou (#136): parte da saída continua só em pt-BR. Ao mexer numa dessas mensagens, leve-a para as tabelas.
 - Em pt-BR:
   - a documentação interna: ADRs, CHANGELOG, GLOSSARY, `docs/` e este arquivo;
   - o texto das issues e o corpo dos PRs que um agente abre aqui (quem contribui pode escrever em inglês ou em português);
