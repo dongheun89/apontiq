@@ -1,11 +1,16 @@
 import type { RunAgent } from "../agent/run.ts";
+import type { ModelCli } from "../child-env.ts";
+import type { ClassifierAuth } from "../classify/factory.ts";
 import { severityMarker, type BotSeverity, type SeverityLevel } from "../domain/bot-severity.ts";
 import type { Closure, ReviewerKind } from "../domain/types.ts";
 import type { RunModeCommand } from "../report/run-mode.ts";
+import { formatTime } from "./format.ts";
 import { plural } from "./plural.ts";
 import { THEME_DESCRIPTIONS_EN } from "./theme-descriptions.ts";
 
 const SEVERITY_LEVEL_EN: Record<SeverityLevel, string> = { maxima: "highest", alta: "high", media: "medium", baixa: "low" };
+
+const GIVE_UP = "or use `--no-classify` to continue with the mechanical closure only.";
 
 /**
  * English messages. Their shape is the type of every table (`Messages`), so a
@@ -35,6 +40,96 @@ Language: English, or pt-BR with a pt* locale (APONTIQ_LANG, LC_ALL, LC_MESSAGES
     optionTakesNoValue: (option: string) => `Option ${option} does not take a value.`,
     optionNeedsValue: (option: string) => `Option ${option} needs a value.`,
     unexpectedArgument: (value: string) => `Unexpected argument: ${value}.`,
+  },
+  /** Keys and values of the file are quoted as the file writes them, in every language. */
+  config: {
+    notAnObject: (file: string) => `${file} must be a JSON object.`,
+    notJson: (file: string) => `${file} is not valid JSON.`,
+    invalid: (file: string, problems: readonly string[]) => `Invalid ${file}: ${problems.join("; ")}.`,
+    unknownKey: (key: string) => `unknown key "${key}"`,
+    mustBeObject: (key: string) => `"${key}" must be an object`,
+    mustBeOneOf: (key: string, values: readonly string[]) => `"${key}" must be ${values.map((value) => `"${value}"`).join(" or ")}`,
+    mustBeString: (key: string) => `"${key}" must be a string`,
+    mustBeThemeList: (key: string) => `"${key}" must be a list of themes`,
+    unknownTheme: (key: string, theme: string) => `unknown theme in "${key}": ${theme}`,
+    invalidWindow: (key: string) => `invalid "${key}": use 90d, 6w, 6m or YYYY-MM-DD`,
+    mustBePositiveNumber: (key: string) => `"${key}" must be a positive number`,
+    mustBePositiveInteger: (key: string) => `"${key}" must be a positive integer`,
+  },
+  flags: {
+    positiveInteger: (flag: string) => `${flag} must be a positive integer.`,
+    invalidWindow: (flag: string, value: string) => `Invalid ${flag}: "${value}". Use 90d, 6w, 6m, 1y or YYYY-MM-DD.`,
+    oneOf: (flag: string, values: readonly string[], value: string) => `${flag} must be ${values.join(" or ")}, got "${value}".`,
+    invalidPullRequest: (value: string) => `Invalid PR number: "${value}".`,
+    /** `next` tells how to pick the PR without the branch. */
+    noOpenPullRequest: (branch: string, next: string) => `No open PR for the branch "${branch}". ${next}`,
+    passPullRequest: "Pass the PR number.",
+  },
+  git: {
+    detachedHead: "Detached HEAD: pass the PR number.",
+  },
+  github: {
+    noToken: "No GitHub token. Set GH_TOKEN or run `gh auth login`.",
+    invalidToken: "Invalid or expired GitHub token (401).",
+    answered: (status: number) => `GitHub answered ${status}`,
+    /** `body` is GitHub's own text, as it came. */
+    answeredWith: (status: number, body: string) => `GitHub answered ${status}: ${body}`,
+    noData: "GitHub's response came without data.",
+    failed: "Could not query GitHub.",
+    /** `reset` is `resetsAt` or `resetsWithinAnHour`. */
+    rateLimited: (reset: string) => `GitHub refused the request for the API rate limit. ${reset} Run the command again after that.`,
+    resetsAt: (at: Date) => `The limit resets at ${formatTime(at, "en")}.`,
+    resetsWithinAnHour: "The limit usually resets within an hour.",
+    invalidRepo: (value: string) => `Invalid repository: "${value}". Use owner/name.`,
+    dotsInRepo: (value: string) => `Invalid repository: "${value}". Owner and name cannot be "." or "..".`,
+    noOrigin: "Could not find the `origin` remote. Run inside a GitHub repository or pass --repo owner/name.",
+    originNotOnGitHub: (url: string) => `The origin remote is not on GitHub: ${url}. Pass --repo owner/name.`,
+    repoNotFound: (repo: string) => `Repository not found or not accessible: ${repo}`,
+    pullRequestNotFound: (number: number | string, repo: string) => `PR #${number} not found in ${repo}.`,
+    threadsStopped: (number: number) => `GitHub stopped returning the threads of PR #${number}.`,
+    commentsStopped: (thread: string) => `GitHub stopped returning the comments of thread ${thread}.`,
+    commitsStopped: (number: number) => `GitHub stopped returning the commits of PR #${number}.`,
+  },
+  /** `tool` is the command line (`claude -p`, `codex exec`); `detail` and `line` are its own output, as it came. */
+  classifier: {
+    classifying: (threads: number, batches: number, classifier: string) =>
+      `Classifying ${plural(threads, "thread", "threads")} in ${plural(batches, "batch", "batches")} with ${classifier}…`,
+    processed: (done: number, total: number) => `${done}/${total} threads processed`,
+    batchFailed: (batch: number, error: string) => `batch ${batch} failed and is left for the next run: ${error}`,
+    batchesFailed: (batches: number) => `${plural(batches, "batch", "batches")} failed. Run again to retry only what is missing.`,
+    cacheNotSaved: (error: string) => `could not write the classification cache; the next write tries again: ${error}`,
+    linkingRules: (rules: number, classifier: string) => `Linking ${plural(rules, "team rule", "team rules")} to themes with ${classifier}…`,
+    rulesProgress: (done: number, total: number) => `Rules: ${done}/${total}`,
+    ruleBatchFailed: (error: string) => `rule batch failed and is left for the next run: ${error}`,
+    notInstalled: {
+      claude: "Could not find `claude` in the PATH. Install Claude Code and run `claude` once to sign in with your account.",
+      codex: "Could not find `codex` in the PATH. Install the Codex CLI and run `codex login` to sign in with your ChatGPT account.",
+    } satisfies Record<ModelCli, string>,
+    exited: (tool: string, code: number | null, detail: string) => `${tool} exited with code ${code}: ${detail || "no output"}`,
+    failed: (tool: string, subtype: string | undefined, detail: string) => `${tool} failed (${subtype ?? "error"}): ${detail}`,
+    invalidJson: (tool: string, detail: string) => `${tool} did not return valid JSON: ${detail || "no output"}`,
+    /** `next` is the `signInNextStep` of the CLI and the mode. */
+    signInFailed: (tool: string, auth: ClassifierAuth, line: string, next: string) =>
+      `The classifier could not sign in: ${tool} ${auth === "api-key" ? "rejected the credential in the environment" : "has no valid login"} (${line}). ${next}`,
+    signInNextStep: {
+      claude: {
+        subscription: `Run \`claude\` to sign in with your subscription, ${GIVE_UP}`,
+        "api-key": `Check \`ANTHROPIC_API_KEY\` (or the cloud credentials), ${GIVE_UP}`,
+      },
+      codex: {
+        subscription: `Run \`codex login\` to sign in with your ChatGPT account, ${GIVE_UP}`,
+        "api-key": `Check \`CODEX_API_KEY\` or \`OPENAI_API_KEY\`, ${GIVE_UP}`,
+      },
+    } satisfies Record<ModelCli, Record<ClassifierAuth, string>>,
+    missingCredential: {
+      claude:
+        "Classifying with an API key found no credential in the environment: set `ANTHROPIC_API_KEY` " +
+        "(or `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` or `CLAUDE_CODE_USE_FOUNDRY` with the cloud credentials), " +
+        "or use `--classifier-auth subscription` to classify on the subscription.",
+      codex:
+        "Classifying with an API key found no credential in the environment: set `CODEX_API_KEY` or `OPENAI_API_KEY`, " +
+        "or use `--classifier-auth subscription` to classify on the subscription.",
+    } satisfies Record<ModelCli, string>,
   },
   preflight: {
     noScanCache: (repo: string) => `There is no scan cache for ${repo}. Run \`apontiq scan --repo ${repo}\` first.`,
@@ -397,6 +492,18 @@ The ids (such as \`a-f750f21\`, never a SHA) come from \`resolve\` or from \`apo
     teamRulesFound: (found: number, repo: string, inWindow: number | null) =>
       `Team rules: ${found} found in the history of ${repo}${inWindow === null ? "" : `, ${inWindow} in force in the scan window`}.`,
     reportWritten: (file: string) => `Report written to ${file}`,
+    /** `reset` is `github.resetsAt` or `github.resetsWithinAnHour`. */
+    rateLimited: (repo: string, cached: number, reset: string, refresh: RateLimitRefresh) => {
+      const cache =
+        refresh === "unsaved"
+          ? "The `--refresh` did not get to save any page."
+          : cached === 0
+            ? `No PR of ${repo} is in the cache yet.`
+            : `${plural(cached, "PR", "PRs")} of ${repo} ${cached === 1 ? "is" : "are"} already in the cache.`;
+      const stop = `GitHub refused the request for the API rate limit. ${cache} ${reset}`;
+      if (refresh === "unsaved") return `${stop} After that, run the same command again, with \`--refresh\`.`;
+      return `${stop} After that, ${refresh === "saved" ? "run the same command without `--refresh`" : "run the same command again"}: the scan continues where it stopped.`;
+    },
   },
   report: {
     closureLabel: {
@@ -522,6 +629,13 @@ The ids (such as \`a-f750f21\`, never a SHA) come from \`resolve\` or from \`apo
     },
   },
 };
+
+/**
+ * Where a scan stopped by the rate limit stands: without `--refresh`, or with it before or
+ * after its first saved page. Until that page, the progress on disk is the old one, and
+ * resuming without the flag would bring back the old PRs and skip the re-read.
+ */
+export type RateLimitRefresh = "no" | "unsaved" | "saved";
 
 /** A rule of the team rules section, its dates and shares already formatted. */
 export interface RuleEffectLine {

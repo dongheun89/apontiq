@@ -6,8 +6,8 @@ import { resolveCommand } from "./commands/resolve.ts";
 import { scanCommand } from "./commands/scan.ts";
 import { replyCommand } from "./commands/reply.ts";
 import { statusCommand } from "./commands/status.ts";
-import type { Messages } from "./i18n/en.ts";
 import { messagesFor, type Language } from "./i18n/language.ts";
+import { errorText } from "./i18n/localized-error.ts";
 
 /** Every CLI command. Adding one is a line here, its own module, and its summary and help in each message table. */
 export const COMMANDS: readonly Command[] = [scanCommand, preflightCommand, statusCommand, resolveCommand, replyCommand, initCommand];
@@ -24,10 +24,13 @@ export function apontiqVersion(): string {
   return pkg.version;
 }
 
-/** `parseArgs` errors arrive in Node's own English wording; the user gets them in the chosen language, pointing at the command's help. */
-function userMessage(error: unknown, commandName: CommandName, messages: Messages): string {
+/**
+ * `parseArgs` errors arrive in Node's own English wording; the user gets them in the chosen
+ * language, pointing at the command's help. A LocalizedError is said in that language too.
+ */
+function userMessage(error: unknown, commandName: CommandName, language: Language): string {
   if (!(error instanceof Error)) return String(error);
-  const { cli } = messages;
+  const { cli } = messagesFor(language);
   const help = cli.seeCommandHelp(commandName);
   const option = /'(--?[\w-]+)/.exec(error.message)?.[1] ?? "?";
   switch ((error as { code?: string }).code) {
@@ -40,7 +43,7 @@ function userMessage(error: unknown, commandName: CommandName, messages: Message
     case "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL":
       return `${cli.unexpectedArgument(/'([^']*)'/.exec(error.message)?.[1] ?? "?")} ${help}`;
     default:
-      return error.message;
+      return errorText(error, language);
   }
 }
 
@@ -67,7 +70,7 @@ export async function main(argv: string[], context: CommandContext = defaultCont
   try {
     return (await command.run(rest, context)) ?? 0;
   } catch (error) {
-    context.log(`apontiq: ${userMessage(error, command.name, messages)}`);
+    context.log(`apontiq: ${userMessage(error, command.name, context.language)}`);
     return 1;
   }
 }

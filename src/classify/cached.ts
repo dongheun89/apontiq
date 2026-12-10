@@ -1,6 +1,8 @@
 import { hasBotAndPersonReplies } from "../domain/closure.ts";
 import { TAXONOMY_VERSION } from "../domain/taxonomy.ts";
 import type { Classification, PullRequest, ReviewThread } from "../domain/types.ts";
+import { messagesFor, type Language } from "../i18n/language.ts";
+import { errorText } from "../i18n/localized-error.ts";
 import type { Cache, CachedClassification } from "../store/cache.ts";
 import type { Classifier } from "./classifier.ts";
 import type { ThreadToClassify } from "./prompt.ts";
@@ -20,6 +22,8 @@ export interface CachedClassifyOptions {
    */
   needsPeopleVerdict?: boolean;
   log: (line: string) => void;
+  /** Of the progress lines and of the batch errors in them. */
+  language: Language;
 }
 
 export interface CachedClassifyResult {
@@ -76,8 +80,10 @@ export async function classifyWithCache(prs: readonly PullRequest[], options: Ca
   const fingerprints = new Map(prs.flatMap((pr) => pr.threads.map((thread) => [thread.id, repliesFingerprint(thread)] as const)));
   const { classifier } = options;
   if (classifier && pending.length > 0) {
+    const { language } = options;
+    const messages = messagesFor(language).classifier;
     const batches = Math.ceil(pending.length / options.batchSize);
-    options.log(`Classificando ${pending.length} threads em ${batches} lote(s) com ${classifier.name}…`);
+    options.log(messages.classifying(pending.length, batches, classifier.name));
     // Saves run one at a time. Each save writes the whole map, so the one after
     // a failed save also writes what that one missed: the chain must outlive it.
     let saving = Promise.resolve();
@@ -86,7 +92,7 @@ export async function classifyWithCache(prs: readonly PullRequest[], options: Ca
       try {
         await options.cache.saveClassifications(cache);
       } catch (error) {
-        if (!saveFailed) options.log(`  não consegui gravar o cache de classificação; a próxima gravação tenta de novo: ${error instanceof Error ? error.message : String(error)}`);
+        if (!saveFailed) options.log(`  ${messages.cacheNotSaved(errorText(error, language))}`);
         saveFailed = true;
       }
     };
@@ -100,11 +106,11 @@ export async function classifyWithCache(prs: readonly PullRequest[], options: Ca
         }
         saving = saving.then(save);
         await saving;
-        options.log(`  ${done}/${total} threads processadas`);
+        options.log(`  ${messages.processed(done, total)}`);
       },
-      onBatchError: (error, index) => options.log(`  lote ${index + 1} falhou e fica para a próxima execução: ${error.message}`),
+      onBatchError: (error, index) => options.log(`  ${messages.batchFailed(index + 1, errorText(error, language))}`),
     });
-    if (failed > 0) options.log(`${failed} lote(s) falharam. Rode de novo para tentar só o que faltou.`);
+    if (failed > 0) options.log(messages.batchesFailed(failed));
   }
 
   const classifications = new Map<string, Classification>();

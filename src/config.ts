@@ -4,6 +4,7 @@ import { CLASSIFIER_AUTHS, CLASSIFIER_PROVIDERS, isClassifierAuth, isClassifierP
 import { isRunAgent, RUN_AGENTS, type RunAgent } from "./agent/run.ts";
 import { parseSince } from "./domain/since.ts";
 import { OTHER_THEME, THEME_SLUGS } from "./domain/taxonomy.ts";
+import { LocalizedError, type LocalizedText } from "./i18n/localized-error.ts";
 
 export type CheckMode = "aviso" | "bloqueio";
 
@@ -32,7 +33,7 @@ export const DEFAULT_CONFIG: ApontiqConfig = {
   run: { agent: "claude" },
 };
 
-export class ConfigError extends Error {
+export class ConfigError extends LocalizedError {
   override name = "ConfigError";
 }
 
@@ -51,28 +52,28 @@ function isWindow(value: string): boolean {
 
 /** Validates a parsed `.apontiq.json`; missing keys fall back to the defaults. */
 export function parseConfig(raw: unknown): ApontiqConfig {
-  if (!isRecord(raw)) throw new ConfigError(`${CONFIG_FILE} precisa ser um objeto JSON.`);
-  const errors: string[] = [];
+  if (!isRecord(raw)) throw new ConfigError((messages) => messages.config.notAnObject(CONFIG_FILE));
+  const errors: LocalizedText[] = [];
   const known = new Set(["classifier", "graveThemes", "check", "preflight", "run"]);
   for (const key of Object.keys(raw)) {
-    if (!known.has(key)) errors.push(`chave desconhecida "${key}"`);
+    if (!known.has(key)) errors.push((messages) => messages.config.unknownKey(key));
   }
 
   const config: ApontiqConfig = structuredClone(DEFAULT_CONFIG);
 
   if (raw.classifier !== undefined) {
-    if (!isRecord(raw.classifier)) errors.push('"classifier" precisa ser um objeto');
+    if (!isRecord(raw.classifier)) errors.push((messages) => messages.config.mustBeObject("classifier"));
     else {
       if (raw.classifier.provider !== undefined) {
-        if (!isClassifierProvider(raw.classifier.provider)) errors.push(`"classifier.provider" precisa ser ${CLASSIFIER_PROVIDERS.map((name) => `"${name}"`).join(" ou ")}`);
+        if (!isClassifierProvider(raw.classifier.provider)) errors.push((messages) => messages.config.mustBeOneOf("classifier.provider", CLASSIFIER_PROVIDERS));
         else config.classifier.provider = raw.classifier.provider;
       }
       if (raw.classifier.model !== undefined) {
-        if (typeof raw.classifier.model !== "string" || !raw.classifier.model.trim()) errors.push('"classifier.model" precisa ser um texto');
+        if (typeof raw.classifier.model !== "string" || !raw.classifier.model.trim()) errors.push((messages) => messages.config.mustBeString("classifier.model"));
         else config.classifier.model = raw.classifier.model.trim();
       }
       if (raw.classifier.auth !== undefined) {
-        if (!isClassifierAuth(raw.classifier.auth)) errors.push(`"classifier.auth" precisa ser ${CLASSIFIER_AUTHS.map((name) => `"${name}"`).join(" ou ")}`);
+        if (!isClassifierAuth(raw.classifier.auth)) errors.push((messages) => messages.config.mustBeOneOf("classifier.auth", CLASSIFIER_AUTHS));
         else config.classifier.auth = raw.classifier.auth;
       }
     }
@@ -80,51 +81,51 @@ export function parseConfig(raw: unknown): ApontiqConfig {
 
   if (raw.graveThemes !== undefined) {
     const valid = new Set(THEME_SLUGS);
-    if (!Array.isArray(raw.graveThemes)) errors.push('"graveThemes" precisa ser uma lista de temas');
+    if (!Array.isArray(raw.graveThemes)) errors.push((messages) => messages.config.mustBeThemeList("graveThemes"));
     else {
       for (const theme of raw.graveThemes) {
-        if (typeof theme !== "string" || theme === OTHER_THEME || !valid.has(theme)) errors.push(`tema desconhecido em "graveThemes": ${JSON.stringify(theme)}`);
+        if (typeof theme !== "string" || theme === OTHER_THEME || !valid.has(theme)) errors.push((messages) => messages.config.unknownTheme("graveThemes", JSON.stringify(theme)));
         else config.graveThemes.push(theme);
       }
     }
   }
 
   if (raw.check !== undefined) {
-    if (!isRecord(raw.check)) errors.push('"check" precisa ser um objeto');
+    if (!isRecord(raw.check)) errors.push((messages) => messages.config.mustBeObject("check"));
     else if (raw.check.mode !== undefined) {
-      if (raw.check.mode !== "aviso" && raw.check.mode !== "bloqueio") errors.push('"check.mode" precisa ser "aviso" ou "bloqueio"');
+      if (raw.check.mode !== "aviso" && raw.check.mode !== "bloqueio") errors.push((messages) => messages.config.mustBeOneOf("check.mode", ["aviso", "bloqueio"]));
       else config.check.mode = raw.check.mode;
     }
   }
 
   if (raw.preflight !== undefined) {
     const preflight = raw.preflight;
-    if (!isRecord(preflight)) errors.push('"preflight" precisa ser um objeto');
+    if (!isRecord(preflight)) errors.push((messages) => messages.config.mustBeObject("preflight"));
     else {
       if (preflight.window !== undefined) {
         if (typeof preflight.window === "string" && isWindow(preflight.window)) config.preflight.window = preflight.window;
-        else errors.push('"preflight.window" inválido: use 90d, 6w, 6m ou AAAA-MM-DD');
+        else errors.push((messages) => messages.config.invalidWindow("preflight.window"));
       }
       if (preflight.minLift !== undefined) {
         if (typeof preflight.minLift === "number" && Number.isFinite(preflight.minLift) && preflight.minLift > 0) config.preflight.minLift = preflight.minLift;
-        else errors.push('"preflight.minLift" precisa ser um número positivo');
+        else errors.push((messages) => messages.config.mustBePositiveNumber("preflight.minLift"));
       }
       if (preflight.minSupport !== undefined) {
         if (Number.isInteger(preflight.minSupport) && (preflight.minSupport as number) >= 1) config.preflight.minSupport = preflight.minSupport as number;
-        else errors.push('"preflight.minSupport" precisa ser um inteiro positivo');
+        else errors.push((messages) => messages.config.mustBePositiveInteger("preflight.minSupport"));
       }
     }
   }
 
   if (raw.run !== undefined) {
-    if (!isRecord(raw.run)) errors.push('"run" precisa ser um objeto');
+    if (!isRecord(raw.run)) errors.push((messages) => messages.config.mustBeObject("run"));
     else if (raw.run.agent !== undefined) {
-      if (!isRunAgent(raw.run.agent)) errors.push(`"run.agent" precisa ser ${RUN_AGENTS.map((name) => `"${name}"`).join(" ou ")}`);
+      if (!isRunAgent(raw.run.agent)) errors.push((messages) => messages.config.mustBeOneOf("run.agent", RUN_AGENTS));
       else config.run.agent = raw.run.agent;
     }
   }
 
-  if (errors.length > 0) throw new ConfigError(`${CONFIG_FILE} inválido: ${errors.join("; ")}.`);
+  if (errors.length > 0) throw new ConfigError((messages) => messages.config.invalid(CONFIG_FILE, errors.map((problem) => problem(messages))));
   return config;
 }
 
@@ -147,7 +148,7 @@ export function parseConfigText(text: string): ApontiqConfig {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new ConfigError(`${CONFIG_FILE} não é um JSON válido.`);
+    throw new ConfigError((messages) => messages.config.notJson(CONFIG_FILE));
   }
   return parseConfig(raw);
 }

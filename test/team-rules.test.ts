@@ -564,7 +564,7 @@ new file mode 100644
         },
       };
       await assert.rejects(
-        classifyRulesWithCache(rules, { classifier: loggedOut, cache: createCache(dir), reclassify: false, log: (line) => lines.push(line), batchSize: 1 }),
+        classifyRulesWithCache(rules, { classifier: loggedOut, cache: createCache(dir), reclassify: false, log: (line) => lines.push(line), language: "pt-BR", batchSize: 1 }),
         /sem login/,
       );
       assert.equal(calls, 1);
@@ -592,6 +592,7 @@ ${Array.from({ length: 5 }, (_, index) => `+- Regra numero ${index} sobre o esti
         cache: createCache(dir),
         reclassify: false,
         log: (line) => lines.push(line),
+        language: "pt-BR",
         batchSize: 2,
       });
       assert.equal(classify.length, 5);

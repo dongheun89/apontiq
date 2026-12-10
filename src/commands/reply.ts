@@ -46,7 +46,7 @@ const SEE_IDS = "Veja os ids com `apontiq status`.";
 /** The thread's state as `status` would show it, from mechanical signals plus whatever the cache already has. */
 async function statusOf(pr: PullRequest, repo: string, threadId: string, cache: Cache | undefined) {
   const classifications: Map<string, Classification> = cache
-    ? (await classifyWithCache([pr], { classifier: null, cache, batchSize: 1, concurrency: 1, reclassify: false, log: () => {} })).classifications
+    ? (await classifyWithCache([pr], { classifier: null, cache, batchSize: 1, concurrency: 1, reclassify: false, log: () => {}, language: "pt-BR" })).classifications
     : new Map();
   const report = buildStatusReport({ repo, pr, classifications, classifiers: [] });
   return report.findings.find((finding) => finding.threadId === threadId)!;

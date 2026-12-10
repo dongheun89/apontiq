@@ -15,7 +15,7 @@ import { createCache } from "../src/store/cache.ts";
 import { comment, prNode, pullRequest, thread, threadNode } from "./fixtures.ts";
 
 const REPO = { owner: "acme", name: "api" };
-const OPTIONS = { repo: REPO, number: 7, batchSize: 30, concurrency: 1, graveThemes: [] };
+const OPTIONS = { repo: REPO, number: 7, batchSize: 30, concurrency: 1, graveThemes: [], language: "pt-BR" as const };
 const REFUSAL = "Não vou aplicar: o limite vem do gateway.";
 
 function openPr(replies: Array<[string, string, string?]>): PullRequestNode {
@@ -107,7 +107,7 @@ describe("classifyWithCache freshness", () => {
       await cache.saveClassifications({ [quiet.id]: legacy("sem_resposta"), [answered.id]: legacy("sem_resposta") });
 
       const calls: string[][] = [];
-      const options = { classifier: verdictClassifier(calls), cache, batchSize: 30, concurrency: 1, reclassify: false, log: () => {} };
+      const options = { classifier: verdictClassifier(calls), cache, batchSize: 30, concurrency: 1, reclassify: false, log: () => {}, language: "pt-BR" as const };
       const { classifications } = await classifyWithCache([pullRequest(1, [quiet, answered])], options);
       assert.deepEqual(calls, [[answered.id]]);
       assert.equal(classifications.get(quiet.id)!.verdict, "sem_resposta");
@@ -121,7 +121,7 @@ describe("classifyWithCache freshness", () => {
       const cache = createCache(dir);
       await cache.saveClassifications({ [answered.id]: { ...legacy("aceite"), peopleVerdict: "aceite" } });
 
-      const options = { classifier: null, cache, batchSize: 30, concurrency: 1, reclassify: false, log: () => {} };
+      const options = { classifier: null, cache, batchSize: 30, concurrency: 1, reclassify: false, log: () => {}, language: "pt-BR" as const };
       const { classifications } = await classifyWithCache([pullRequest(1, [answered])], options);
       assert.deepEqual(classifications.get(answered.id), { ...legacy("aceite"), verdict: "ambigua", peopleVerdict: "ambigua" });
     });
@@ -139,7 +139,7 @@ describe("classifyWithCache freshness", () => {
       await cache.saveClassifications(Object.fromEntries(threads.map((item) => [item.id, { ...legacy("ambigua"), replies: repliesFingerprint(item) }])));
 
       const calls: string[][] = [];
-      const options = { classifier: verdictClassifier(calls), cache, batchSize: 30, concurrency: 1, reclassify: false, needsPeopleVerdict: true, log: () => {} };
+      const options = { classifier: verdictClassifier(calls), cache, batchSize: 30, concurrency: 1, reclassify: false, needsPeopleVerdict: true, log: () => {}, language: "pt-BR" as const };
       const { classifications } = await classifyWithCache([pullRequest(1, threads)], options);
       assert.deepEqual(calls, [[mixed.id]], "only there can the verdict over people's replies differ from the full one");
       assert.equal(classifications.get(mixed.id)!.peopleVerdict, "ambigua");
@@ -215,7 +215,7 @@ describe("classifyWithCache save failures", () => {
       };
       const threads = [1, 2, 3].map(() => thread([comment("bruno", "sem limite")]));
       const logs: string[] = [];
-      const options = { classifier: verdictClassifier([]), cache: flaky, batchSize: 1, concurrency: 1, reclassify: false, log: (line: string) => logs.push(line) };
+      const options = { classifier: verdictClassifier([]), cache: flaky, batchSize: 1, concurrency: 1, reclassify: false, log: (line: string) => logs.push(line), language: "pt-BR" as const };
 
       const { classifications } = await classifyWithCache([pullRequest(1, threads)], options);
       assert.equal(classifications.size, 3, "this run still uses every classification");

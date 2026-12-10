@@ -1,5 +1,8 @@
 import type { Messages } from "./en.ts";
+import { formatTime } from "./format.ts";
 import { plural } from "./plural.ts";
+
+const GIVE_UP = "ou use `--no-classify` para seguir só com o fechamento mecânico.";
 
 export const ptBR: Messages = {
   cli: {
@@ -25,6 +28,89 @@ Idioma: pt-BR com locale pt*, senão inglês (APONTIQ_LANG, LC_ALL, LC_MESSAGES,
     optionTakesNoValue: (option) => `A opção ${option} não recebe valor.`,
     optionNeedsValue: (option) => `A opção ${option} precisa de um valor.`,
     unexpectedArgument: (value) => `Argumento inesperado: ${value}.`,
+  },
+  config: {
+    notAnObject: (file) => `${file} precisa ser um objeto JSON.`,
+    notJson: (file) => `${file} não é um JSON válido.`,
+    invalid: (file, problems) => `${file} inválido: ${problems.join("; ")}.`,
+    unknownKey: (key) => `chave desconhecida "${key}"`,
+    mustBeObject: (key) => `"${key}" precisa ser um objeto`,
+    mustBeOneOf: (key, values) => `"${key}" precisa ser ${values.map((value) => `"${value}"`).join(" ou ")}`,
+    mustBeString: (key) => `"${key}" precisa ser um texto`,
+    mustBeThemeList: (key) => `"${key}" precisa ser uma lista de temas`,
+    unknownTheme: (key, theme) => `tema desconhecido em "${key}": ${theme}`,
+    invalidWindow: (key) => `"${key}" inválido: use 90d, 6w, 6m ou AAAA-MM-DD`,
+    mustBePositiveNumber: (key) => `"${key}" precisa ser um número positivo`,
+    mustBePositiveInteger: (key) => `"${key}" precisa ser um inteiro positivo`,
+  },
+  flags: {
+    positiveInteger: (flag) => `${flag} precisa ser um inteiro positivo.`,
+    invalidWindow: (flag, value) => `${flag} inválido: "${value}". Use 90d, 6w, 6m, 1y ou AAAA-MM-DD.`,
+    oneOf: (flag, values, value) => `${flag} precisa ser ${values.join(" ou ")}, recebi "${value}".`,
+    invalidPullRequest: (value) => `Número de PR inválido: "${value}".`,
+    noOpenPullRequest: (branch, next) => `Nenhum PR aberto para a branch "${branch}". ${next}`,
+    passPullRequest: "Passe o número do PR.",
+  },
+  git: {
+    detachedHead: "HEAD destacado: passe o número do PR.",
+  },
+  github: {
+    noToken: "Sem token do GitHub. Defina GH_TOKEN ou rode `gh auth login`.",
+    invalidToken: "Token do GitHub inválido ou expirado (401).",
+    answered: (status) => `GitHub respondeu ${status}`,
+    answeredWith: (status, body) => `GitHub respondeu ${status}: ${body}`,
+    noData: "Resposta do GitHub sem dados.",
+    failed: "Falha ao consultar o GitHub.",
+    rateLimited: (reset) => `O GitHub recusou a consulta por limite da API. ${reset} Rode o comando de novo depois disso.`,
+    resetsAt: (at) => `O limite volta às ${formatTime(at, "pt-BR")}.`,
+    resetsWithinAnHour: "O limite costuma voltar em até uma hora.",
+    invalidRepo: (value) => `Repositório inválido: "${value}". Use dono/nome.`,
+    dotsInRepo: (value) => `Repositório inválido: "${value}". Dono e nome não podem ser "." ou "..".`,
+    noOrigin: "Não achei o remote `origin`. Rode dentro de um repositório do GitHub ou passe --repo dono/nome.",
+    originNotOnGitHub: (url) => `O remote origin não é do GitHub: ${url}. Passe --repo dono/nome.`,
+    repoNotFound: (repo) => `Repositório não encontrado ou sem acesso: ${repo}`,
+    pullRequestNotFound: (number, repo) => `PR #${number} não encontrado em ${repo}.`,
+    threadsStopped: (number) => `O GitHub parou de devolver as threads do PR #${number}.`,
+    commentsStopped: (thread) => `O GitHub parou de devolver os comentários da thread ${thread}.`,
+    commitsStopped: (number) => `O GitHub parou de devolver os commits do PR #${number}.`,
+  },
+  classifier: {
+    classifying: (threads, batches, classifier) => `Classificando ${threads} threads em ${batches} lote(s) com ${classifier}…`,
+    processed: (done, total) => `${done}/${total} threads processadas`,
+    batchFailed: (batch, error) => `lote ${batch} falhou e fica para a próxima execução: ${error}`,
+    batchesFailed: (batches) => `${batches} lote(s) falharam. Rode de novo para tentar só o que faltou.`,
+    cacheNotSaved: (error) => `não consegui gravar o cache de classificação; a próxima gravação tenta de novo: ${error}`,
+    linkingRules: (rules, classifier) => `Ligando ${rules} regras do time a temas com ${classifier}…`,
+    rulesProgress: (done, total) => `Regras: ${done}/${total}`,
+    ruleBatchFailed: (error) => `lote de regras falhou e fica para a próxima execução: ${error}`,
+    notInstalled: {
+      claude: "Não achei o `claude` no PATH. Instale o Claude Code e rode `claude` uma vez para entrar com a sua conta.",
+      codex: "Não achei o `codex` no PATH. Instale o Codex CLI e rode `codex login` para entrar com a sua conta do ChatGPT.",
+    },
+    exited: (tool, code, detail) => `${tool} terminou com código ${code}: ${detail || "sem saída"}`,
+    failed: (tool, subtype, detail) => `${tool} falhou (${subtype ?? "erro"}): ${detail}`,
+    invalidJson: (tool, detail) => `${tool} não devolveu um JSON válido: ${detail || "sem saída"}`,
+    signInFailed: (tool, auth, line, next) =>
+      `O classificador não conseguiu entrar: ${tool} ${auth === "api-key" ? "recusou a credencial do ambiente" : "sem login válido"} (${line}). ${next}`,
+    signInNextStep: {
+      claude: {
+        subscription: `Rode \`claude\` para entrar com a sua assinatura, ${GIVE_UP}`,
+        "api-key": `Confira a \`ANTHROPIC_API_KEY\` (ou as credenciais da nuvem), ${GIVE_UP}`,
+      },
+      codex: {
+        subscription: `Rode \`codex login\` para entrar com a sua conta do ChatGPT, ${GIVE_UP}`,
+        "api-key": `Confira a \`CODEX_API_KEY\` ou a \`OPENAI_API_KEY\`, ${GIVE_UP}`,
+      },
+    },
+    missingCredential: {
+      claude:
+        "A classificação por chave de API não achou credencial no ambiente: defina a `ANTHROPIC_API_KEY` " +
+        "(ou `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` ou `CLAUDE_CODE_USE_FOUNDRY` com as credenciais da nuvem), " +
+        "ou use `--classifier-auth subscription` para classificar pela assinatura.",
+      codex:
+        "A classificação por chave de API não achou credencial no ambiente: defina a `CODEX_API_KEY` ou a `OPENAI_API_KEY`, " +
+        "ou use `--classifier-auth subscription` para classificar pela assinatura.",
+    },
   },
   preflight: {
     noScanCache: (repo) => `Não há cache do scan para ${repo}. Rode \`apontiq scan --repo ${repo}\` primeiro.`,
@@ -375,6 +461,17 @@ Os ids (como \`a-f750f21\`, nunca um SHA) vêm do \`resolve\` ou do \`apontiq st
     teamRulesFound: (found, repo, inWindow) =>
       `Regras do time: ${found} encontradas no histórico de ${repo}${inWindow === null ? "" : `, ${inWindow} em vigor na janela do scan`}.`,
     reportWritten: (file) => `Relatório gravado em ${file}`,
+    rateLimited: (repo, cached, reset, refresh) => {
+      const cache =
+        refresh === "unsaved"
+          ? "O `--refresh` não chegou a salvar nenhuma página."
+          : cached === 0
+            ? `Nenhum PR de ${repo} está no cache ainda.`
+            : `${plural(cached, "PR", "PRs")} de ${repo} ${cached === 1 ? "já está" : "já estão"} no cache.`;
+      const stop = `O GitHub recusou a consulta por limite da API. ${cache} ${reset}`;
+      if (refresh === "unsaved") return `${stop} Depois disso, rode o mesmo comando de novo, com o \`--refresh\`.`;
+      return `${stop} Depois disso, ${refresh === "saved" ? "rode o mesmo comando sem `--refresh`" : "rode o mesmo comando de novo"}: o scan continua de onde parou.`;
+    },
   },
   report: {
     closureLabel: {

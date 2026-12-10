@@ -58,7 +58,7 @@ async function withCacheDir(fn: (dir: string) => Promise<void>): Promise<void> {
   }
 }
 
-const OPTIONS = { repo: REPO, number: 7, batchSize: 30, concurrency: 2 };
+const OPTIONS = { repo: REPO, number: 7, batchSize: 30, concurrency: 2, language: "pt-BR" as const };
 
 describe("bot severity in status", () => {
   it("makes the top severity grave regardless of theme; the theme alone still decides the rest", async () => {

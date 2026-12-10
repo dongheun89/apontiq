@@ -1,5 +1,6 @@
 import { OTHER_THEME, THEME_SLUGS } from "../domain/taxonomy.ts";
 import { REPLY_VERDICTS, type Classification, type ReplyVerdict } from "../domain/types.ts";
+import { LocalizedError } from "../i18n/localized-error.ts";
 import type { ThreadToClassify } from "./prompt.ts";
 
 export interface Classifier {
@@ -9,7 +10,7 @@ export interface Classifier {
   classify(batch: readonly ThreadToClassify[]): Promise<Map<string, Classification>>;
 }
 
-export class ClassifierError extends Error {
+export class ClassifierError extends LocalizedError {
   override name = "ClassifierError";
 }
 

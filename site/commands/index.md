@@ -50,9 +50,21 @@ $ apontiq scan --bogus
 apontiq: Unknown option: --bogus. See apontiq scan --help.
 $ APONTIQ_LANG=pt-BR apontiq scan --bogus
 apontiq: Opção desconhecida: --bogus. Veja apontiq scan --help.
+$ apontiq scan --since yesterday
+apontiq: Invalid --since: "yesterday". Use 90d, 6w, 6m, 1y or YYYY-MM-DD.
 ```
 
-For now, these follow the language: the general help, each command's `--help`, the argument parsing errors (an unknown command or option, an option missing its value or given one it does not take, and an unexpected argument), the progress lines and report of `scan`, [`init`](/commands/init#language), which writes its output, the skill and the AGENTS.md block in the language, and the `preflight` and `resolve` briefs, with their errors and the `--run` messages and next steps. The checks on values (such as `--max-prs 0` or `--since yesterday`), the classifier's progress, the progress lines `resolve` shares with `status` and the rest of the output are still in Portuguese. Identifiers stay the same in both languages: the states and theme slugs in `--json`, the `apontiq/fechamento` commit status and the keys and values of `.apontiq.json`.
+For now, these follow the language:
+
+- the general help and each command's `--help`;
+- the argument parsing errors (an unknown command or option, an option missing its value or given one it does not take, and an unexpected argument) and the checks on values (such as `--max-prs 0` or `--since yesterday`);
+- the errors every command shares (an invalid `.apontiq.json`, no GitHub token, the API rate limit, a repository or PR not found, a detached HEAD);
+- the classifier's progress and errors;
+- the progress lines and report of `scan`;
+- [`init`](/commands/init#language), which writes its output, the skill and the AGENTS.md block in the language;
+- the `preflight` and `resolve` briefs, with their errors and the `--run` messages and next steps.
+
+The progress lines `resolve` shares with `status` and the rest of the output are still in Portuguese. Identifiers stay the same in both languages: the states and theme slugs in `--json`, the `apontiq/fechamento` commit status and the keys and values of `.apontiq.json`.
 
 ## Output glossary {#output-glossary}
 

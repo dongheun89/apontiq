@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { LocalizedError } from "./i18n/localized-error.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -13,7 +14,7 @@ export const git: Git = async (args, cwd) => {
 
 export async function currentBranch(run: Git, cwd: string): Promise<string> {
   const branch = await run(["rev-parse", "--abbrev-ref", "HEAD"], cwd);
-  if (!branch || branch === "HEAD") throw new Error("HEAD destacado: passe o número do PR.");
+  if (!branch || branch === "HEAD") throw new LocalizedError((messages) => messages.git.detachedHead);
   return branch;
 }
 

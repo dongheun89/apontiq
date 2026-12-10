@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import type { ClassifiedTeamRule, TeamRule } from "../domain/team-rules.ts";
 import { TAXONOMY_VERSION } from "../domain/taxonomy.ts";
+import { messagesFor, type Language } from "../i18n/language.ts";
+import { errorText } from "../i18n/localized-error.ts";
 import type { Cache } from "../store/cache.ts";
 import { ClassifierAuthError } from "./auth-error.ts";
 import { chunk } from "./run-batches.ts";
@@ -19,6 +21,8 @@ export interface CachedRuleClassifyOptions {
   cache: Pick<Cache, "loadRuleClassifications" | "saveRuleClassifications">;
   reclassify: boolean;
   log: (line: string) => void;
+  /** Of the progress lines and of the batch errors in them. */
+  language: Language;
   batchSize?: number;
   /** Rules that may be sent to the classifier; the others only use what the cache has. Default: all. */
   shouldClassify?: (rule: TeamRule) => boolean;
@@ -40,7 +44,8 @@ export async function classifyRulesWithCache(rules: readonly TeamRule[], options
 
   const { classifier } = options;
   if (classifier && pending.size > 0) {
-    options.log(`Ligando ${pending.size} regras do time a temas com ${classifier.name}…`);
+    const messages = messagesFor(options.language).classifier;
+    options.log(messages.linkingRules(pending.size, classifier.name));
     let done = 0;
     for (const batch of chunk([...pending.values()], options.batchSize ?? RULE_BATCH_SIZE)) {
       try {
@@ -52,10 +57,10 @@ export async function classifyRulesWithCache(rules: readonly TeamRule[], options
         await options.cache.saveRuleClassifications(cache);
       } catch (error) {
         if (error instanceof ClassifierAuthError) throw error;
-        options.log(`  lote de regras falhou e fica para a próxima execução: ${error instanceof Error ? error.message : String(error)}`);
+        options.log(`  ${messages.ruleBatchFailed(errorText(error, options.language))}`);
       }
       done += batch.length;
-      options.log(`  Regras: ${done}/${pending.size}`);
+      options.log(`  ${messages.rulesProgress(done, pending.size)}`);
     }
   }
 

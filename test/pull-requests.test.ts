@@ -105,7 +105,7 @@ describe("fetchPullRequest pagination", () => {
 describe("status and reply over a paged PR", () => {
   it("status sees the last thread and closes the finding by a commit of the 2nd page", async () => {
     const report = await runStatus(
-      { repo: REPO, number: 7, batchSize: 30, concurrency: 1 },
+      { repo: REPO, number: 7, batchSize: 30, concurrency: 1, language: "pt-BR" },
       { graphql: pagedGraphQL(), classifier: null, cache: memoryCache(), log: () => {} },
     );
     const byThread = new Map(report.findings.map((finding) => [finding.threadId, finding]));
@@ -173,7 +173,7 @@ describe("a commit author GitHub can no longer return", () => {
       threadNode("T_PEER", [["coderabbitai", "**N+1 no loop**", "Bot"], ["bruno", fixed]]),
     ]);
     const report = await runStatus(
-      { repo: REPO, number: 7, batchSize: 30, concurrency: 1 },
+      { repo: REPO, number: 7, batchSize: 30, concurrency: 1, language: "pt-BR" },
       { graphql: serving(...pages), classifier: null, cache: memoryCache(), log: () => {} },
     );
     const byThread = new Map(report.findings.map((finding) => [finding.threadId, finding.state]));

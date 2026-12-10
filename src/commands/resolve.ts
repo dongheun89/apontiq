@@ -64,7 +64,7 @@ export const resolveCommand: Command = {
     const number = await resolvePullRequestNumber(positionals[0], repo, context);
 
     const brief = await runResolve(
-      { repo, number, batchSize: 30, concurrency: 2, graveThemes: config.graveThemes },
+      { repo, number, batchSize: 30, concurrency: 2, graveThemes: config.graveThemes, language: context.language },
       { graphql: await context.graphql(), classifier, cache: createCache(cacheDir(repo, context.env)), log: context.log },
     );
     if (values.json) {

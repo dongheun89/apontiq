@@ -35,19 +35,19 @@ export function createRest(
       }
 
       if (response.status >= 500) {
-        lastError = new GitHubError(`GitHub respondeu ${response.status}`);
+        lastError = new GitHubError((messages) => messages.github.answered(response.status));
         await sleep(attempt * 2000);
         continue;
       }
       const limited = primaryRateLimit(response) ?? secondaryRateLimit(response);
       if (limited) throw limited;
-      if (response.status === 401) throw new GitHubError("Token do GitHub inválido ou expirado (401).");
+      if (response.status === 401) throw new GitHubError((messages) => messages.github.invalidToken);
       if (!response.ok) {
         const text = await response.text();
-        throw secondaryRateLimitByMessage(response, text) ?? new GitHubError(`GitHub respondeu ${response.status}: ${text}`, response.status);
+        throw secondaryRateLimitByMessage(response, text) ?? new GitHubError((messages) => messages.github.answeredWith(response.status, text), response.status);
       }
       return (await response.json()) as T;
     }
-    throw lastError ?? new GitHubError("Falha ao consultar o GitHub.");
+    throw lastError ?? new GitHubError((messages) => messages.github.failed);
   };
 }

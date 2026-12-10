@@ -62,21 +62,22 @@ function structuredCall(options: CodexOptions): (instructions: string, schema: u
         result = await run(bin, args, `${instructions}\n\n${input}`, { env, cwd: dir, timeoutMs: options.timeoutMs ?? 300_000 });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-          throw new ClassifierError("Não achei o `codex` no PATH. Instale o Codex CLI e rode `codex login` para entrar com a sua conta do ChatGPT.");
+          throw new ClassifierError(({ classifier }) => classifier.notInstalled.codex);
         }
         throw error;
       }
 
       const detail = (result.stderr || result.stdout).trim().slice(0, 500);
-      if (result.code !== 0) {
-        throw authFailure("codex", auth, result.stderr, result.stdout) ?? new ClassifierError(`codex exec terminou com código ${result.code}: ${detail || "sem saída"}`);
+      const { code } = result;
+      if (code !== 0) {
+        throw authFailure("codex", auth, result.stderr, result.stdout) ?? new ClassifierError(({ classifier }) => classifier.exited("codex exec", code, detail));
       }
 
       let parsed: { itens?: unknown };
       try {
         parsed = JSON.parse(await readFile(outputFile, "utf8")) as { itens?: unknown };
       } catch {
-        throw new ClassifierError(`codex exec não devolveu um JSON válido: ${detail || "sem saída"}`);
+        throw new ClassifierError(({ classifier }) => classifier.invalidJson("codex exec", detail));
       }
       return parsed.itens;
     } finally {

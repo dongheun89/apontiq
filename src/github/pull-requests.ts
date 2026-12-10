@@ -1,5 +1,7 @@
 import type { PullRequest, PullRequestState, RepoRef, ReviewThread, ThreadComment } from "../domain/types.ts";
+import { LocalizedError } from "../i18n/localized-error.ts";
 import type { GraphQL, GraphQLErrorItem, QueryOptions } from "./graphql.ts";
+import { formatRepo } from "./repo.ts";
 
 const COMMENT_FIELDS = "url body createdAt author { login __typename }";
 
@@ -236,15 +238,15 @@ export function toPullRequest(node: PullRequestNode): PullRequest {
 }
 
 function notFound(repo: RepoRef): Error {
-  return new Error(`Repositório não encontrado ou sem acesso: ${repo.owner}/${repo.name}`);
+  return new LocalizedError((messages) => messages.github.repoNotFound(formatRepo(repo)));
 }
 
 const NOT_RESOLVED = /Could not resolve to a (PullRequest|Repository)\b/;
 
-/** GitHub's English "Could not resolve to a …" as the pt-BR message for the repository or PR asked for; other errors pass through. */
+/** GitHub's English "Could not resolve to a …" as the CLI's own error for the repository or PR asked for; other errors pass through. */
 function translateNotFound(error: unknown, repo: RepoRef, number?: number): unknown {
   const kind = error instanceof Error ? NOT_RESOLVED.exec(error.message)?.[1] : undefined;
-  if (kind === "PullRequest") return new Error(`PR #${number ?? "?"} não encontrado em ${repo.owner}/${repo.name}.`);
+  if (kind === "PullRequest") return new LocalizedError((messages) => messages.github.pullRequestNotFound(number ?? "?", formatRepo(repo)));
   if (kind === "Repository") return notFound(repo);
   return error;
 }
@@ -291,7 +293,7 @@ async function completePullRequest(graphql: GraphQL, repo: RepoRef, node: PullRe
   while (threadPage.hasNextPage) {
     const data = await graphql<PullRequestPage<Pick<PullRequestNode, "reviewThreads">>>(PULL_REQUEST_THREADS_QUERY, { ...vars, cursor: threadPage.endCursor });
     const next = data.repository?.pullRequest?.reviewThreads;
-    if (!next) throw new Error(`O GitHub parou de devolver as threads do PR #${node.number}.`);
+    if (!next) throw new LocalizedError((messages) => messages.github.threadsStopped(node.number));
     threads.push(...next.nodes);
     threadPage = next.pageInfo;
   }
@@ -302,7 +304,7 @@ async function completePullRequest(graphql: GraphQL, repo: RepoRef, node: PullRe
     let commentPage = thread.comments.pageInfo;
     while (commentPage.hasNextPage) {
       const data = await graphql<{ node: { comments: ThreadNode["comments"] } | null }>(THREAD_COMMENTS_QUERY, { id: thread.id, cursor: commentPage.endCursor });
-      if (!data.node) throw new Error(`O GitHub parou de devolver os comentários da thread ${thread.id}.`);
+      if (!data.node) throw new LocalizedError((messages) => messages.github.commentsStopped(thread.id));
       comments.push(...data.node.comments.nodes);
       commentPage = data.node.comments.pageInfo;
     }
@@ -318,7 +320,7 @@ async function completePullRequest(graphql: GraphQL, repo: RepoRef, node: PullRe
       COMMIT_QUERY_OPTIONS,
     );
     const previous = data.repository?.pullRequest?.commits;
-    if (!previous) throw new Error(`O GitHub parou de devolver os commits do PR #${node.number}.`);
+    if (!previous) throw new LocalizedError((messages) => messages.github.commitsStopped(node.number));
     commits = [...previous.nodes, ...commits];
     commitPage = previous.pageInfo;
   }
@@ -340,7 +342,7 @@ export async function fetchPullRequest(graphql: GraphQL, repo: RepoRef, number: 
     throw translateNotFound(error, repo, number);
   });
   if (!data.repository) throw notFound(repo);
-  if (!data.repository.pullRequest) throw new Error(`PR #${number} não encontrado em ${repo.owner}/${repo.name}.`);
+  if (!data.repository.pullRequest) throw new LocalizedError((messages) => messages.github.pullRequestNotFound(number, formatRepo(repo)));
   const node = await completePullRequest(graphql, repo, data.repository.pullRequest).catch((error: unknown) => {
     throw translateNotFound(error, repo, number);
   });

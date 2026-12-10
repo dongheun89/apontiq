@@ -77,7 +77,7 @@ async function withCacheDir(fn: (dir: string) => Promise<void>): Promise<void> {
   }
 }
 
-const OPTIONS = { repo: REPO, number: 7, batchSize: 30, concurrency: 2, graveThemes: ["sem-teto"] };
+const OPTIONS = { repo: REPO, number: 7, batchSize: 30, concurrency: 2, graveThemes: ["sem-teto"], language: "pt-BR" as const };
 
 async function resolveBrief(node: PullRequestNode, dir: string) {
   return runResolve(OPTIONS, { graphql: fakeGraphQL(node), classifier, cache: createCache(dir), log: () => {} });

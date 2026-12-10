@@ -14,6 +14,11 @@ A CLI passa a falar inglês e pt-BR:
   - Um teste compara as chaves das duas tabelas e falha quando uma existe só num idioma.
   - Uma mensagem com valor variável é uma função na tabela, para cada idioma montar a frase na própria ordem.
 - **O idioma chega pelo `CommandContext`** (`language`), como os outros efeitos de processo. O `src/domain/` continua puro: as funções que montam texto para o usuário recebem o idioma ou as mensagens por parâmetro. O `fakeContext` dos testes fala pt-BR.
+- **Um erro lançado longe do contexto leva a frase dos dois idiomas.** A leitura do `.apontiq.json`, o acesso ao GitHub e ao git, a validação dos valores das opções, o `src/domain/` e os classificadores lançam erro sem saber o idioma. Eles lançam um `LocalizedError` (`src/i18n/localized-error.ts`), que guarda uma função da tabela de mensagens em vez da frase pronta. As classes de erro (`ConfigError`, `GitHubError`, `ClassifierError`…) herdam dele e mantêm o nome.
+  - O `main` mostra o erro no idioma de `context.language`, e quem põe um erro numa linha de log usa `errorText(error, language)`.
+  - O `message` guarda a frase em pt-BR, para o código que lê o erro sem idioma.
+  - Onde o idioma já está à mão (o `run` de um comando, uma função que recebe o idioma), o erro segue como `new Error(<mensagem da tabela>)`.
+  - O texto que vem de fora (a mensagem do GitHub, a linha que o `claude` ou o `codex` imprimiu) entra na frase como veio, nos dois idiomas.
 - **O que é identificador não muda com o idioma.** Só muda o texto legível ao lado dele. Ficam fixos:
   - os estados (`corrigido`, `ignorado`…) e os slugs de tema no `--json`. Traduzi-los subiria a `schemaVersion` e quebraria quem lê o JSON;
   - o contexto do commit status, `apontiq/fechamento`. Renomeá-lo quebra a proteção de branch de quem o marcou como obrigatório;

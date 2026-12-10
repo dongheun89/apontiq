@@ -54,7 +54,7 @@ After the closure come the ignored severe findings, the reviewer scorecard, the 
 | `--json` | — | Report in JSON |
 | `--out <arquivo>` | stdout | Writes the report to a file |
 
-For a sense of timing: 80 PRs from a large public repository gave 289 threads, classified in about 1 minute. Inside a clone, the first run also links the team rules to themes (see [Team rules](#team-rules)), and that part is the slowest: a few hundred rules take a few minutes, with progress in the log (`Regras: 40/180`). The result stays in the cache, so later runs skip this step.
+For a sense of timing: 80 PRs from a large public repository gave 289 threads, classified in about 1 minute. Inside a clone, the first run also links the team rules to themes (see [Team rules](#team-rules)), and that part is the slowest: a few hundred rules take a few minutes, with progress in the log (`Rules: 40/180`). The result stays in the cache, so later runs skip this step.
 
 ### When the classifier is not logged in {#classifier-login}
 
@@ -62,8 +62,8 @@ If `claude -p` or `codex exec` fails because of authentication (not logged in, l
 
 ```
 $ apontiq scan
-Classificando 289 threads em 10 lote(s) com claude-code:sonnet…
-apontiq: O classificador não conseguiu entrar: claude -p sem login válido (Not logged in · Please run /login). Rode `claude` para entrar com a sua assinatura, ou use `--no-classify` para seguir só com o fechamento mecânico.
+Classifying 289 threads in 10 batches with claude-code:sonnet…
+apontiq: The classifier could not sign in: claude -p has no valid login (Not logged in · Please run /login). Run `claude` to sign in with your subscription, or use `--no-classify` to continue with the mechanical closure only.
 ```
 
 With Codex the next step is `codex login`. With `--classifier-auth api-key`, the message says the CLI rejected the credential in the environment and points at the key (`ANTHROPIC_API_KEY`, or `CODEX_API_KEY`/`OPENAI_API_KEY`) instead of the login; with no credential at all, the scan stops before reading GitHub (see [Classifying with an API key](/guide/privacy#api-key-mode)). The command exits with code 1. What earlier batches already classified stays in the cache. Any other batch error keeps the usual behavior: a later batch that fails is skipped, the log says which one, and the next run tries it again.
@@ -80,17 +80,17 @@ With Codex the next step is `codex login`. With `--classifier-auth api-key`, the
 apontiq scan --repo dono/nome --since 60d --no-classify
 ```
 
-Here the rate limit stops the scan after 340 PRs. The error message is still in Portuguese ("GitHub refused the request for the API rate limit. 340 PRs of dono/nome are already in the cache. The limit resets at 15:42. After that, run the same command again: the scan continues where it stopped."):
+Here the rate limit stops the scan after 340 PRs:
 
 ```
 Fetching merged PRs of dono/nome created since 2026-10-11…
   20 PRs read (oldest: 2026-12-04)
   …
   340 PRs read (oldest: 2026-11-02)
-apontiq: O GitHub recusou a consulta por limite da API. 340 PRs de dono/nome já estão no cache. O limite volta às 15:42. Depois disso, rode o mesmo comando de novo: o scan continua de onde parou.
+apontiq: GitHub refused the request for the API rate limit. 340 PRs of dono/nome are already in the cache. The limit resets at 03:42 PM. After that, run the same command again: the scan continues where it stopped.
 ```
 
-The same command, after 15:42:
+The same command, after 03:42 PM:
 
 ```
 Fetching merged PRs of dono/nome created since 2026-10-11…

@@ -31,39 +31,20 @@ function authLine(provider: AuthProvider, outputs: readonly (string | undefined)
   return lines.find((line) => SIGNALS[provider].some((signal) => signal.test(line))) ?? null;
 }
 
-const GIVE_UP = "ou use `--no-classify` para seguir só com o fechamento mecânico.";
-
-const NEXT_STEP: Record<AuthProvider, Record<ClassifierAuth, string>> = {
-  claude: {
-    subscription: `Rode \`claude\` para entrar com a sua assinatura, ${GIVE_UP}`,
-    "api-key": `Confira a \`ANTHROPIC_API_KEY\` (ou as credenciais da nuvem), ${GIVE_UP}`,
-  },
-  codex: {
-    subscription: `Rode \`codex login\` para entrar com a sua conta do ChatGPT, ${GIVE_UP}`,
-    "api-key": `Confira a \`CODEX_API_KEY\` ou a \`OPENAI_API_KEY\`, ${GIVE_UP}`,
-  },
-};
-
 /**
- * The pt-BR error for a call that failed on authentication, quoting the CLI's own
- * line as the cause; null when the output carries no authentication signal.
+ * The error for a call that failed on authentication, quoting the CLI's own line as
+ * the cause, as it came, and the next step; null when the output carries no
+ * authentication signal.
  */
 export function authFailure(provider: AuthProvider, auth: ClassifierAuth, ...outputs: (string | undefined)[]): ClassifierAuthError | null {
-  const line = authLine(provider, outputs);
-  if (line === null) return null;
+  const found = authLine(provider, outputs);
+  if (found === null) return null;
   const tool = provider === "claude" ? "claude -p" : "codex exec";
-  const cause = auth === "api-key" ? "recusou a credencial do ambiente" : "sem login válido";
-  return new ClassifierAuthError(`O classificador não conseguiu entrar: ${tool} ${cause} (${line.trim().slice(0, 300)}). ${NEXT_STEP[provider][auth]}`);
+  const line = found.trim().slice(0, 300);
+  return new ClassifierAuthError(({ classifier }) => classifier.signInFailed(tool, auth, line, classifier.signInNextStep[provider][auth]));
 }
 
-const CREDENTIAL_TO_SET: Record<AuthProvider, string> = {
-  claude: "defina a `ANTHROPIC_API_KEY` (ou `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` ou `CLAUDE_CODE_USE_FOUNDRY` com as credenciais da nuvem)",
-  codex: "defina a `CODEX_API_KEY` ou a `OPENAI_API_KEY`",
-};
-
-/** The pt-BR error for `api-key` mode with nothing in the env to authenticate with, raised before any call. */
+/** The error for `api-key` mode with nothing in the env to authenticate with, raised before any call. */
 export function missingApiCredential(provider: AuthProvider): ClassifierAuthError {
-  return new ClassifierAuthError(
-    `A classificação por chave de API não achou credencial no ambiente: ${CREDENTIAL_TO_SET[provider]}, ou use \`--classifier-auth subscription\` para classificar pela assinatura.`,
-  );
+  return new ClassifierAuthError(({ classifier }) => classifier.missingCredential[provider]);
 }

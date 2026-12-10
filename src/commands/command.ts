@@ -4,6 +4,7 @@ import { sensitivePathsWarning } from "../report/run-mode.ts";
 import type { Classifier } from "../classify/classifier.ts";
 import {
   CLASSIFIER_AUTHS,
+  CLASSIFIER_PROVIDERS,
   createClassifier,
   createRuleClassifier,
   isClassifierAuth,
@@ -21,6 +22,7 @@ import { parseRepoSlug, repoFromGitRemote } from "../github/repo.ts";
 import type { RepoRef } from "../domain/types.ts";
 import type { Messages } from "../i18n/en.ts";
 import { messagesFor, resolveLanguage, type Language } from "../i18n/language.ts";
+import { LocalizedError } from "../i18n/localized-error.ts";
 
 /** Process-level effects a command may use. Tests swap any of them. */
 export interface CommandContext {
@@ -72,7 +74,7 @@ export function positiveInt(value: string | undefined, flag: string): number | u
 export function positiveInt(value: string | undefined, flag: string, fallback?: number): number | undefined {
   if (value === undefined) return fallback;
   const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1) throw new Error(`${flag} precisa ser um inteiro positivo.`);
+  if (!Number.isInteger(parsed) || parsed < 1) throw new LocalizedError((messages) => messages.flags.positiveInteger(flag));
   return parsed;
 }
 
@@ -102,17 +104,17 @@ export function resolveRuleClassifier(flags: ClassifierFlags, config: ApontiqCon
 
 function classifierChoice(flags: ClassifierFlags, config: ApontiqConfig): { provider: ClassifierProvider; model: string | undefined; auth: ClassifierAuth } {
   const provider = flags.classifier ?? config.classifier.provider;
-  if (!isClassifierProvider(provider)) throw new Error(`--classifier precisa ser claude ou codex, recebi "${provider}".`);
+  if (!isClassifierProvider(provider)) throw new LocalizedError((messages) => messages.flags.oneOf("--classifier", CLASSIFIER_PROVIDERS, provider));
   // A model from .apontiq.json belongs to its own provider; drop it when --classifier switches.
   const model = flags.model ?? (provider === config.classifier.provider ? config.classifier.model : undefined);
   const auth = flags["classifier-auth"] ?? config.classifier.auth ?? "subscription";
-  if (!isClassifierAuth(auth)) throw new Error(`--classifier-auth precisa ser ${CLASSIFIER_AUTHS.join(" ou ")}, recebi "${auth}".`);
+  if (!isClassifierAuth(auth)) throw new LocalizedError((messages) => messages.flags.oneOf("--classifier-auth", CLASSIFIER_AUTHS, auth));
   return { provider, model, auth };
 }
 
 /** `--repo` when given, else the GitHub remote `origin` of the working directory. */
 export async function resolveRepo(repoFlag: string | undefined, context: CommandContext): Promise<RepoRef> {
-  return repoFlag ? parseRepoSlug(repoFlag) : repoFromGitRemote(context.cwd);
+  return repoFlag ? parseRepoSlug(repoFlag) : repoFromGitRemote(context.cwd, context.git);
 }
 
 /** `.apontiq.json` of the repository containing the working directory. */
@@ -120,16 +122,20 @@ export async function resolveConfig(context: CommandContext): Promise<ApontiqCon
   return loadConfig(await repoRoot(context.git, context.cwd));
 }
 
-/** The PR number given as argument, else the open PR of the current branch. */
-export async function resolvePullRequestNumber(arg: string | undefined, repo: RepoRef, context: CommandContext, missing = "Passe o número do PR."): Promise<number> {
+/**
+ * The PR number given as argument, else the open PR of the current branch. `missing`
+ * tells how to pass the PR when the branch has none; the default is the argument.
+ */
+export async function resolvePullRequestNumber(arg: string | undefined, repo: RepoRef, context: CommandContext, missing?: string): Promise<number> {
+  const { flags } = messagesFor(context.language);
   if (arg !== undefined) {
     const number = Number(arg.replace(/^#/, ""));
-    if (!Number.isInteger(number) || number < 1) throw new Error(`Número de PR inválido: "${arg}".`);
+    if (!Number.isInteger(number) || number < 1) throw new Error(flags.invalidPullRequest(arg));
     return number;
   }
   const branch = await currentBranch(context.git, context.cwd);
   const number = await findOpenPullRequestForBranch(await context.graphql(), repo, branch);
-  if (number === null) throw new Error(`Nenhum PR aberto para a branch "${branch}". ${missing}`);
+  if (number === null) throw new Error(flags.noOpenPullRequest(branch, missing ?? flags.passPullRequest));
   return number;
 }
 

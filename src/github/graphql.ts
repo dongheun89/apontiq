@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import type { Messages } from "../i18n/en.ts";
+import { LocalizedError, type LocalizedText } from "../i18n/localized-error.ts";
 
 /** One item of a GraphQL response's `errors`. */
 export interface GraphQLErrorItem {
@@ -19,21 +21,21 @@ export interface QueryOptions {
 
 export type GraphQL = <T>(query: string, variables: Record<string, unknown>, options?: QueryOptions) => Promise<T>;
 
-export class GitHubError extends Error {
+/** A string is GitHub's own text, the same in every language. */
+export class GitHubError extends LocalizedError {
   override name = "GitHubError";
   /** HTTP status, when the error comes from a REST response. */
   status?: number;
 
-  constructor(message: string, status?: number) {
-    super(message);
+  constructor(text: LocalizedText | string, status?: number) {
+    super(text);
     this.status = status;
   }
 }
 
 /** Hour and minute in the machine's time zone, without the day: GitHub's limit window is one hour. */
-export function formatResetTime(resetAt: Date | undefined): string {
-  if (!resetAt) return "O limite costuma voltar em até uma hora.";
-  return `O limite volta às ${resetAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`;
+export function formatResetTime(resetAt: Date | undefined, messages: Messages): string {
+  return resetAt ? messages.github.resetsAt(resetAt) : messages.github.resetsWithinAnHour;
 }
 
 /** GitHub refused the request for the rate limit, primary (no requests left) or secondary (retry-after). */
@@ -43,7 +45,7 @@ export class GitHubRateLimitError extends GitHubError {
   resetAt?: Date;
 
   constructor(resetAt: Date | undefined, status?: number) {
-    super(`O GitHub recusou a consulta por limite da API. ${formatResetTime(resetAt)} Rode o comando de novo depois disso.`, status);
+    super((messages) => messages.github.rateLimited(formatResetTime(resetAt, messages)), status);
     this.resetAt = resetAt;
   }
 }
@@ -102,7 +104,7 @@ export async function resolveGitHubToken(
   } catch {
     // falls through to the error below
   }
-  throw new GitHubError("Sem token do GitHub. Defina GH_TOKEN ou rode `gh auth login`.");
+  throw new GitHubError((messages) => messages.github.noToken);
 }
 
 interface GraphQLResponse<T> {
@@ -145,15 +147,15 @@ export function createGraphQL(
       if (primary) throw primary;
       const secondary = secondaryRateLimit(response);
       if (RETRYABLE_STATUS.has(response.status) || secondary) {
-        lastError = secondary ?? new GitHubError(`GitHub respondeu ${response.status}`);
+        lastError = secondary ?? new GitHubError((messages) => messages.github.answered(response.status));
         const retryAfter = Number(response.headers.get("retry-after"));
         await sleep(retryAfter > 0 ? retryAfter * 1000 : attempt * 2000);
         continue;
       }
-      if (response.status === 401) throw new GitHubError("Token do GitHub inválido ou expirado (401).");
+      if (response.status === 401) throw new GitHubError((messages) => messages.github.invalidToken);
       if (!response.ok) {
         const body = await response.text();
-        throw secondaryRateLimitByMessage(response, body) ?? new GitHubError(`GitHub respondeu ${response.status}: ${body}`);
+        throw secondaryRateLimitByMessage(response, body) ?? new GitHubError((messages) => messages.github.answeredWith(response.status, body));
       }
 
       const payload = (await response.json()) as GraphQLResponse<T>;
@@ -163,9 +165,9 @@ export function createGraphQL(
       if (payload.errors?.length && !tolerated) {
         throw new GitHubError(payload.errors.map((error) => error.message).join("; "));
       }
-      if (!payload.data) throw new GitHubError("Resposta do GitHub sem dados.");
+      if (!payload.data) throw new GitHubError((messages) => messages.github.noData);
       return payload.data;
     }
-    throw lastError ?? new GitHubError("Falha ao consultar o GitHub.");
+    throw lastError ?? new GitHubError((messages) => messages.github.failed);
   };
 }

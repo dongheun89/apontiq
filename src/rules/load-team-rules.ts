@@ -64,6 +64,7 @@ export async function loadTeamRules(options: { repo: RepoRef; cwd: string; recla
     available: true,
     rules: await classifyRulesWithCache(rules, { classifier: deps.classifier, cache: deps.cache, reclassify: options.reclassify ?? false,
       log: deps.log,
+      language: deps.language,
       shouldClassify: window ? (rule) => activeInWindow(rule, window.since, window.until) : undefined,
     }),
   };

@@ -7,6 +7,7 @@ import type { GraphQL } from "../github/graphql.ts";
 import { fetchPullRequest } from "../github/pull-requests.ts";
 import { formatRepo } from "../github/repo.ts";
 import type { Rest } from "../github/rest.ts";
+import type { Language } from "../i18n/language.ts";
 import { commitStatusPayload, STATUS_CONTEXT, type CommitStatusPayload } from "../report/commit-status.ts";
 import { renderStatusMarkdown } from "../report/status-markdown.ts";
 import { buildStatusReport, type StatusReport } from "../report/status.ts";
@@ -22,6 +23,8 @@ export interface StatusOptions {
   graveThemes?: readonly string[];
   /** Fail before classifying when the PR is merged or closed (`--post` has nothing to protect). */
   requireOpen?: boolean;
+  /** Of the classifier's progress lines. */
+  language: Language;
 }
 
 export interface StatusDeps {
@@ -55,6 +58,7 @@ export async function loadStatus(options: StatusOptions, deps: StatusDeps): Prom
     concurrency: options.concurrency,
     reclassify: false,
     log: deps.log,
+    language: options.language,
   });
 
   return { report: buildStatusReport({ repo, pr, classifications, classifiers, graveThemes: options.graveThemes }), pr };
@@ -131,7 +135,7 @@ export const statusCommand: Command = {
     const number = await resolvePullRequestNumber(positionals[0], repo, context);
 
     const report = await runStatus(
-      { repo, number, batchSize: 30, concurrency: 2, graveThemes: config.graveThemes, requireOpen: values.post },
+      { repo, number, batchSize: 30, concurrency: 2, graveThemes: config.graveThemes, requireOpen: values.post, language: context.language },
       { graphql: await context.graphql(), classifier, cache: createCache(cacheDir(repo, context.env)), log: context.log },
     );
     context.stdout(values.json ? `${JSON.stringify(report, null, 2)}\n` : renderStatusMarkdown(report));

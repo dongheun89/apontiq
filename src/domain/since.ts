@@ -1,3 +1,5 @@
+import { LocalizedError } from "../i18n/localized-error.ts";
+
 const RELATIVE = /^(\d+)([dwmy])$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -17,5 +19,5 @@ export function parseSince(value: string, now: Date, flag: string = "--since"): 
     const date = new Date(`${value}T00:00:00Z`);
     if (!Number.isNaN(date.getTime())) return date;
   }
-  throw new Error(`${flag} inválido: "${value}". Use 90d, 6w, 6m, 1y ou AAAA-MM-DD.`);
+  throw new LocalizedError((messages) => messages.flags.invalidWindow(flag, value));
 }

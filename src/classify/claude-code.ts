@@ -90,7 +90,7 @@ function structuredCall(options: ClaudeCodeOptions): (systemPrompt: string, sche
       result = await run(bin, args, input, { env, cwd: tmpdir(), timeoutMs: options.timeoutMs ?? 300_000 });
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
-      if (code === "ENOENT") throw new ClassifierError("Não achei o `claude` no PATH. Instale o Claude Code e rode `claude` uma vez para entrar com a sua conta.");
+      if (code === "ENOENT") throw new ClassifierError(({ classifier }) => classifier.notInstalled.claude);
       throw error;
     }
 
@@ -98,11 +98,14 @@ function structuredCall(options: ClaudeCodeOptions): (systemPrompt: string, sche
     try {
       parsed = JSON.parse(result.stdout) as ClaudeResult;
     } catch {
-      const detail = (result.stderr || result.stdout).trim().slice(0, 500);
-      throw authFailure("claude", auth, result.stderr, result.stdout) ?? new ClassifierError(`claude -p terminou com código ${result.code}: ${detail || "sem saída"}`);
+      const { code, stderr, stdout } = result;
+      const detail = (stderr || stdout).trim().slice(0, 500);
+      throw authFailure("claude", auth, stderr, stdout) ?? new ClassifierError(({ classifier }) => classifier.exited("claude -p", code, detail));
     }
     if (parsed.is_error || !parsed.structured_output) {
-      throw authFailure("claude", auth, parsed.result, result.stderr) ?? new ClassifierError(`claude -p falhou (${parsed.subtype ?? "erro"}): ${(parsed.result ?? "").slice(0, 500)}`);
+      const { subtype } = parsed;
+      const detail = (parsed.result ?? "").slice(0, 500);
+      throw authFailure("claude", auth, parsed.result, result.stderr) ?? new ClassifierError(({ classifier }) => classifier.failed("claude -p", subtype, detail));
     }
     return parsed.structured_output.itens;
   };
