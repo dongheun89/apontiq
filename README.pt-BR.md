@@ -1,9 +1,9 @@
 <p align="center">
   <a href="https://apontiq.com/pt-BR/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-dark.svg">
-      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-light.svg">
-      <img alt="Apontiq: o review que aprende e fecha. Ciclo scan, preflight, status, resolve e reply." src="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-light.svg" width="100%">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-dark.pt-BR.svg">
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-light.pt-BR.svg">
+      <img alt="Apontiq: o review que aprende e fecha. Ciclo scan, preflight, status, resolve e reply." src="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-light.pt-BR.svg" width="100%">
     </picture>
   </a>
 </p>

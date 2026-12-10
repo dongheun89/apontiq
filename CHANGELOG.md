@@ -4,6 +4,10 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 ## [Não lançado]
 
+### Mudado
+
+- O banner do README e a prévia social passam para inglês ("Code review that learns and closes the loop."). O `README.pt-BR.md` mostra o banner em pt-BR, e as páginas do site em `/pt-BR/` usam a prévia social em pt-BR.
+
 ## [0.1.2] - 2026-12-10
 
 ### Adicionado

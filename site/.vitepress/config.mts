@@ -55,6 +55,7 @@ function head(lang: Lang): [string, Record<string, string>][] {
   return [
     ["meta", { property: "og:description", content: DESCRIPTION[lang] }],
     ["meta", { property: "og:locale", content: lang === "en" ? "en_US" : "pt_BR" }],
+    ["meta", { property: "og:image", content: `${SITE}${lang === "en" ? "social-preview.png" : "social-preview.pt-BR.png"}` }],
   ];
 }
 
@@ -70,7 +71,6 @@ export default withMermaid(
       ["meta", { name: "theme-color", content: "#8B7CFF" }],
       ["meta", { property: "og:type", content: "website" }],
       ["meta", { property: "og:site_name", content: "Apontiq" }],
-      ["meta", { property: "og:image", content: `${SITE}social-preview.png` }],
       ["meta", { name: "twitter:card", content: "summary_large_image" }],
     ],
     locales: {
