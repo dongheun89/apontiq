@@ -102,7 +102,7 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
   - Uma mudança de comportamento atualiza a página do comando em `site/comandos/`, com exemplo de comando e de saída, e o `README.md` quando muda o essencial (o que o comando faz, instalação, requisitos, privacidade).
   - Se o usuário vê a mudança, ela ganha uma linha em `## [Não lançado]` no `CHANGELOG.md`.
   - Uma decisão técnica difícil de reverter vira ADR em `docs/adr/NNNN-slug.md`, com numeração sequencial.
-- **Escrita real no GitHub** (`reply`, `status --post`, Action): só no repositório sandbox privado do dono, nunca neste repositório.
+- **Escrita real no GitHub** (`reply`, `status --post`, Action) feita por um agente: só no repositório sandbox privado do dono, nunca neste repositório. A exceção é o workflow `.github/workflows/apontiq.yml`, que roda a própria Action nos PRs daqui e publica o `apontiq/fechamento` em nome do `github-actions[bot]`.
 
 ## Onde está o quê
 

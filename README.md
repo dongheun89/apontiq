@@ -182,6 +182,8 @@ apontiq reply a-94181a2 --refuse "fora do escopo"
 
 Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@v0.1.1` e o token da assinatura num secret opcional. O workflow completo está em [GitHub Action](https://apontiq.com/github-action).
 
+Este repositório usa o próprio Apontiq: o workflow [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) publica o `apontiq/fechamento` em cada PR aberto de uma branch daqui, como no [#108](https://github.com/douglaskurotaki/apontiq/pull/108). Num PR de fork, o fechamento aparece só no log do job, porque o token do workflow é somente leitura.
+
 ## Configuração
 
 Um `.apontiq.json` opcional na raiz do repositório muda os padrões; as flags têm precedência.

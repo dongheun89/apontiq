@@ -1,0 +1,35 @@
+name: Apontiq
+
+# O Apontiq nos PRs do próprio Apontiq: roda a Action com o código do PR (`uses: ./`) e publica o
+# apontiq/fechamento em modo aviso. Sem o secret CLAUDE_CODE_OAUTH_TOKEN, roda com --no-classify.
+# Fica no `pull_request`, nunca no `pull_request_target`: PR de fork roda sem secrets e com token somente leitura.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  pull_request_review_comment:
+    types: [created, edited, deleted]
+
+permissions: {}
+
+concurrency:
+  group: apontiq-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fechamento:
+    name: Fechamento
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+      pull-requests: read
+      contents: read
+    steps:
+      # O `uses: ./` lê o action.yml e a fonte do workspace.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
