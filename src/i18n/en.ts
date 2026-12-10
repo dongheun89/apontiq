@@ -600,7 +600,8 @@ The ids (such as \`a-f750f21\`, never a SHA) come from \`resolve\` or from \`apo
     cachedInWindow: (prs: number) =>
       `${plural(prs, "PR", "PRs")} of the window ${prs === 1 ? "is" : "are"} already in the cache; the scan only fetches what changed or is missing.`,
     readSinceLastScan: (prs: number) => `${plural(prs, "PR", "PRs")} read (merged or updated since the last scan)`,
-    readBack: (prs: number, oldest: string) => `${plural(prs, "PR", "PRs")} read (oldest: ${oldest})`,
+    /** `oldest` is the oldest PR read inside the window; null while none of them is in it. */
+    readBack: (prs: number, oldest: string | null) => `${plural(prs, "PR", "PRs")} read${oldest === null ? "" : ` (oldest: ${oldest})`}`,
     /** `inWindow` is null when the rules are read without a scan window. */
     teamRulesFound: (found: number, repo: string, inWindow: number | null) =>
       `Team rules: ${found} found in the history of ${repo}${inWindow === null ? "" : `, ${inWindow} in force in the scan window`}.`,

@@ -4,6 +4,10 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 ## [Não lançado]
 
+### Corrigido
+
+- `scan`: a linha de progresso `N PRs lidos (mais antigo: <data>)` mostra a data do PR mais antigo lido dentro da janela. Antes, a página que chegava ao início da janela mostrava a data de um PR anterior a ela. O `--json` ganha os percentuais com o mesmo arredondamento do markdown (`closurePercentages`, `closureByKindPercentages` e um `percent` ou `percentages` ao lado de cada contagem que o relatório mostra em porcentagem), sem mudar as contagens nem os valores exatos de `share`.
+
 ## [0.2.0] - 2026-12-10
 
 ### Adicionado

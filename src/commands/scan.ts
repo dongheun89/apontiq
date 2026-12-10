@@ -11,6 +11,7 @@ import { pullRequestsInWindow, syncMergedHistory } from "../github/merged-histor
 import { formatRepo } from "../github/repo.ts";
 import { messagesFor, type Language } from "../i18n/language.ts";
 import { buildReport, toRows, type ScanReport } from "../report/aggregate.ts";
+import { renderScanJson } from "../report/json.ts";
 import { renderMarkdown } from "../report/markdown.ts";
 import { buildTeamRulesSection, datedThemes } from "../report/team-rules.ts";
 import { loadTeamRules } from "../rules/load-team-rules.ts";
@@ -59,7 +60,7 @@ async function mergedPullRequests(options: ScanOptions, deps: ScanDeps): Promise
         if (progress) checkpointSaved = true;
       },
       onPage: (order, read, oldest) =>
-        deps.log(`  ${order === "UPDATED_AT" ? t.readSinceLastScan(read) : t.readBack(read, oldest?.slice(0, 10) ?? "")}`),
+        deps.log(`  ${order === "UPDATED_AT" ? t.readSinceLastScan(read) : t.readBack(read, oldest?.slice(0, 10) ?? null)}`),
     });
   } catch (error) {
     if (error instanceof GitHubRateLimitError) {
@@ -158,7 +159,7 @@ export const scanCommand: Command = {
       },
     );
 
-    const output = values.json ? `${JSON.stringify(report, null, 2)}\n` : renderMarkdown(report, context.language);
+    const output = values.json ? renderScanJson(report) : renderMarkdown(report, context.language);
     if (values.out) {
       await writeFile(values.out, output, "utf8");
       context.log(messagesFor(context.language).scan.reportWritten(values.out));

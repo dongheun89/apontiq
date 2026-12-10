@@ -35,7 +35,7 @@ function fakeGraphQL(pages: PullRequestNode[][]): GraphQL & { cursors: unknown[]
 }
 
 /** Syncs an empty history, as a first scan does, and returns the PRs of the window. */
-async function firstSync(graphql: GraphQL, options: { since: Date; maxPrs?: number; onPage?: (order: string, read: number) => void }) {
+async function firstSync(graphql: GraphQL, options: { since: Date; maxPrs?: number; onPage?: (order: string, read: number, oldest?: string) => void }) {
   const history: PullRequestHistory = { pullRequests: new Map(), progress: null };
   await syncMergedHistory(graphql, { owner: "acme", name: "api" }, history, { ...options, save: async () => {} });
   return pullRequestsInWindow(history, options.since, options.maxPrs);
@@ -72,6 +72,31 @@ describe("syncMergedHistory on a first scan", () => {
     const prs = await firstSync(graphql, { since: new Date("2026-01-01"), maxPrs: 3, onPage: (_order, read) => void seen.push(read) });
     assert.deepEqual(seen, [2, 4]);
     assert.deepEqual(prs.map((pr) => pr.number), [6, 5, 4]);
+  });
+});
+
+describe("syncMergedHistory progress", () => {
+  const dates = async (pages: Parameters<typeof fakeGraphQL>[0]) => {
+    const seen: Array<[number, string | undefined]> = [];
+    await firstSync(fakeGraphQL(pages), { since: new Date("2026-06-01T00:00:00Z"), onPage: (_order, read, oldest) => void seen.push([read, oldest]) });
+    return seen;
+  };
+
+  it("reports the oldest PR inside the window when a page crosses its start", async () => {
+    const seen = await dates([[prNode(3, "2026-11-20T00:00:00Z"), prNode(2, "2026-06-01T00:00:00Z"), prNode(1, "2026-05-31T23:59:59Z")]]);
+    assert.deepEqual(seen, [[3, "2026-06-01T00:00:00Z"]]);
+  });
+
+  it("keeps the date of the earlier page when the next one is all before the window", async () => {
+    const seen = await dates([
+      [prNode(4, "2026-11-20T00:00:00Z"), prNode(3, "2026-11-10T00:00:00Z")],
+      [prNode(2, "2026-05-02T00:00:00Z"), prNode(1, "2026-05-01T00:00:00Z")],
+    ]);
+    assert.deepEqual(seen, [[2, "2026-11-10T00:00:00Z"], [4, "2026-11-10T00:00:00Z"]]);
+  });
+
+  it("reports no date when no PR read is inside the window", async () => {
+    assert.deepEqual(await dates([[prNode(1, "2026-05-01T00:00:00Z")]]), [[1, undefined]]);
   });
 });
 

@@ -570,7 +570,7 @@ Os ids (como \`a-f750f21\`, nunca um SHA) vêm do \`resolve\` ou do \`apontiq st
     cachedInWindow: (prs) =>
       `${plural(prs, "PR", "PRs")} da janela ${prs === 1 ? "já está" : "já estão"} no cache; o scan busca só o que mudou ou faltou.`,
     readSinceLastScan: (prs) => `${plural(prs, "PR", "PRs")} ${prs === 1 ? "lido" : "lidos"} (mergeados ou atualizados desde o último scan)`,
-    readBack: (prs, oldest) => `${plural(prs, "PR", "PRs")} ${prs === 1 ? "lido" : "lidos"} (mais antigo: ${oldest})`,
+    readBack: (prs, oldest) => `${plural(prs, "PR", "PRs")} ${prs === 1 ? "lido" : "lidos"}${oldest === null ? "" : ` (mais antigo: ${oldest})`}`,
     teamRulesFound: (found, repo, inWindow) =>
       `Regras do time: ${found} encontradas no histórico de ${repo}${inWindow === null ? "" : `, ${inWindow} em vigor na janela do scan`}.`,
     reportWritten: (file) => `Relatório gravado em ${file}`,
