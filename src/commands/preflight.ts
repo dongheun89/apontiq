@@ -133,40 +133,8 @@ export async function runPreflight(options: PreflightOptions, deps: PreflightDep
   };
 }
 
-const HELP = `apontiq preflight: review previsto para o diff local, antes de abrir o PR
-
-Lê os arquivos que a branch atual muda em relação à base (commits, mudanças
-não commitadas e arquivos novos) e cruza os caminhos com o histórico de
-review do cache do \`apontiq scan\`. Imprime um brief para o agente do dev
-(Claude Code, Codex): os temas que costumam ser apontados nesses caminhos, a
-probabilidade histórica e exemplos de comentários passados.
-
-Quando o diretório é um clone do repositório, liga cada tema previsto às
-Regras do time (CLAUDE.md, AGENTS.md, skills) que o \`apontiq scan\` já
-classificou naquele tema.
-
-Também mostra as Regras do time em vigor cujo texto cita um caminho do diff
-(arquivo, diretório ou nome de arquivo), mesmo sem tema previsto, e conta as
-demais.
-
-Não chama LLM nem a rede, a não ser com --run. Cada execução fica
-registrada no cache do repositório, para medir depois se os temas previstos
-apareceram no review.
-
-  --repo <dono/nome>   repositório do cache (padrão: remote origin do diretório atual)
-  --base <ref>         base do diff (padrão: branch padrão do origin, ou origin/main)
-  --window <janela>    histórico considerado: 90d, 6w, 6m, 1y ou AAAA-MM-DD
-                       (padrão: .apontiq.json ou 90d)
-  --json               brief em JSON no lugar de markdown
-  --run [claude|codex] entrega o brief ao agente (claude -p ou codex exec), que
-                       só edita os arquivos; commit, push e o PR ficam com você
-                       (padrão do agente: run.agent do .apontiq.json, ou claude)
-`;
-
 export const preflightCommand: Command = {
   name: "preflight",
-  summary: "review previsto para o diff local, antes de abrir o PR",
-  help: HELP,
   async run(args, context) {
     const run = parseRunFlag(args);
     const { values } = parseArgs({

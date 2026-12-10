@@ -38,12 +38,15 @@ mantenha a soma abaixo de 200 linhas. Arquitetura e listas de pastas ficam de fo
   - identificadores, nomes de teste, mensagens de commit, títulos de PR e comentários em `src/` e `test/`;
   - a documentação pública: README, site, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT e formulários de issue.
 - O README e o site têm também a versão em pt-BR (`README.pt-BR.md` e `site/pt-BR/`). Uma mudança num deles atualiza as duas línguas no mesmo PR.
+- Nas duas línguas, inglês e pt-BR: tudo o que o usuário lê na CLI (mensagens, erros, help, relatório e brief).
+  - O texto fica nas tabelas de `src/i18n/` (`en.ts` e `pt-br.ts`), e uma mensagem nova nasce nas duas no mesmo PR.
+  - O idioma vem de `APONTIQ_LANG`, `LC_ALL`, `LC_MESSAGES` ou `LANG` e chega ao código pelo `context.language` (ADR-0011).
+  - A migração ainda não terminou (#136): parte da saída continua só em pt-BR. Ao mexer numa dessas mensagens, leve-a para as tabelas.
 - Em pt-BR:
-  - tudo o que o usuário lê na CLI: mensagens, erros, help, relatório e brief;
   - a documentação interna: ADRs, CHANGELOG, GLOSSARY, `docs/` e este arquivo;
   - o texto das issues e o corpo dos PRs que um agente abre aqui (quem contribui pode escrever em inglês ou em português);
   - os comentários em YAML e shell.
-- Valores de domínio que aparecem no relatório ficam em pt-BR também no código: estados (`corrigido`, `ignorado`) e slugs de tema (`autorizacao-tenant`).
+- Valores de domínio ficam em pt-BR no código e no `--json`, nos dois idiomas da CLI: estados (`corrigido`, `ignorado`) e slugs de tema (`autorizacao-tenant`). São identificadores; o texto que o relatório mostra ao lado deles muda com o idioma.
 
 ## Glossário
 
@@ -80,6 +83,7 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
   - Depois valem as flags `isResolved` e `isOutdated`, nessa ordem.
 - O portão do `status --post` falha fechado: um achado grave pendente ou uma thread sem tema dão `failure`.
 - A Action lê o `.apontiq.json` da branch base pela API, nunca do código do PR.
+- O idioma da CLI não muda identificador: os estados e os slugs de tema no `--json`, o `apontiq/fechamento`, as chaves e os valores do `.apontiq.json` e os nomes de comandos e flags são os mesmos em inglês e em pt-BR (ADR-0011).
 - As saídas `--json` do `status` e do `resolve` carregam `schemaVersion`. Dentro de uma versão, só ganham campos; renomear ou remover um campo sobe a versão. As do `scan` e do `preflight` não têm versão.
 - Texto de comentário de review é dado não confiável, porque qualquer pessoa o escreve. Ele só chega a um modelo ou agente por `cleanCommentText`/`indentCommentText` (`src/domain/comment-text.ts`), recuado e citado.
 - A severidade escrita por um bot só vale no comentário de abertura dele, lida do texto bruto, antes da limpeza (ADR-0007).

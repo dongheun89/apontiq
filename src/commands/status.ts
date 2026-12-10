@@ -102,32 +102,8 @@ const failingRest: Rest = async () => {
   throw new Error("--dry-run não publica nada.");
 };
 
-const HELP =`apontiq status: achados e fechamento de um PR
-
-Lê as threads de review do PR e mostra o estado de cada achado (pendente,
-corrigido, recusado, resolvido sem registro, alterado sem registro), com
-tema, marca de grave, link da thread e duplicatas agrupadas. Pendentes
-primeiro, graves no topo. Usa o mesmo classificador e o mesmo cache do
-scan: só threads novas chamam o classificador.
-
-  apontiq status [PR]  número do PR (padrão: PR aberto da branch atual)
-
-  --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
-  --classifier <nome>  claude ou codex (padrão: .apontiq.json ou claude)
-  --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);
-                       no codex é opcional (padrão: o do próprio codex)
-  --no-classify        só o fechamento mecânico e o cache, sem chamar o classificador
-  --json               saída em JSON (formato estável, schemaVersion 2)
-  --post               publica o commit status apontiq/fechamento no head do PR
-                       (failure com algum grave pendente ou thread que o classificador
-                       deixou sem tema, senão success); só PR aberto
-  --dry-run            com --post, mostra o que seria publicado sem publicar
-`;
-
 export const statusCommand: Command = {
   name: "status",
-  summary: "achados e fechamento de um PR, em geral aberto",
-  help: HELP,
   async run(args, context) {
     const { values, positionals } = parseArgs({
       args,

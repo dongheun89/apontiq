@@ -1,6 +1,6 @@
 # Contributing to Apontiq
 
-Thanks for your interest. Apontiq is a CLI in Node 24 + TypeScript with no runtime dependencies, and the CLI speaks Brazilian Portuguese: messages, report and help. The documentation is in English, with a pt-BR version of the README and of the site. Identifiers in the code are in English.
+Thanks for your interest. Apontiq is a CLI in Node 24 + TypeScript with no runtime dependencies. The CLI speaks English, or Brazilian Portuguese with a `pt*` locale ([ADR-0011](docs/adr/0011-idioma-da-cli.md)); part of its output is still being moved to English. The documentation is in English, with a pt-BR version of the README and of the site. Identifiers in the code are in English.
 
 You can write issues and pull requests in English or Portuguese.
 
@@ -48,7 +48,7 @@ The code rules, the safeguards of `--run` and of the classifiers, and the vocabu
 
 - Only syntax that type stripping erases: no `enum`, `namespace` or parameter properties. Relative imports with the `.ts` extension, and `import type` for types.
 - No runtime dependency without an ADR in `docs/adr/`.
-- User-facing messages in pt-BR. Use the terms in [`GLOSSARY.md`](GLOSSARY.md), such as *achado* (finding), *fechamento* (closure) and *grave* (severe).
+- User-facing messages exist in English and in pt-BR, in the tables of `src/i18n/` (`en.ts` and `pt-br.ts`): a new message goes into both in the same PR. In pt-BR, use the terms in [`GLOSSARY.md`](GLOSSARY.md), such as *achado* (finding), *fechamento* (closure) and *grave* (severe). States and theme slugs are identifiers and stay in pt-BR in both languages.
 - `--json` outputs only gain fields; renaming or removing a field bumps the `schemaVersion`.
 - A technical decision that is hard to reverse becomes an ADR in `docs/adr/NNNN-slug.md`, numbered sequentially.
 
@@ -56,6 +56,7 @@ The code rules, the safeguards of `--run` and of the classifiers, and the vocabu
 src/
   cli.ts, main.ts          entry point and command registration
   commands/                one module per command + context and shared helpers
+  i18n/                    language from the environment and one message table per language
   config.ts, git.ts        .apontiq.json and git access
   child-env.ts             environment of child processes, without GitHub tokens or API keys
   github/                  GraphQL (token, retry, rate limit), REST, merged PRs and their cache sync, open PR, origin remote

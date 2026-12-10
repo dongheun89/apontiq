@@ -1,13 +1,13 @@
 # Commands
 
 ```bash
-apontiq <comando> [opções]
-apontiq <comando> --help   # help for one command
+apontiq <command> [options]
+apontiq <command> --help   # help for one command
 apontiq --version
 ```
 
 ::: info
-The CLI speaks Brazilian Portuguese for now: messages, help, reports and briefs are in Portuguese. The output samples in these docs are shown exactly as printed. The [glossary below](#output-glossary) maps the terms you will see.
+Most of the CLI output is still in Brazilian Portuguese: messages, reports and briefs. The help and the argument parsing errors already follow the [language](#language) of your environment. The output samples in these docs are shown exactly as printed. The [glossary below](#output-glossary) maps the terms you will see.
 :::
 
 | Command | When to use | What it does | Talks to |
@@ -33,6 +33,25 @@ The CLI speaks Brazilian Portuguese for now: messages, help, reports and briefs 
 | `--dry-run` | `init`, `status --post`, `reply` | Shows what it would do, without writing or publishing |
 
 The CLI reaches GitHub with `GH_TOKEN`, `GITHUB_TOKEN` or your `gh` login. Optional configuration lives in [`.apontiq.json`](/guide/configuration).
+
+## Language {#language}
+
+The CLI picks its language from the environment when it starts: `APONTIQ_LANG` first, then `LC_ALL`, `LC_MESSAGES` and `LANG`. The first one that is set and not empty decides. A `pt*` value (`pt_BR.UTF-8`, `pt-BR`) gives Brazilian Portuguese; anything else, or nothing, gives English.
+
+```bash
+apontiq --help                        # English, unless your locale is pt*
+APONTIQ_LANG=pt-BR apontiq --help     # Brazilian Portuguese
+APONTIQ_LANG=en apontiq scan --help   # English, even on a pt_BR system
+```
+
+```
+$ apontiq scan --bogus
+apontiq: Unknown option: --bogus. See apontiq scan --help.
+$ APONTIQ_LANG=pt-BR apontiq scan --bogus
+apontiq: Opção desconhecida: --bogus. Veja apontiq scan --help.
+```
+
+For now, the general help, each command's `--help` and the argument parsing errors follow the language: an unknown command or option, an option missing its value or given one it does not take, and an unexpected argument. The checks on values (such as `--max-prs 0` or `--since yesterday`) and the rest of the output are still in Portuguese. Identifiers stay the same in both languages: the states and theme slugs in `--json`, the `apontiq/fechamento` commit status and the keys and values of `.apontiq.json`.
 
 ## Output glossary {#output-glossary}
 
@@ -76,4 +95,4 @@ The terms below appear in the CLI output in Portuguese. JSON keys are in English
 | `corrigir`, `recusar` | fix, refuse: the agent's decision for each id | `--run` |
 | `criado`, `atualizado`, `sem mudança`, `pulado` | created, updated, unchanged, skipped | `init` |
 | `Corrigido em <sha>.`, `Não vou aplicar: <motivo>` | Fixed in `<sha>`., I won't apply this: `<reason>` | `reply` |
-| `<comando>`, `[opções]`, `<dono/nome>`, `<nome>`, `<modelo>`, `<janela>`, `<arquivo>`, `<motivo>`, `AAAA-MM-DD` | command, options, owner/name, name, model, window, file, reason, YYYY-MM-DD | `--help` and the options tables |
+| `<comando>`, `[opções]`, `<dono/nome>`, `<nome>`, `<modelo>`, `<janela>`, `<arquivo>`, `<motivo>`, `AAAA-MM-DD` | command, options, owner/name, name, model, window, file, reason, YYYY-MM-DD | the options tables, and `--help` in Portuguese |

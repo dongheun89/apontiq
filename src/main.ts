@@ -1,33 +1,22 @@
 import { readFileSync } from "node:fs";
-import { defaultContext, type Command, type CommandContext } from "./commands/command.ts";
+import { defaultContext, type Command, type CommandContext, type CommandName } from "./commands/command.ts";
 import { initCommand } from "./commands/init.ts";
 import { preflightCommand } from "./commands/preflight.ts";
 import { resolveCommand } from "./commands/resolve.ts";
 import { scanCommand } from "./commands/scan.ts";
 import { replyCommand } from "./commands/reply.ts";
 import { statusCommand } from "./commands/status.ts";
+import type { Messages } from "./i18n/en.ts";
+import { messagesFor, type Language } from "./i18n/language.ts";
 
-/** Every CLI command. Adding one is a line here plus its own module. */
+/** Every CLI command. Adding one is a line here, its own module, and its summary and help in each message table. */
 export const COMMANDS: readonly Command[] = [scanCommand, preflightCommand, statusCommand, resolveCommand, replyCommand, initCommand];
 
-export function generalHelp(commands: readonly Command[] = COMMANDS): string {
+export function generalHelp(language: Language, commands: readonly Command[] = COMMANDS): string {
+  const messages = messagesFor(language);
   const width = Math.max(...commands.map((command) => command.name.length));
-  const lines = commands.map((command) => `  ${command.name.padEnd(width)}  ${command.summary}`);
-  return `apontiq: o review que aprende e fecha
-
-Uso:
-  apontiq <comando> [opções]
-
-Comandos:
-${lines.join("\n")}
-
-  apontiq <comando> --help   ajuda de um comando
-  apontiq --version          mostra a versão
-
-GitHub: usa GH_TOKEN, GITHUB_TOKEN ou o login do \`gh\`.
-Cache: ~/.cache/apontiq/<dono>/<nome> (fora do repositório).
-Configuração opcional: .apontiq.json na raiz do repositório.
-`;
+  const lines = commands.map((command) => `  ${command.name.padEnd(width)}  ${messages.commands[command.name].summary}`);
+  return messages.cli.help(lines.join("\n"));
 }
 
 export function apontiqVersion(): string {
@@ -35,29 +24,31 @@ export function apontiqVersion(): string {
   return pkg.version;
 }
 
-/** `parseArgs` errors arrive in English from Node; the user gets them in pt-BR, pointing at the command's help. */
-function userMessage(error: unknown, commandName: string): string {
+/** `parseArgs` errors arrive in Node's own English wording; the user gets them in the chosen language, pointing at the command's help. */
+function userMessage(error: unknown, commandName: CommandName, messages: Messages): string {
   if (!(error instanceof Error)) return String(error);
-  const help = `Veja apontiq ${commandName} --help.`;
-  const option = /'(--?[\w-]+)/.exec(error.message)?.[1];
+  const { cli } = messages;
+  const help = cli.seeCommandHelp(commandName);
+  const option = /'(--?[\w-]+)/.exec(error.message)?.[1] ?? "?";
   switch ((error as { code?: string }).code) {
     case "ERR_PARSE_ARGS_UNKNOWN_OPTION":
-      return `Opção desconhecida: ${option ?? "?"}. ${help}`;
+      return `${cli.unknownOption(option)} ${help}`;
     case "ERR_PARSE_ARGS_INVALID_OPTION_VALUE":
       return /does not take an argument/.test(error.message)
-        ? `A opção ${option ?? "?"} não recebe valor. ${help}`
-        : `A opção ${option ?? "?"} precisa de um valor. ${help}`;
+        ? `${cli.optionTakesNoValue(option)} ${help}`
+        : `${cli.optionNeedsValue(option)} ${help}`;
     case "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL":
-      return `Argumento inesperado: ${/'([^']*)'/.exec(error.message)?.[1] ?? "?"}. ${help}`;
+      return `${cli.unexpectedArgument(/'([^']*)'/.exec(error.message)?.[1] ?? "?")} ${help}`;
     default:
       return error.message;
   }
 }
 
 export async function main(argv: string[], context: CommandContext = defaultContext()): Promise<number> {
+  const messages = messagesFor(context.language);
   const [name, ...rest] = argv;
   if (name === undefined || name === "-h" || name === "--help" || name === "help") {
-    context.stdout(generalHelp());
+    context.stdout(generalHelp(context.language));
     return 0;
   }
   if (name === "-v" || name === "--version") {
@@ -66,17 +57,17 @@ export async function main(argv: string[], context: CommandContext = defaultCont
   }
   const command = COMMANDS.find((candidate) => candidate.name === name);
   if (!command) {
-    context.log(`apontiq: comando desconhecido "${name}". Veja apontiq --help.`);
+    context.log(`apontiq: ${messages.cli.unknownCommand(name)}`);
     return 2;
   }
   if (rest.includes("-h") || rest.includes("--help")) {
-    context.stdout(command.help);
+    context.stdout(messages.commands[command.name].help);
     return 0;
   }
   try {
     return (await command.run(rest, context)) ?? 0;
   } catch (error) {
-    context.log(`apontiq: ${userMessage(error, command.name)}`);
+    context.log(`apontiq: ${userMessage(error, command.name, messages)}`);
     return 1;
   }
 }

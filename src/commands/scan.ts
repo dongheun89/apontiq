@@ -123,40 +123,8 @@ export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<Sca
   return { ...report, teamRules };
 }
 
-const HELP = `apontiq scan: diagnóstico de review a partir dos PRs mergeados
-
-Lê os PRs mergeados e as threads de review pela API do GitHub, classifica
-cada thread por tema com o seu Claude Code (claude -p) ou Codex (codex exec), na sua assinatura,
-e imprime o relatório: fechamento dos achados, Placar dos revisores (o
-quanto cada bot, os colegas e o autor do PR são ouvidos), temas e review
-previsto por caminho. Dentro de um clone local do repositório, a seção
-Regras do time lê o histórico git do CLAUDE.md, do AGENTS.md e das
-skills e mostra, por regra, a fatia do tema antes e depois de ela entrar.
-
-Os PRs lidos ficam no cache, página a página. O scan seguinte busca só os
-PRs mergeados ou atualizados depois do anterior, e os mais antigos que
-ainda faltam na janela. Se o limite da API do GitHub parar o scan, rodar o
-mesmo comando de novo continua de onde parou.
-
-  --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
-  --since <janela>     90d, 6w, 6m, 1y ou AAAA-MM-DD (padrão: 6m)
-  --max-prs <n>        usa só os n PRs mais novos da janela
-  --refresh            ignora os PRs do cache e lê a janela de novo no GitHub
-  --classifier <nome>  claude ou codex (padrão: .apontiq.json ou claude)
-  --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);
-                       no codex é opcional (padrão: o do próprio codex)
-  --batch-size <n>     threads por chamada ao classificador (padrão: 30)
-  --concurrency <n>    chamadas em paralelo (padrão: 2)
-  --reclassify         classifica de novo, mesmo o que já está no cache
-  --no-classify        só busca e mede o fechamento, sem chamar o classificador
-  --json               relatório em JSON no lugar de markdown
-  --out <arquivo>      grava o relatório no arquivo em vez de imprimir
-`;
-
 export const scanCommand: Command = {
   name: "scan",
-  summary: "diagnóstico de review a partir dos PRs mergeados",
-  help: HELP,
   async run(args, context) {
     const { values } = parseArgs({
       args,

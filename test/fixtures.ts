@@ -101,6 +101,7 @@ export function fakeContext(overrides: Partial<CommandContext> = {}): CommandCon
   return {
     cwd: "/work/api",
     env: {},
+    language: "pt-BR",
     now: () => new Date("2026-12-07T00:00:00Z"),
     stdout: (text) => void out.push(text),
     log: (line) => void logs.push(line),

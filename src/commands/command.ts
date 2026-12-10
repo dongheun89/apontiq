@@ -11,11 +11,15 @@ import { createRest, type Rest } from "../github/rest.ts";
 import { findOpenPullRequestForBranch } from "../github/pull-requests.ts";
 import { parseRepoSlug, repoFromGitRemote } from "../github/repo.ts";
 import type { RepoRef } from "../domain/types.ts";
+import type { Messages } from "../i18n/en.ts";
+import { resolveLanguage, type Language } from "../i18n/language.ts";
 
 /** Process-level effects a command may use. Tests swap any of them. */
 export interface CommandContext {
   cwd: string;
   env: NodeJS.ProcessEnv;
+  /** Resolved once from the environment at startup (ADR-0011). */
+  language: Language;
   now: () => Date;
   stdout: (text: string) => void;
   /** Progress and warnings, on stderr. */
@@ -29,12 +33,11 @@ export interface CommandContext {
   spawnAgent: StreamCommand;
 }
 
+/** The summary and the `--help` of each command live in the message tables, under `commands.<name>`. */
+export type CommandName = keyof Messages["commands"];
+
 export interface Command {
-  name: string;
-  /** One line for `apontiq --help`. */
-  summary: string;
-  /** Full text for `apontiq <name> --help`. */
-  help: string;
+  name: CommandName;
   /** A number is the process exit code (`--run` passes the agent's through); nothing means 0. */
   run(args: string[], context: CommandContext): Promise<void | number>;
 }
@@ -45,6 +48,7 @@ export function defaultContext(): CommandContext {
   return {
     cwd: process.cwd(),
     env: process.env,
+    language: resolveLanguage(process.env),
     now: () => new Date(),
     stdout: (text) => process.stdout.write(text),
     log: (line) => process.stderr.write(`${line}\n`),

@@ -39,33 +39,8 @@ async function assertCloneReadyForRun(pr: ResolveBrief["pullRequest"], context: 
   }
 }
 
-const HELP = `apontiq resolve: brief com os achados pendentes de um PR
-
-Escreve, para o agente do dev (Claude Code, Codex), todos os achados do PR que
-ainda pedem decisão: duplicatas viram um item só, agrupados por arquivo, graves
-primeiro, cada um com tema, local, link da thread e o texto do comentário. O
-brief manda o agente avaliar tudo antes de mexer, corrigir o que aceitar num
-passe só, fazer commit e push, e registrar cada decisão com \`apontiq reply\`.
-Não resolve threads. Um PR mergeado não tem o que resolver.
-
-  apontiq resolve [PR]  número do PR (padrão: PR aberto da branch atual)
-
-  --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
-  --classifier <nome>  claude ou codex (padrão: .apontiq.json ou claude)
-  --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);
-                       no codex é opcional (padrão: o do próprio codex)
-  --no-classify        só o fechamento mecânico e o cache, sem chamar o classificador
-  --json               saída em JSON (formato estável, schemaVersion 2)
-  --run [claude|codex] entrega o brief ao agente (claude -p ou codex exec), que
-                       só edita os arquivos; commit, push e os \`apontiq reply\`
-                       ficam com você, e o comando imprime os próximos passos
-                       (padrão do agente: run.agent do .apontiq.json, ou claude)
-`;
-
 export const resolveCommand: Command = {
   name: "resolve",
-  summary: "brief com todos os achados pendentes de um PR",
-  help: HELP,
   async run(args, context) {
     const run = parseRunFlag(args);
     const { values, positionals } = parseArgs({

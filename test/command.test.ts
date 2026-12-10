@@ -137,4 +137,25 @@ describe("main dispatch", () => {
     assert.equal(await main(["--help"], context), 0);
     assert.match(context.out.join(""), /Comandos:\n  scan/);
   });
+
+  it("speaks the language of the context", async () => {
+    const context = fakeContext({ language: "en" });
+    assert.equal(await main(["--help"], context), 0);
+    assert.match(context.out.join(""), /Commands:\n  scan/);
+    assert.equal(await main(["status", "--help"], context), 0);
+    assert.match(context.out.at(-1)!, /^apontiq status: findings and closure of a PR\n/);
+    assert.equal(await main(["nope"], context), 2);
+    assert.equal(context.logs.at(-1), 'apontiq: unknown command "nope". See apontiq --help.');
+    assert.equal(await main(["scan", "--bogus"], context), 1);
+    assert.equal(context.logs.at(-1), "apontiq: Unknown option: --bogus. See apontiq scan --help.");
+  });
+
+  it("says, in each language, that a boolean flag takes no value", async () => {
+    const english = fakeContext({ language: "en" });
+    assert.equal(await main(["init", "--force=yes"], english), 1);
+    assert.equal(english.logs.at(-1), "apontiq: Option --force does not take a value. See apontiq init --help.");
+    const portuguese = fakeContext();
+    assert.equal(await main(["init", "--force=yes"], portuguese), 1);
+    assert.equal(portuguese.logs.at(-1), "apontiq: A opção --force não recebe valor. Veja apontiq init --help.");
+  });
 });

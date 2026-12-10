@@ -101,32 +101,9 @@ export function renderInitResult(results: readonly InitFileResult[], dryRun: boo
   return `${header}\n${lines.join("\n")}\n`;
 }
 
-const HELP = `apontiq init: prepara o repositório para os agentes do dev
-
-Na raiz do repositório git (funciona de qualquer subpasta):
-
-  .apontiq.json                     configuração com os padrões; nunca sobrescreve
-                                    um arquivo existente
-  .claude/skills/apontiq/SKILL.md   skill do Claude Code: quando rodar preflight,
-                                    resolve e reply; uma skill existente com outro
-                                    conteúdo só é sobrescrita com --force
-  AGENTS.md                         o mesmo fluxo para o Codex e outros agentes,
-                                    num bloco entre <!-- apontiq:start --> e
-                                    <!-- apontiq:end -->; o resto do arquivo fica
-                                    como está
-
-Rodar de novo atualiza só o bloco do AGENTS.md. A saída diz, para cada
-arquivo, se foi criado, atualizado, pulado ou ficou sem mudança.
-
-  --force     sobrescreve a skill com a versão padrão
-  --dry-run   mostra o que mudaria, sem gravar nada
-`;
-
 export function createInitCommand(fs: InitFs): Command {
   return {
     name: "init",
-    summary: "prepara o repositório: .apontiq.json, skill do Claude Code e bloco no AGENTS.md",
-    help: HELP,
     async run(args, context) {
       const { values } = parseArgs({
         args,

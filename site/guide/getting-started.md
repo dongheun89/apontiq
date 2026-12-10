@@ -47,7 +47,7 @@ apontiq scan --model haiku --out diagnostico.md
 
 With Codex instead of Claude Code, switch the classifier and drop `--model haiku`, which is a Claude model: `apontiq scan --classifier codex --out diagnostico.md`.
 
-The report is in Brazilian Portuguese, like all CLI output for now; the [output glossary](/commands/#output-glossary) maps the terms you will see.
+The report is still in Brazilian Portuguese, like most of the CLI output for now; the [output glossary](/commands/#output-glossary) maps the terms you will see.
 
 **2. Prepare the repository for agents.** It creates `.apontiq.json`, the Claude Code skill and a block in AGENTS.md. Commit all three.
 

@@ -29,3 +29,22 @@ O `preflight` e o `resolve` aceitam [`--run [claude|codex]`](/pt-BR/comandos/run
 | `--dry-run` | `init`, `status --post`, `reply` | Mostra o que faria, sem gravar nem publicar |
 
 O GitHub é acessado com `GH_TOKEN`, `GITHUB_TOKEN` ou o login do `gh`. A configuração opcional fica no [`.apontiq.json`](/pt-BR/guia/configuracao).
+
+## Idioma {#idioma}
+
+A CLI escolhe o idioma pelo ambiente, ao iniciar: `APONTIQ_LANG` primeiro, depois `LC_ALL`, `LC_MESSAGES` e `LANG`. A primeira variável definida e não vazia decide. Um valor `pt*` (`pt_BR.UTF-8`, `pt-BR`) dá pt-BR; qualquer outro, ou nenhum, dá inglês. Com o sistema em pt-BR, nada muda.
+
+```bash
+apontiq --help                        # pt-BR com locale pt*, senão inglês
+APONTIQ_LANG=pt-BR apontiq --help     # pt-BR, qualquer que seja o locale
+APONTIQ_LANG=en apontiq scan --help   # inglês, mesmo num sistema em pt_BR
+```
+
+```
+$ APONTIQ_LANG=pt-BR apontiq scan --bogus
+apontiq: Opção desconhecida: --bogus. Veja apontiq scan --help.
+$ APONTIQ_LANG=en apontiq scan --bogus
+apontiq: Unknown option: --bogus. See apontiq scan --help.
+```
+
+Por enquanto, seguem o idioma o help geral, o `--help` de cada comando e os erros de leitura dos argumentos: comando ou opção desconhecidos, opção sem valor ou com valor que ela não recebe e argumento inesperado. A validação dos valores (como `--max-prs 0` ou `--since ontem`) e o resto da saída continuam em pt-BR. Os identificadores são os mesmos nos dois idiomas: os estados e os slugs de tema no `--json`, o commit status `apontiq/fechamento` e as chaves e valores do `.apontiq.json`.

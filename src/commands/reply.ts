@@ -94,32 +94,8 @@ export async function runReply(options: ReplyOptions, deps: ReplyDeps): Promise<
   return { threadId: thread.id, findingId, body, url, warnings };
 }
 
-const HELP = `apontiq reply: registra a decisão sobre um achado na thread do PR
-
-Responde na thread, com a sua conta, de um jeito que o status reconhece:
-com --sha o achado vira corrigido, com --refuse vira recusado. Nunca
-resolve a thread. O SHA só fecha o achado quando a sua conta é a autora
-do PR ou do commit citado; se não for, o comando avisa antes de responder.
-
-  apontiq reply <id> --sha <sha>
-  apontiq reply <id> --refuse "<motivo>"
-
-  <id>                 id que o status mostra (a-f750f21; aceita também sem o a-),
-                       ou o id completo da thread
-  --sha <sha>          commit do PR que corrige o achado (7 a 40 caracteres)
-  --refuse <motivo>    por que você não vai aplicar
-  --message <texto>    texto extra depois da frase padrão
-  --pr <n>             número do PR (padrão: PR aberto da branch atual)
-  --repo <dono/nome>   repositório (padrão: remote origin do diretório atual)
-  --force              responde mesmo numa thread que já está corrigida ou recusada
-                       (sem --force, o comando avisa e para)
-  --dry-run            mostra a resposta, o alvo e o aviso, sem publicar
-`;
-
 export const replyCommand: Command = {
   name: "reply",
-  summary: "registra a decisão (SHA ou recusa) na thread de um achado",
-  help: HELP,
   async run(args, context) {
     const { values, positionals } = parseArgs({
       args,

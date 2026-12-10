@@ -30,6 +30,7 @@ O [`apontiq init`](/pt-BR/comandos/init) cria o arquivo com os padrões. Chave d
 | Variável | O que faz |
 |---|---|
 | `GH_TOKEN`, `GITHUB_TOKEN` | Token do GitHub. Sem eles, a CLI usa o login do `gh` (`gh auth token`) |
+| `APONTIQ_LANG` | Idioma da CLI: um valor `pt*` dá pt-BR, e qualquer outro, inglês. Sem ela, decidem `LC_ALL`, `LC_MESSAGES` e `LANG` (veja [Idioma](/pt-BR/comandos/#idioma)) |
 | `APONTIQ_CACHE_DIR` | Pasta do cache, no lugar de `~/.cache/apontiq` |
 | `XDG_CACHE_HOME` | Base do cache quando `APONTIQ_CACHE_DIR` não está definido |
 

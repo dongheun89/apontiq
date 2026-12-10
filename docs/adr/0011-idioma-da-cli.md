@@ -1,0 +1,33 @@
+# A CLI fala inglês por padrão e pt-BR pelo locale
+
+Até a 0.1.2, tudo o que a CLI imprimia era em pt-BR. A documentação foi para o inglês na #117, e a #136 leva a saída da CLI junto: quem chega pelo npm, por um plugin ou por uma lista em inglês e não lê português para no primeiro comando.
+
+A CLI passa a falar inglês e pt-BR:
+
+- **O idioma vem do ambiente, uma vez.** Ele é resolvido no início do processo pela primeira destas variáveis que não estiver vazia: `APONTIQ_LANG`, `LC_ALL`, `LC_MESSAGES` e `LANG`. As três últimas seguem a precedência do POSIX.
+  - Um valor que começa com `pt`, sem diferenciar maiúsculas (`pt_BR.UTF-8`, `pt-BR`, `pt`), dá pt-BR.
+  - Qualquer outro valor (`en_US.UTF-8`, `C`, `fr_FR.UTF-8`), ou nenhuma variável, dá inglês.
+  - Quem usa hoje com o sistema em pt-BR não vê diferença.
+- **Só dois idiomas:** inglês e pt-BR.
+- **Sem dependência de i18n** ([ADR-0003](0003-typescript-sem-dependencias-de-runtime.md)). Há uma tabela de mensagens por idioma em `src/i18n/` (`en.ts` e `pt-br.ts`).
+  - O tipo das mensagens (`Messages`) vem da tabela em inglês. Uma chave que falta ou sobra em pt-BR é erro de tipo.
+  - Um teste compara as chaves das duas tabelas e falha quando uma existe só num idioma.
+  - Uma mensagem com valor variável é uma função na tabela, para cada idioma montar a frase na própria ordem.
+- **O idioma chega pelo `CommandContext`** (`language`), como os outros efeitos de processo. O `src/domain/` continua puro: as funções que montam texto para o usuário recebem o idioma ou as mensagens por parâmetro. O `fakeContext` dos testes fala pt-BR.
+- **O que é identificador não muda com o idioma.** Só muda o texto legível ao lado dele. Ficam fixos:
+  - os estados (`corrigido`, `ignorado`…) e os slugs de tema no `--json`. Traduzi-los subiria a `schemaVersion` e quebraria quem lê o JSON;
+  - o contexto do commit status, `apontiq/fechamento`. Renomeá-lo quebra a proteção de branch de quem o marcou como obrigatório;
+  - as chaves e os valores do `.apontiq.json`, inclusive os de `check.mode` (`aviso`, `bloqueio`). Assim o mesmo arquivo serve a um time em que cada pessoa usa um idioma;
+  - os nomes dos comandos e das flags, e o `schemaVersion`.
+- **O `reply` escreve no idioma de quem roda** (`Fixed in <sha>.` ou `Corrigido em <sha>.`), e o `status` reconhece as duas formas. O fechamento pelo SHA já não depende da frase ([ADR-0005](0005-fechamento-mecanico-primeiro.md), [ADR-0008](0008-sha-so-fecha-pelo-autor.md)). A recusa, nas duas línguas, segue pelo veredito do classificador.
+- **A GitHub Action ganha a entrada `language`**, com inglês por padrão. O runner não tem o locale do time.
+- **O prompt do classificador não muda.** O usuário não o lê, e mudá-lo mexeria na classificação.
+
+A migração sai por partes, nas sub-issues da #136. Enquanto ela não termina, o que ainda não foi para as tabelas sai em pt-BR nos dois idiomas.
+
+## Considered Options
+
+- **pt-BR sempre por padrão, inglês por opção:** não muda nada para quem já usa, mas quem não lê português teria de descobrir a opção antes de entender o primeiro help.
+- **Uma flag `--lang` em cada comando:** é explícita, mas vira mais uma flag em todos os comandos. O locale já diz o idioma de quem está no terminal, e `APONTIQ_LANG` cobre quem quer outro.
+- **Ler o locale pelo `Intl` do Node:** depende do ICU embutido e do sistema, não das variáveis que o dev controla no terminal e no CI.
+- **Uma biblioteca de i18n (formatação ICU, plurais):** seria uma dependência de runtime para dois idiomas (ADR-0003). Os plurais da CLI são poucos e cabem numa função da tabela.
