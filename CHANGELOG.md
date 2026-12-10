@@ -15,6 +15,12 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - O classificador devolve, na mesma chamada, um segundo veredito, só sobre as respostas de pessoas, e o cache o guarda. A seção Fechamento e o `status` continuam com o veredito sobre todas as respostas. No primeiro `scan` depois de atualizar, só as threads com resposta de bot e de pessoa são classificadas de novo, uma vez; com `--no-classify`, o placar decide essas threads pelas flags. O `status` não lê esse veredito e não reclassifica nada por causa dele.
 - O banner do README e a prévia social passam para inglês ("Code review that learns and closes the loop."). O `README.pt-BR.md` mostra o banner em pt-BR, e as páginas do site em `/pt-BR/` usam a prévia social em pt-BR.
 - A CLI escolhe o idioma pelo ambiente: `APONTIQ_LANG`, depois `LC_ALL`, `LC_MESSAGES` e `LANG`. Um locale `pt*` dá pt-BR; qualquer outro, ou nenhum, dá inglês. Por enquanto, seguem o idioma o help geral, o `--help` de cada comando e os erros de leitura dos argumentos (comando ou opção desconhecidos, opção sem valor ou com valor a mais, argumento inesperado); a validação dos valores, como `--max-prs 0`, e o resto da saída continuam em pt-BR. Estados, slugs de tema, `apontiq/fechamento` e as chaves do `.apontiq.json` não mudam com o idioma.
+- O cache de PRs do `scan` passa do arquivo único `pull-requests.json` para um arquivo por PR em `pull-requests/`. O primeiro `scan` desta versão lê a janela de novo e apaga o arquivo antigo; até lá, o `preflight` continua lendo o antigo.
+- O `--max-prs` do `scan` usa os n PRs mais novos da janela, do cache ou do GitHub; num cache vazio, o `scan` lê páginas inteiras de 20 PRs até cobri-los.
+
+### Corrigido
+
+- No limite da API do GitHub, o `scan` para dizendo quantos PRs já estão no cache e a que horas o limite volta, e rodar o mesmo comando de novo continua de onde parou. Antes, ele saía com a mensagem do GitHub em inglês, sem a hora, e perdia tudo o que tinha lido. Os outros comandos também dizem a que horas o limite volta.
 
 ## [0.1.2] - 2026-12-10
 
@@ -35,12 +41,9 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - O site de documentação fica em inglês na raiz e em pt-BR em `/pt-BR/`, com seletor de idioma em cada página. Os endereços antigos (`/comandos/scan`, `/guia/comecar`) levam à página em pt-BR.
 - O README e a `description` do pacote no npm passam para inglês. O README em pt-BR fica em `README.pt-BR.md`, e cada um tem um link para o outro no topo.
 - `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` (o texto oficial do Contributor Covenant 2.1) e os formulários de issue passam para inglês. Issues e PRs podem ser escritos em inglês ou em português.
-- O cache de PRs do `scan` passa do arquivo único `pull-requests.json` para um arquivo por PR em `pull-requests/`. O primeiro `scan` desta versão lê a janela de novo e apaga o arquivo antigo; até lá, o `preflight` continua lendo o antigo.
-- O `--max-prs` do `scan` usa os n PRs mais novos da janela, do cache ou do GitHub; num cache vazio, o `scan` lê páginas inteiras de 20 PRs até cobri-los.
 
 ### Corrigido
 
-- No limite da API do GitHub, o `scan` para dizendo quantos PRs já estão no cache e a que horas o limite volta, e rodar o mesmo comando de novo continua de onde parou. Antes, ele saía com a mensagem do GitHub em inglês, sem a hora, e perdia tudo o que tinha lido. Os outros comandos também dizem a que horas o limite volta.
 - O aviso de caminhos sensíveis do `--run` passa a ver os arquivos ignorados pelo git dentro de `.github/`, `.husky/`, `.claude/` e `.codex/`, como o `.claude/settings.local.json` e os hooks do husky em `.husky/_/`, e os hooks do git (`.git/hooks/`, ou a pasta do `core.hooksPath`), inclusive um hook que só ganhou permissão de execução.
 - O texto de comentário que vai ao modelo e o cabeçalho de onde sai a severidade do bot perdem os comentários HTML até não sobrar nenhum. Antes, um comentário montado com pedaços de outro (`<!-<!-- x -->- y -->`) sobrava depois da limpeza.
 
