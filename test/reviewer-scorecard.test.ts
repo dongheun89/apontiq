@@ -73,7 +73,7 @@ describe("reviewer scorecard", () => {
       [null, "self", 1, 1],
     ]);
 
-    const table = section(renderMarkdown(report(true)));
+    const table = section(renderMarkdown(report(true), "pt-BR"));
     assert.match(table, /\| `coderabbitai\[bot\]` \| 4 \| 2 \|/);
     assert.match(table, /\| `copilot-pull-request-reviewer\[bot\]` \| 1 \| 1 \|/);
     assert.match(table, /\| Colegas \| 2 \| 2 \|/);
@@ -93,7 +93,7 @@ describe("reviewer scorecard", () => {
       assert.equal(row.changedCode, closure.corrigido + row.resolvedChangedLine + closure.alterado_sem_registro);
     }
 
-    const table = section(renderMarkdown(report(true)));
+    const table = section(renderMarkdown(report(true), "pt-BR"));
     assert.match(
       table,
       /\| Revisor \| Achados \| PRs \| Corrigido \| Recusado \| Resolvido, linha alterada \| Resolvido, sem mudança \| Alterado sem registro \| Ignorado \| Mudou o código \| Tema grave \| Graves ignorados \|/,
@@ -128,7 +128,7 @@ describe("reviewer scorecard", () => {
     const coderabbit = score("coderabbitai[bot]", "bot");
     assert.equal(coderabbit.closure.corrigido, 0);
     assert.equal(coderabbit.closure.ignorado, 2);
-    assert.match(section(renderMarkdown(full)), /Respostas de bots, do próprio revisor ou de outro, não contam como resposta/);
+    assert.match(section(renderMarkdown(full, "pt-BR")), /Respostas de bots, do próprio revisor ou de outro, não contam como resposta/);
   });
 
   it("reads the verdict over people's replies alone, so a bot's 'corrigido' after a person's 'vou verificar' fixes nothing", () => {
@@ -165,7 +165,7 @@ describe("reviewer scorecard", () => {
 
     const bare = report(false);
     assert.deepEqual(bare.reviewerScorecard.map((row) => row.classified), [0, 0, 0, 0]);
-    const table = section(renderMarkdown(bare));
+    const table = section(renderMarkdown(bare, "pt-BR"));
     assert.doesNotMatch(table, /Tema grave|Graves ignorados/);
     assert.match(table, /\| Revisor \| Achados \| PRs \| Corrigido \| Recusado \| Resolvido, linha alterada \| Resolvido, sem mudança \| Alterado sem registro \| Ignorado \| Mudou o código \|\n/);
     assert.match(table, /\| `coderabbitai\[bot\]` \| 4 \| 2 \| 0% \| 0% \| 25% \| 25% \| 0% \| 50% \| 25% \|\n/);
@@ -176,7 +176,7 @@ describe("reviewer scorecard", () => {
     const quiet = [pullRequest(9, [])];
     const empty = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs: quiet, rows: toRows(quiet, new Map()), classifiers: [] });
     assert.deepEqual(empty.reviewerScorecard, []);
-    assert.doesNotMatch(renderMarkdown(empty), /Placar dos revisores/);
+    assert.doesNotMatch(renderMarkdown(empty, "pt-BR"), /Placar dos revisores/);
   });
 });
 

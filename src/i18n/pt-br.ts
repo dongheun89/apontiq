@@ -1,4 +1,5 @@
 import type { Messages } from "./en.ts";
+import { plural } from "./plural.ts";
 
 export const ptBR: Messages = {
   cli: {
@@ -202,6 +203,135 @@ arquivo, se foi criado, atualizado, pulado ou ficou sem mudança.
   --force     sobrescreve a skill com a versão padrão
   --dry-run   mostra o que mudaria, sem gravar nada
 `,
+    },
+  },
+  scan: {
+    fetching: (repo, since) => `Buscando PRs mergeados de ${repo} criados desde ${since}…`,
+    cachedInWindow: (prs) =>
+      `${plural(prs, "PR", "PRs")} da janela ${prs === 1 ? "já está" : "já estão"} no cache; o scan busca só o que mudou ou faltou.`,
+    readSinceLastScan: (prs) => `${plural(prs, "PR", "PRs")} ${prs === 1 ? "lido" : "lidos"} (mergeados ou atualizados desde o último scan)`,
+    readBack: (prs, oldest) => `${plural(prs, "PR", "PRs")} ${prs === 1 ? "lido" : "lidos"} (mais antigo: ${oldest})`,
+    teamRulesFound: (found, repo, inWindow) =>
+      `Regras do time: ${found} encontradas no histórico de ${repo}${inWindow === null ? "" : `, ${inWindow} em vigor na janela do scan`}.`,
+    reportWritten: (file) => `Relatório gravado em ${file}`,
+  },
+  report: {
+    closureLabel: {
+      corrigido: "Corrigido",
+      recusado: "Recusado",
+      resolvido_sem_registro: "Resolvido sem registro",
+      alterado_sem_registro: "Alterado sem registro",
+      ignorado: "Ignorado",
+    },
+    kindLabel: { bot: "Bot", peer: "Colega", self: "Autor do PR (self-review)" },
+    label: {
+      prs: "PRs",
+      threads: "Threads",
+      classified: "Classificadas",
+      total: "Total",
+      reviewer: "Revisor",
+      findings: "Achados",
+      theme: "Tema",
+      ignoredThreads: "Ignoradas",
+      path: "Caminho",
+      pathThreads: "Threads no caminho",
+      pathShare: "% no caminho",
+      lift: "Lift",
+      paths: "Caminhos",
+    },
+    andMore: (count) => ` e mais ${count}`,
+    summary: {
+      title: (repo) => `Diagnóstico de review: ${repo}`,
+      window: (since, until) => `PRs mergeados criados de ${since} a ${until}.`,
+      prs: (prs, withThreads) => `${prs} (${withThreads} com threads de review)`,
+      classified: (classified, classifiers) => (classifiers.length > 0 ? `${classified}, com ${classifiers.join(", ")}` : String(classified)),
+      truncated: (prs) =>
+        `${plural(prs, "PR tinha", "PRs tinham")} mais threads, comentários ou commits do que o scan lê ` +
+        "(100 threads, 20 comentários por thread e os 100 últimos commits por PR): os números desses PRs podem estar incompletos. " +
+        "Para um PR só, `apontiq status` lê tudo.",
+    },
+    closure: {
+      heading: "Fechamento",
+      intro: "Estado de cada achado no merge. **Ignorado**: nenhuma resposta com decisão, thread não resolvida e código intocado.",
+      unclassified: (threads) => `${threads} threads sem classificação: nas que têm resposta sem SHA, o estado vem só das flags resolvida/desatualizada.`,
+      noThreads: "Nenhuma thread de review nos PRs desta janela: não há temas para mostrar. Aumente `--since` ou `--max-prs`.",
+    },
+    graveIgnored: {
+      summary: (ignored, grave, share) => `**Achados graves ignorados:** ${ignored} de ${grave} (${share})`,
+      inPrs: (prs, links) => `, em ${plural(prs, "PR", "PRs")}: ${links}.`,
+    },
+    scorecard: {
+      heading: "Placar dos revisores",
+      intro:
+        "Quanto cada revisor é ouvido. Cada bot tem uma linha, pelo login; as pessoas ficam em dois grupos, colegas e autor do PR, sem nome. " +
+        "Respostas de bots, do próprio revisor ou de outro, não contam como resposta de ninguém, por isso as fatias de um bot podem diferir da linha Bot do Fechamento.",
+      legend:
+        "**Resolvido, linha alterada**: thread resolvida e com a linha já mudada, provável correção. **Resolvido, sem mudança**: resolvida com a linha intacta, provável dispensa. " +
+        "**Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro: é um sinal, não prova, porque a linha pode ter mudado por outro motivo.",
+      legendGrave: "**Tema grave**: fatia dos achados classificados que caiu em tema grave. **Graves ignorados**: fatia dos graves que chegou ao merge sem decisão.",
+      groupLabel: { bot: "Bot", peer: "Colegas", self: "Autor do PR (self-review)" },
+      resolvedChangedLine: "Resolvido, linha alterada",
+      resolvedUnchanged: "Resolvido, sem mudança",
+      changedCode: "Mudou o código",
+      graveTheme: "Tema grave",
+      graveIgnored: "Graves ignorados",
+      graveNote: "A fatia em tema grave e a de graves ignorados dependem do classificador.",
+    },
+    themes: {
+      noClassification: "Sem classificação: rode sem `--no-classify` para ver temas e o review previsto por caminho.",
+      heading: "Temas",
+      grave: (theme) => `${theme} (grave)`,
+      newLabels: (labels) => `Rótulos novos sugeridos: ${labels}.`,
+    },
+    priors: {
+      heading: "Review previsto por caminho",
+      none: "Nenhum caminho com volume suficiente: precisa de pelo menos 10 threads no caminho e 3 do mesmo tema.",
+      intro: "Temas que aparecem pelo menos 2× mais num caminho do que no repositório todo.",
+    },
+    teamRules: {
+      heading: "Regras do time",
+      noLocalClone: (repo) => `As Regras do time vêm do histórico git do CLAUDE.md, do AGENTS.md e das skills: rode o scan dentro de um clone local de ${repo}.`,
+      historyUnreadable: (root, error) => `Não consegui ler o histórico git das regras em ${root}: ${error}`,
+      none: "Nenhuma regra encontrada no histórico do CLAUDE.md, do AGENTS.md ou das skills (`.claude/skills/**/SKILL.md`).",
+      summary: (rules, removed, withTheme, withoutTheme) =>
+        `Regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico git: ${plural(rules, "regra", "regras")}` +
+        `${removed > 0 ? ` (${removed} ${removed === 1 ? "removida" : "removidas"} depois)` : ""}, ` +
+        `${withTheme} ${withTheme === 1 ? "ligada" : "ligadas"} a um tema.` +
+        (withoutTheme > 0
+          ? ` ${plural(withoutTheme, "regra em vigor na janela sem tema", "regras em vigor na janela sem tema")}: rode sem \`--no-classify\`.`
+          : ""),
+      deletedFile: (file, removedOn, rules) => `${file} removido em ${removedOn}: ${plural(rules, "regra", "regras")}`,
+      method: (windowDays, minThreads) =>
+        `Para cada regra, a fatia do tema entre as threads classificadas nos ${windowDays} dias antes e depois da data em que ela entrou. ` +
+        `As duas janelas têm o mesmo tamanho e ficam dentro do período do scan. Só aparecem regras com pelo menos ${minThreads} threads classificadas em cada janela. ` +
+        "A diferença não prova que a regra causou a mudança.",
+      notEnoughData: (minThreads) =>
+        `Nenhuma regra com dados suficientes: cada janela precisa de pelo menos ${minThreads} threads classificadas. Aumente o período com \`--since\`.`,
+      effect: (rule) =>
+        `A regra "${rule.text}" entrou em ${rule.addedOn} (${rule.file}, ${rule.sha}${rule.removedOn ? `, removida em ${rule.removedOn}` : ""}); ` +
+        `o tema ${rule.theme} passou de ${rule.before.share} (${rule.before.themeThreads} de ${rule.before.threads} threads) ` +
+        `para ${rule.after.share} (${rule.after.themeThreads} de ${rule.after.threads}), em ${rule.windowDays} dias antes e depois.`,
+      more: (count) => `e mais ${count} (veja \`--json\`).`,
+      leftOut: (rules) =>
+        `${rules} ${rules === 1 ? "regra ligada a tema ficou" : "regras ligadas a temas ficaram"} de fora por falta de threads nas janelas (lista completa em \`--json\`).`,
+    },
+    preflight: {
+      noRuns:
+        "Preflight: nenhuma execução do `apontiq preflight` registrada para este repositório; rode-o antes de abrir os PRs para medir aqui se os temas previstos ainda caem no review.",
+      noMatch: (runs) =>
+        `${runs} execuções registradas, mas nenhum PR mergeado da janela passou por preflight (o casamento é pela branch de origem ou por um commit do PR, com a execução antes do merge).`,
+      matched: (matched, merged, links) => `${matched} de ${plural(merged, "PR mergeado", "PRs mergeados")} passaram por preflight: ${links}.`,
+      noClassification: "Sem classificação: rode sem `--no-classify` para comparar os temas previstos com os recebidos.",
+      hits: (hits, predicted, share) => `**Previstos que caíram:** ${hits} de ${predicted} temas previstos (${share}) apareceram no review mesmo assim.`,
+      perTheme: "Por tema previsto: em quantos PRs ele ainda apareceu nos caminhos previstos, com preflight e sem.",
+      withPreflight: "Com preflight",
+      baseline: "Sem preflight (linha de base)",
+      sample: (appeared, prs, share) => `${appeared} de ${plural(prs, "PR", "PRs")} (${share})`,
+      notEnoughData: "poucos dados",
+      baselineNote: (minSample) =>
+        "Linha de base: PRs sem preflight com threads classificadas nos mesmos caminhos. O scan não lê os arquivos dos PRs, então quem tocou o caminho sem receber thread fica de fora. " +
+        `Com menos de ${minSample} PRs de algum lado, a diferença ainda não diz nada.`,
+      fewMatched: (matched) => `Ainda são poucos PRs com preflight (${matched}) para concluir algo.`,
     },
   },
 };

@@ -71,7 +71,7 @@ function historyThreads(since: Date, prs: readonly PullRequest[], classification
 /** Active Regras do time with the theme the scan cached; never classifies, so it stays offline and fast. */
 async function cachedTeamRules(options: PreflightOptions, deps: PreflightDeps): Promise<ClassifiedTeamRule[]> {
   try {
-    const loaded = await loadTeamRules({ repo: options.repo, cwd: deps.cwd }, { git: deps.git, classifier: null, cache: deps.cache, log: () => {} });
+    const loaded = await loadTeamRules({ repo: options.repo, cwd: deps.cwd }, { git: deps.git, classifier: null, cache: deps.cache, log: () => {}, language: "pt-BR" });
     return loaded.available ? loaded.rules.filter((rule) => rule.removedAt === null) : [];
   } catch {
     return [];

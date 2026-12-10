@@ -1,59 +1,44 @@
 import type { PreflightMeasure, ThemeSample } from "../domain/preflight-measure.ts";
-import { percent, plural } from "./markdown.ts";
-
-const MAX_PR_LINKS = 15;
-
-function sample(value: ThemeSample): string {
-  return `${value.appeared} de ${plural(value.prs, "PR", "PRs")} (${percent(value.appeared, value.prs)})`;
-}
+import { messagesFor, type Language } from "../i18n/language.ts";
+import { percent, prLinks } from "./markdown.ts";
 
 /** The "Preflight" section of the diagnóstico; a single line while the repository has no run. */
-export function renderPreflight(measure: PreflightMeasure, counts: { threads: number; classified: number }): string {
-  if (measure.runs === 0) {
-    return "_Preflight: nenhuma execução do `apontiq preflight` registrada para este repositório; rode-o antes de abrir os PRs para medir aqui se os temas previstos ainda caem no review._\n";
-  }
+export function renderPreflight(measure: PreflightMeasure, counts: { threads: number; classified: number }, language: Language): string {
+  const report = messagesFor(language).report;
+  const { preflight: t } = report;
+  const sample = (value: ThemeSample) => t.sample(value.appeared, value.prs, percent(value.appeared, value.prs, language));
+  if (measure.runs === 0) return `_${t.noRuns}_\n`;
 
   const out: string[] = ["## Preflight", ""];
   const { withPreflight } = measure;
   if (withPreflight.length === 0) {
-    out.push(
-      `${measure.runs} execuções registradas, mas nenhum PR mergeado da janela passou por preflight (o casamento é pela branch de origem ou por um commit do PR, com a execução antes do merge).`,
-      "",
-    );
+    out.push(t.noMatch(measure.runs), "");
     return out.join("\n");
   }
 
-  const links = withPreflight.slice(0, MAX_PR_LINKS).map((pr) => `[#${pr.number}](${pr.url})`).join(", ");
-  const more = withPreflight.length > MAX_PR_LINKS ? ` e mais ${withPreflight.length - MAX_PR_LINKS}` : "";
-  out.push(`${withPreflight.length} de ${plural(measure.pullRequests, "PR mergeado", "PRs mergeados")} passaram por preflight: ${links}${more}.`, "");
+  out.push(t.matched(withPreflight.length, measure.pullRequests, prLinks(withPreflight, report)), "");
 
   if (counts.threads > 0 && counts.classified === 0) {
-    out.push("_Sem classificação: rode sem `--no-classify` para comparar os temas previstos com os recebidos._", "");
+    out.push(`_${t.noClassification}_`, "");
     return out.join("\n");
   }
 
-  out.push(
-    `**Previstos que caíram:** ${measure.hits} de ${measure.predicted} temas previstos (${percent(measure.hits, measure.predicted)}) apareceram no review mesmo assim.`,
-    "",
-  );
+  out.push(t.hits(measure.hits, measure.predicted, percent(measure.hits, measure.predicted, language)), "");
 
   if (measure.themes.length > 0) {
-    out.push("Por tema previsto: em quantos PRs ele ainda apareceu nos caminhos previstos, com preflight e sem.", "");
-    out.push("| Tema | Caminhos | Com preflight | Sem preflight (linha de base) | |", "|---|---|---|---|---|");
+    out.push(t.perTheme, "");
+    out.push(`| ${report.label.theme} | ${report.label.paths} | ${t.withPreflight} | ${t.baseline} | |`, "|---|---|---|---|---|");
     for (const theme of measure.themes) {
       const prefixes = theme.prefixes.map((prefix) => `\`${prefix}\``).join(", ");
-      const note = theme.enoughData ? "" : "poucos dados";
+      const note = theme.enoughData ? "" : t.notEnoughData;
       out.push(`| ${theme.theme} | ${prefixes} | ${sample(theme.withPreflight)} | ${sample(theme.baseline)} | ${note} |`);
     }
     out.push("");
-    out.push(
-      `_Linha de base: PRs sem preflight com threads classificadas nos mesmos caminhos. O scan não lê os arquivos dos PRs, então quem tocou o caminho sem receber thread fica de fora. Com menos de ${measure.minSample} PRs de algum lado, a diferença ainda não diz nada._`,
-      "",
-    );
+    out.push(`_${t.baselineNote(measure.minSample)}_`, "");
   }
 
   if (withPreflight.length < measure.minSample) {
-    out.push(`_Ainda são poucos PRs com preflight (${withPreflight.length}) para concluir algo._`, "");
+    out.push(`_${t.fewMatched(withPreflight.length)}_`, "");
   }
   return out.join("\n");
 }

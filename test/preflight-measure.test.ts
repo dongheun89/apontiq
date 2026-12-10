@@ -106,7 +106,7 @@ describe("measurePreflight", () => {
       run({ branch: "feature-1" }),
       run({ branch: "feature-2" }),
     ]);
-    const markdown = renderPreflight(measure, { threads: 2, classified: 2 });
+    const markdown = renderPreflight(measure, { threads: 2, classified: 2 }, "pt-BR");
     assert.match(markdown, /^## Preflight/);
     assert.match(markdown, /2 de 3 PRs mergeados passaram por preflight: \[#1\]\(https:\/\/github.com\/acme\/api\/pull\/1\), \[#2\]/);
     assert.match(markdown, /1 de 2 temas previstos \(50%\) apareceram no review mesmo assim/);
@@ -116,17 +116,17 @@ describe("measurePreflight", () => {
 
   it("renders a single line without runs and a clear note without matched PRs", () => {
     const prs = [pullRequest(1, [])];
-    assert.equal(renderPreflight(measurePreflight(prs, [], []), { threads: 1, classified: 1 }).trim().split("\n").length, 1);
-    assert.match(renderPreflight(measurePreflight(prs, [], []), { threads: 1, classified: 1 }), /nenhuma execução do `apontiq preflight` registrada/);
-    assert.match(renderPreflight(measurePreflight(prs, [], [run({ branch: "other" })]), { threads: 1, classified: 1 }), /nenhum PR mergeado da janela passou por preflight/);
-    assert.match(renderPreflight(measurePreflight(prs, [], [run()]), { threads: 1, classified: 0 }), /Sem classificação/);
-    assert.match(renderPreflight(measurePreflight(prs, [], [run()]), { threads: 0, classified: 0 }), /0 de 1 temas previstos/);
+    assert.equal(renderPreflight(measurePreflight(prs, [], []), { threads: 1, classified: 1 }, "pt-BR").trim().split("\n").length, 1);
+    assert.match(renderPreflight(measurePreflight(prs, [], []), { threads: 1, classified: 1 }, "pt-BR"), /nenhuma execução do `apontiq preflight` registrada/);
+    assert.match(renderPreflight(measurePreflight(prs, [], [run({ branch: "other" })]), { threads: 1, classified: 1 }, "pt-BR"), /nenhum PR mergeado da janela passou por preflight/);
+    assert.match(renderPreflight(measurePreflight(prs, [], [run()]), { threads: 1, classified: 0 }, "pt-BR"), /Sem classificação/);
+    assert.match(renderPreflight(measurePreflight(prs, [], [run()]), { threads: 0, classified: 0 }, "pt-BR"), /0 de 1 temas previstos/);
   });
 
   it("closes the scan markdown, also when nothing is classified", () => {
     const prs = [pullRequest(1, [thread([comment("bruno", "Falta validar o tenant aqui.")])])];
     const report = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs, rows: toRows(prs, new Map()), classifiers: [], preflightRuns: [run()] });
-    const markdown = renderMarkdown(report);
+    const markdown = renderMarkdown(report, "pt-BR");
     assert.match(markdown, /## Fechamento[\s\S]*Sem classificação[\s\S]*## Preflight/);
   });
 

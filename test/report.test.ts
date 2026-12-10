@@ -93,7 +93,7 @@ describe("buildReport + renderMarkdown", () => {
   });
 
   it("renders the sections in pt-BR", () => {
-    const markdown = renderMarkdown(report);
+    const markdown = renderMarkdown(report, "pt-BR");
     assert.match(markdown, /^# Diagnóstico de review: acme\/api/);
     assert.match(markdown, /PRs mergeados criados de 06\/06\/2026 a 06\/12\/2026/);
     assert.match(markdown, /\| Classificadas \| 3, com claude-code:sonnet \|/);
@@ -106,7 +106,7 @@ describe("buildReport + renderMarkdown", () => {
 
   it("stops after closure when nothing is classified", () => {
     const bare = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs, rows: toRows(prs, new Map()), classifiers: [] });
-    const markdown = renderMarkdown(bare);
+    const markdown = renderMarkdown(bare, "pt-BR");
     assert.match(markdown, /Sem classificação/);
     assert.doesNotMatch(markdown, /## Temas/);
   });
@@ -114,7 +114,7 @@ describe("buildReport + renderMarkdown", () => {
   it("says the window has no review threads instead of blaming --no-classify", () => {
     const quiet = [pullRequest(9, [])];
     const empty = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs: quiet, rows: toRows(quiet, new Map()), classifiers: [] });
-    const markdown = renderMarkdown(empty);
+    const markdown = renderMarkdown(empty, "pt-BR");
     assert.match(markdown, /Nenhuma thread de review/);
     assert.doesNotMatch(markdown, /--no-classify/);
   });
@@ -158,7 +158,7 @@ describe("renderMarkdown: Regras do time", () => {
         deletedFiles: [],
         unclassifiedInWindow: 0,
       },
-    });
+    }, "pt-BR");
     const section = markdown.slice(markdown.indexOf("## Regras do time"));
     assert.ok(markdown.indexOf("## Regras do time") > markdown.indexOf("## Fechamento"));
     assert.match(section, /3 regras \(1 removida depois\), 2 ligadas a um tema/);
@@ -180,27 +180,27 @@ describe("renderMarkdown: Regras do time", () => {
         deletedFiles: [{ file: "AGENTS.md", removedAt: "2026-09-30T00:00:00.000Z", rules: 2 }],
         unclassifiedInWindow: 0,
       },
-    });
+    }, "pt-BR");
     assert.match(markdown, /- AGENTS\.md removido em 30\/09\/2026: 2 regras/);
     assert.doesNotMatch(markdown, /sem tema/);
   });
 
   it("says when no rule has enough data", () => {
-    const markdown = renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [rule({ effect: { ...enough, enoughData: false } })], deletedFiles: [], unclassifiedInWindow: 0 } });
+    const markdown = renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [rule({ effect: { ...enough, enoughData: false } })], deletedFiles: [], unclassifiedInWindow: 0 } }, "pt-BR");
     assert.match(markdown, /Nenhuma regra com dados suficientes: cada janela precisa de pelo menos 20 threads classificadas/);
   });
 
   it("explains when the history is not available or has no rules", () => {
-    assert.match(renderMarkdown({ ...base, teamRules: { available: false, reason: "rode o scan dentro de um clone local de acme/api." } }), /## Regras do time\n\n_rode o scan dentro de um clone local de acme\/api\._/);
-    assert.match(renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [], deletedFiles: [], unclassifiedInWindow: 0 } }), /Nenhuma regra encontrada no histórico/);
-    assert.doesNotMatch(renderMarkdown(base), /Regras do time/);
+    assert.match(renderMarkdown({ ...base, teamRules: { available: false, reason: "no-local-clone", repo: "acme/api" } }, "pt-BR"), /## Regras do time\n\n_As Regras do time vêm do histórico git [^\n]*: rode o scan dentro de um clone local de acme\/api\._/);
+    assert.match(renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [], deletedFiles: [], unclassifiedInWindow: 0 } }, "pt-BR"), /Nenhuma regra encontrada no histórico/);
+    assert.doesNotMatch(renderMarkdown(base, "pt-BR"), /Regras do time/);
   });
 });
 
 describe("percent", () => {
   it("uses one decimal below 10% and a pt-BR comma", () => {
-    assert.equal(percent(1, 30), "3,3%");
-    assert.equal(percent(1, 3), "33%");
-    assert.equal(percent(0, 0), "—");
+    assert.equal(percent(1, 30, "pt-BR"), "3,3%");
+    assert.equal(percent(1, 3, "pt-BR"), "33%");
+    assert.equal(percent(0, 0, "pt-BR"), "—");
   });
 });

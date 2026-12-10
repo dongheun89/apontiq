@@ -1,6 +1,7 @@
 import { LINE_BREAKS } from "../domain/comment-text.ts";
 import type { PathRule, PredictedTheme, PreflightBrief } from "../domain/preflight.ts";
-import { percent, plural } from "./markdown.ts";
+import { plural } from "../i18n/plural.ts";
+import { percent } from "./markdown.ts";
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" });
@@ -21,7 +22,7 @@ function quote(text: string): string[] {
 function prediction(item: PredictedTheme, index: number): string[] {
   const out = [`## ${index + 1}. \`${item.theme}\` em \`${item.prefix}\`${item.grave ? " (tema grave)" : ""}`, ""];
   out.push(
-    `- **Probabilidade histórica:** ${percent(item.threads, item.prefixThreads)} das threads em \`${item.prefix}\` (${item.threads} de ${item.prefixThreads}), ${times(item.lift)} a média do repositório.`,
+    `- **Probabilidade histórica:** ${percent(item.threads, item.prefixThreads, "pt-BR")} das threads em \`${item.prefix}\` (${item.threads} de ${item.prefixThreads}), ${times(item.lift)} a média do repositório.`,
     `- **O que verificar:** ${item.description}.`,
     `- **Arquivos do diff:** ${code(item.files)}`,
   );

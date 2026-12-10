@@ -1,7 +1,7 @@
 import { activeInWindow, EFFECT_MIN_THREADS, EFFECT_WINDOW_DAYS, ruleEffect, type ClassifiedTeamRule, type DatedTheme, type RuleEffect } from "../domain/team-rules.ts";
 import { OTHER_THEME } from "../domain/taxonomy.ts";
 import type { Classification, PullRequest } from "../domain/types.ts";
-import type { LoadedTeamRules } from "../rules/load-team-rules.ts";
+import type { LoadedTeamRules, TeamRulesUnavailable } from "../rules/load-team-rules.ts";
 
 export interface TeamRuleReport extends ClassifiedTeamRule {
   /** null when the rule has no taxonomy theme to measure. */
@@ -16,7 +16,7 @@ export interface DeletedRulesFile {
 }
 
 export type TeamRulesSection =
-  | { available: false; reason: string }
+  | TeamRulesUnavailable
   | {
       available: true;
       windowDays: number;

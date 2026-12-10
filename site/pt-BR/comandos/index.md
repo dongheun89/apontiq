@@ -48,4 +48,4 @@ $ APONTIQ_LANG=en apontiq scan --bogus
 apontiq: Unknown option: --bogus. See apontiq scan --help.
 ```
 
-Por enquanto, seguem o idioma o help geral, o `--help` de cada comando e os erros de leitura dos argumentos: comando ou opção desconhecidos, opção sem valor ou com valor que ela não recebe e argumento inesperado. A validação dos valores (como `--max-prs 0` ou `--since ontem`) e o resto da saída continuam em pt-BR. Os identificadores são os mesmos nos dois idiomas: os estados e os slugs de tema no `--json`, o commit status `apontiq/fechamento` e as chaves e valores do `.apontiq.json`.
+Por enquanto, seguem o idioma o help geral, o `--help` de cada comando, os erros de leitura dos argumentos (comando ou opção desconhecidos, opção sem valor ou com valor que ela não recebe e argumento inesperado) e as linhas de progresso e o relatório do `scan`. A validação dos valores (como `--max-prs 0` ou `--since ontem`), o progresso do classificador e o resto da saída continuam em pt-BR. Os identificadores são os mesmos nos dois idiomas: os estados e os slugs de tema no `--json`, o commit status `apontiq/fechamento` e as chaves e valores do `.apontiq.json`.

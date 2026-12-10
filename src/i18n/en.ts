@@ -1,3 +1,6 @@
+import type { Closure, ReviewerKind } from "../domain/types.ts";
+import { plural } from "./plural.ts";
+
 /**
  * English messages. Their shape is the type of every table (`Messages`), so a
  * key missing from or extra in another language is a type error (ADR-0011).
@@ -209,6 +212,153 @@ file, whether it was created, updated, skipped or left unchanged.
 `,
     },
   },
+  scan: {
+    fetching: (repo: string, since: string) => `Fetching merged PRs of ${repo} created since ${since}…`,
+    cachedInWindow: (prs: number) =>
+      `${plural(prs, "PR", "PRs")} of the window ${prs === 1 ? "is" : "are"} already in the cache; the scan only fetches what changed or is missing.`,
+    readSinceLastScan: (prs: number) => `${plural(prs, "PR", "PRs")} read (merged or updated since the last scan)`,
+    readBack: (prs: number, oldest: string) => `${plural(prs, "PR", "PRs")} read (oldest: ${oldest})`,
+    /** `inWindow` is null when the rules are read without a scan window. */
+    teamRulesFound: (found: number, repo: string, inWindow: number | null) =>
+      `Team rules: ${found} found in the history of ${repo}${inWindow === null ? "" : `, ${inWindow} in force in the scan window`}.`,
+    reportWritten: (file: string) => `Report written to ${file}`,
+  },
+  report: {
+    closureLabel: {
+      corrigido: "Fixed",
+      recusado: "Refused",
+      resolvido_sem_registro: "Resolved without a record",
+      alterado_sem_registro: "Changed without a record",
+      ignorado: "Ignored",
+    } satisfies Record<Closure, string>,
+    kindLabel: { bot: "Bot", peer: "Peer", self: "PR author (self-review)" } satisfies Record<ReviewerKind, string>,
+    label: {
+      prs: "PRs",
+      threads: "Threads",
+      classified: "Classified",
+      total: "Total",
+      reviewer: "Reviewer",
+      findings: "Findings",
+      theme: "Theme",
+      ignoredThreads: "Ignored",
+      path: "Path",
+      pathThreads: "Threads on the path",
+      pathShare: "% on the path",
+      lift: "Lift",
+      paths: "Paths",
+    },
+    andMore: (count: number) => ` and ${count} more`,
+    summary: {
+      title: (repo: string) => `Review diagnosis: ${repo}`,
+      window: (since: string, until: string) => `Merged PRs created from ${since} to ${until}.`,
+      prs: (prs: number, withThreads: number) => `${prs} (${withThreads} with review threads)`,
+      classified: (classified: number, classifiers: readonly string[]) =>
+        classifiers.length > 0 ? `${classified}, with ${classifiers.join(", ")}` : String(classified),
+      truncated: (prs: number) =>
+        `${plural(prs, "PR had", "PRs had")} more threads, comments or commits than the scan reads ` +
+        "(100 threads, 20 comments per thread and the last 100 commits per PR): the numbers of those PRs may be incomplete. " +
+        "For a single PR, `apontiq status` reads everything.",
+    },
+    closure: {
+      heading: "Closure",
+      intro: "State of each finding at merge. **Ignored**: no reply with a decision, thread not resolved and code untouched.",
+      unclassified: (threads: number) =>
+        `${plural(threads, "thread", "threads")} without a classification: where a reply has no SHA, the state comes only from the resolved/outdated flags.`,
+      noThreads: "No review threads in this window's PRs: there are no themes to show. Widen `--since` or `--max-prs`.",
+    },
+    graveIgnored: {
+      summary: (ignored: number, grave: number, share: string) => `**Ignored severe findings:** ${ignored} of ${grave} (${share})`,
+      inPrs: (prs: number, links: string) => `, in ${plural(prs, "PR", "PRs")}: ${links}.`,
+    },
+    scorecard: {
+      heading: "Reviewer scorecard",
+      intro:
+        "How much each reviewer is listened to. Each bot gets a row, by login; people are grouped into two rows, peers and the PR author, without names. " +
+        "Replies from bots, the reviewer itself or another one, count as nobody's answer, so a bot's shares can differ from the Bot row of the Closure table.",
+      legend:
+        "**Resolved, line changed**: thread resolved with the line already changed, a likely fix. **Resolved, unchanged**: resolved with the line intact, a likely dismissal. " +
+        "**Changed the code** adds up fixed, resolved with the line changed and changed without a record: it is a signal, not proof, because the line may have changed for another reason.",
+      legendGrave:
+        "**Severe theme**: share of the classified findings that fell in a severe theme. **Severe ignored**: share of the severe ones that reached the merge without a decision.",
+      groupLabel: { bot: "Bot", peer: "Peers", self: "PR author (self-review)" } satisfies Record<ReviewerKind, string>,
+      resolvedChangedLine: "Resolved, line changed",
+      resolvedUnchanged: "Resolved, unchanged",
+      changedCode: "Changed the code",
+      graveTheme: "Severe theme",
+      graveIgnored: "Severe ignored",
+      graveNote: "The severe theme share and the severe ignored share depend on the classifier.",
+    },
+    themes: {
+      noClassification: "No classification: run without `--no-classify` to see the themes and the predicted review by path.",
+      heading: "Themes",
+      grave: (theme: string) => `${theme} (severe)`,
+      newLabels: (labels: string) => `Suggested new labels: ${labels}.`,
+    },
+    priors: {
+      heading: "Predicted review by path",
+      none: "No path with enough volume: it takes at least 10 threads on the path and 3 of the same theme.",
+      intro: "Themes that show up at least 2× more on a path than in the whole repository.",
+    },
+    teamRules: {
+      heading: "Team rules",
+      noLocalClone: (repo: string) =>
+        `The team rules come from the git history of CLAUDE.md, AGENTS.md and the skills: run the scan inside a local clone of ${repo}.`,
+      historyUnreadable: (root: string, error: string) => `Could not read the git history of the rules in ${root}: ${error}`,
+      none: "No rule found in the history of CLAUDE.md, AGENTS.md or the skills (`.claude/skills/**/SKILL.md`).",
+      summary: (rules: number, removed: number, withTheme: number, withoutTheme: number) =>
+        `Rules added to CLAUDE.md, AGENTS.md and the skills, read from the git history: ${plural(rules, "rule", "rules")}` +
+        `${removed > 0 ? ` (${removed} removed later)` : ""}, ${withTheme} tied to a theme.` +
+        (withoutTheme > 0
+          ? ` ${plural(withoutTheme, "rule in force in the window has no theme", "rules in force in the window have no theme")}: run without \`--no-classify\`.`
+          : ""),
+      deletedFile: (file: string, removedOn: string, rules: number) => `${file} removed on ${removedOn}: ${plural(rules, "rule", "rules")}`,
+      method: (windowDays: number, minThreads: number) =>
+        `For each rule, the theme's share of the classified threads in the ${windowDays} days before and after the date it came in. ` +
+        `Both windows have the same length and stay within the scan period. Only rules with at least ${minThreads} classified threads in each window show up. ` +
+        "The difference does not prove that the rule caused the change.",
+      notEnoughData: (minThreads: number) =>
+        `No rule has enough data: each window needs at least ${minThreads} classified threads. Widen the period with \`--since\`.`,
+      effect: (rule: RuleEffectLine) =>
+        `The rule "${rule.text}" came in on ${rule.addedOn} (${rule.file}, ${rule.sha}${rule.removedOn ? `, removed on ${rule.removedOn}` : ""}); ` +
+        `the theme ${rule.theme} went from ${rule.before.share} (${rule.before.themeThreads} of ${rule.before.threads} threads) ` +
+        `to ${rule.after.share} (${rule.after.themeThreads} of ${rule.after.threads}), over ${rule.windowDays} days before and after.`,
+      more: (count: number) => `and ${count} more (see \`--json\`).`,
+      leftOut: (rules: number) =>
+        `${rules === 1 ? "1 rule tied to a theme was" : `${rules} rules tied to themes were`} left out for lack of threads in the windows (full list in \`--json\`).`,
+    },
+    preflight: {
+      noRuns:
+        "Preflight: no `apontiq preflight` run recorded for this repository; run it before opening PRs to measure here whether the predicted themes still come up in review.",
+      noMatch: (runs: number) =>
+        `${plural(runs, "run recorded", "runs recorded")}, but no merged PR in the window went through preflight (the match is by the source branch or by a commit of the PR, with the run before the merge).`,
+      matched: (matched: number, merged: number, links: string) => `${matched} of ${plural(merged, "merged PR", "merged PRs")} went through preflight: ${links}.`,
+      noClassification: "No classification: run without `--no-classify` to compare the predicted themes with the ones received.",
+      hits: (hits: number, predicted: number, share: string) =>
+        `**Predicted themes that came up:** ${hits} of ${predicted} predicted themes (${share}) showed up in review anyway.`,
+      perTheme: "Per predicted theme: in how many PRs it still showed up on the predicted paths, with preflight and without.",
+      withPreflight: "With preflight",
+      baseline: "Without preflight (baseline)",
+      sample: (appeared: number, prs: number, share: string) => `${appeared} of ${plural(prs, "PR", "PRs")} (${share})`,
+      notEnoughData: "not enough data",
+      baselineNote: (minSample: number) =>
+        "Baseline: PRs without preflight with classified threads on the same paths. The scan does not read the PRs' files, so a PR that touched the path without getting a thread is left out. " +
+        `With fewer than ${minSample} PRs on either side, the difference says nothing yet.`,
+      fewMatched: (matched: number) => `Still too few PRs with preflight (${matched}) to conclude anything.`,
+    },
+  },
 };
+
+/** A rule of the team rules section, its dates and shares already formatted. */
+export interface RuleEffectLine {
+  text: string;
+  addedOn: string;
+  removedOn: string | null;
+  file: string;
+  sha: string;
+  theme: string;
+  windowDays: number;
+  before: { share: string; themeThreads: number; threads: number };
+  after: { share: string; themeThreads: number; threads: number };
+}
 
 export type Messages = typeof en;

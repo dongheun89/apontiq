@@ -423,7 +423,7 @@ new file mode 100644
     try {
       const git = fakeGit("git@github.com:Acme/api.git\n");
       const ruleClassifier = fakeRuleClassifier();
-      const deps = { graphql, classifier, cache: createCache(dir), log: () => {}, rules: { git, cwd: "/work/api/src", classifier: ruleClassifier } };
+      const deps = { graphql, classifier, cache: createCache(dir), log: () => {}, language: "pt-BR" as const, rules: { git, cwd: "/work/api/src", classifier: ruleClassifier } };
       const report = await runScan(options, deps);
 
       assert.ok(git.calls.some((call) => call.args.includes("log") && call.cwd === "/work/api"), "git log runs at the repository root");
@@ -468,9 +468,8 @@ new file mode 100644
         throw new Error("fatal: not a git repository");
       };
       for (const git of [otherClone, outside]) {
-        const report = await runScan(options, { graphql, classifier, cache: createCache(dir), log: () => {}, rules: { git, cwd: "/tmp", classifier: fakeRuleClassifier() } });
-        assert.equal(report.teamRules?.available, false);
-        assert.match(report.teamRules?.available === false ? report.teamRules.reason : "", /clone local de acme\/api/);
+        const report = await runScan(options, { graphql, classifier, cache: createCache(dir), log: () => {}, language: "pt-BR", rules: { git, cwd: "/tmp", classifier: fakeRuleClassifier() } });
+        assert.deepEqual(report.teamRules, { available: false, reason: "no-local-clone", repo: "acme/api" });
         assert.equal(report.classified, 40, "the rest of the scan goes on");
       }
       assert.ok(!otherClone.calls.some((call) => call.args.includes("log")));
@@ -483,7 +482,7 @@ new file mode 100644
     const dir = await mkdtemp(join(tmpdir(), "apontiq-rules-"));
     try {
       const ruleClassifier = fakeRuleClassifier();
-      const report = await runScan(options, { graphql, classifier, cache: createCache(dir), log: () => {}, rules: { git: fakeGit("git@github.com:acme/api.git", ""), cwd: "/work/api", classifier: ruleClassifier } });
+      const report = await runScan(options, { graphql, classifier, cache: createCache(dir), log: () => {}, language: "pt-BR", rules: { git: fakeGit("git@github.com:acme/api.git", ""), cwd: "/work/api", classifier: ruleClassifier } });
       assert.deepEqual(report.teamRules?.available && report.teamRules.rules, []);
       assert.deepEqual(ruleClassifier.calls, []);
     } finally {
@@ -527,7 +526,7 @@ diff --git a/AGENTS.md b/AGENTS.md
       const lines: string[] = [];
       const fake = fakeGit("git@github.com:acme/api.git", history);
       const narrow = { ...options, since: new Date("2026-01-01T00:00:00Z"), until: new Date("2026-02-01T00:00:00Z") };
-      const report = await runScan(narrow, { graphql, classifier, cache: createCache(dir), log: (line) => lines.push(line), rules: { git: fake, cwd: "/work/api", classifier: ruleClassifier } });
+      const report = await runScan(narrow, { graphql, classifier, cache: createCache(dir), log: (line) => lines.push(line), language: "pt-BR", rules: { git: fake, cwd: "/work/api", classifier: ruleClassifier } });
 
       assert.deepEqual(ruleClassifier.calls.flat().sort(), ["Regra antiga que continua em vigor hoje.", "Regra que sai depois do começo da janela."]);
       assert.ok(lines.includes("  Regras: 2/2"), lines.join("\n"));

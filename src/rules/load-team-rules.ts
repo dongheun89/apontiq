@@ -4,17 +4,22 @@ import { activeInWindow, extractRules, RULE_LOG_ARGS, type ClassifiedTeamRule } 
 import type { RepoRef } from "../domain/types.ts";
 import { repoRoot, type Git } from "../git.ts";
 import { formatRepo, parseGitHubRemote } from "../github/repo.ts";
+import { messagesFor, type Language } from "../i18n/language.ts";
 import type { Cache } from "../store/cache.ts";
 
-export type LoadedTeamRules =
-  | { available: false; reason: string }
-  | { available: true; rules: ClassifiedTeamRule[] };
+/** Why the history could not be read: a code, because it goes into the scan's `--json`, the same in every language (ADR-0011). */
+export type TeamRulesUnavailable =
+  | { available: false; reason: "no-local-clone"; repo: string }
+  | { available: false; reason: "git-history-unreadable"; root: string; error: string };
+
+export type LoadedTeamRules = TeamRulesUnavailable | { available: true; rules: ClassifiedTeamRule[] };
 
 export interface LoadTeamRulesDeps {
   git: Git;
   classifier: RuleClassifier | null;
   cache: Pick<Cache, "loadRuleClassifications" | "saveRuleClassifications">;
   log: (line: string) => void;
+  language: Language;
 }
 
 function sameRepo(a: RepoRef, b: RepoRef): boolean {
@@ -41,25 +46,20 @@ async function localClone(git: Git, cwd: string): Promise<{ root: string; origin
 export async function loadTeamRules(options: { repo: RepoRef; cwd: string; reclassify?: boolean; window?: { since: Date; until: Date } }, deps: LoadTeamRulesDeps): Promise<LoadedTeamRules> {
   const slug = formatRepo(options.repo);
   const clone = await localClone(deps.git, options.cwd);
-  if (!clone || !sameRepo(clone.origin, options.repo)) {
-    return {
-      available: false,
-      reason: `As Regras do time vêm do histórico git do CLAUDE.md, do AGENTS.md e das skills: rode o scan dentro de um clone local de ${slug}.`,
-    };
-  }
+  if (!clone || !sameRepo(clone.origin, options.repo)) return { available: false, reason: "no-local-clone", repo: slug };
 
   let log: string;
   try {
     log = await deps.git([...RULE_LOG_ARGS], clone.root);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { available: false, reason: `Não consegui ler o histórico git das regras em ${clone.root}: ${message.split("\n")[0]}` };
+    return { available: false, reason: "git-history-unreadable", root: clone.root, error: message.split("\n")[0] ?? "" };
   }
 
   const rules = extractRules(log);
   const { window } = options;
-  const inWindow = window ? rules.filter((rule) => activeInWindow(rule, window.since, window.until)).length : rules.length;
-  deps.log(`Regras do time: ${rules.length} encontradas no histórico de ${slug}${window ? `, ${inWindow} em vigor na janela do scan` : ""}.`);
+  const inWindow = window ? rules.filter((rule) => activeInWindow(rule, window.since, window.until)).length : null;
+  deps.log(messagesFor(deps.language).scan.teamRulesFound(rules.length, slug, inWindow));
   return {
     available: true,
     rules: await classifyRulesWithCache(rules, { classifier: deps.classifier, cache: deps.cache, reclassify: options.reclassify ?? false,

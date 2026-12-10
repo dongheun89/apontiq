@@ -34,7 +34,7 @@ Estado de cada achado no merge. **Ignorado**: nenhuma resposta com decisão, thr
 …
 ```
 
-Depois do fechamento vêm os achados graves ignorados, o Placar dos revisores, os temas, o review previsto por caminho, as Regras do time e a medição do preflight (veja [O que o relatório mostra](#o-que-o-relatorio-mostra)).
+Depois do fechamento vêm os achados graves ignorados, o Placar dos revisores, os temas, o review previsto por caminho, as Regras do time e a medição do preflight (veja [O que o relatório mostra](#o-que-o-relatorio-mostra)). O relatório e as linhas de progresso seguem o [idioma](/pt-BR/comandos/#idioma) da CLI: pt-BR com locale `pt*`, inglês nos outros. O `--json` é o mesmo nos dois idiomas.
 
 ## Opções
 
@@ -163,7 +163,7 @@ Lista os temas que aparecem pelo menos 2× mais num diretório do que no reposit
 
 ## Regras do time
 
-A seção mostra as regras que o time escreveu para os agentes e se o tema delas caiu no review depois. Vem depois do review previsto, e só aparece completa quando o scan roda dentro de um clone local do repositório analisado (o remote `origin` precisa ser o mesmo do `--repo`). Fora do clone, a seção diz que precisa dele, e o resto do relatório sai igual.
+A seção mostra as regras que o time escreveu para os agentes e se o tema delas caiu no review depois. Vem depois do review previsto, e só aparece completa quando o scan roda dentro de um clone local do repositório analisado (o remote `origin` precisa ser o mesmo do `--repo`). Fora do clone, a seção diz que precisa dele, e o resto do relatório sai igual. No `--json`, o `teamRules` fica `{ "available": false, "reason": "no-local-clone", "repo": "dono/nome" }`; quando o git não consegue ler o histórico, o `reason` é `git-history-unreadable`, com `root` e `error`.
 
 A mesma regra escrita em dois arquivos (AGENTS.md e CLAUDE.md) conta como duas regras, cada uma com a própria data de entrada e de remoção: apagá-la de um arquivo não a remove do outro. O histórico é lido com prefixos `a/` e `b/` fixos, então o `diff.noprefix` da configuração do dev não atrapalha.
 

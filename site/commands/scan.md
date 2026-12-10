@@ -14,27 +14,27 @@ apontiq scan --refresh                # ignores the cached PRs and reads the win
 ```
 
 ```
-# Diagnóstico de review: dono/nome
+# Review diagnosis: dono/nome
 
-PRs mergeados criados de 07/06/2026 a 07/12/2026.
+Merged PRs created from Jun 7, 2026 to Dec 7, 2026.
 
 | | |
 |---|---|
-| PRs | 80 (61 com threads de review) |
+| PRs | 80 (61 with review threads) |
 | Threads | 289 |
-| Classificadas | 289, com claude-code:haiku |
+| Classified | 289, with claude-code:haiku |
 
-## Fechamento
+## Closure
 
-Estado de cada achado no merge. **Ignorado**: nenhuma resposta com decisão, thread não resolvida e código intocado.
+State of each finding at merge. **Ignored**: no reply with a decision, thread not resolved and code untouched.
 
-| Revisor | Threads | Corrigido | Recusado | Resolvido sem registro | Alterado sem registro | Ignorado |
+| Reviewer | Threads | Fixed | Refused | Resolved without a record | Changed without a record | Ignored |
 |---|---|---|---|---|---|---|
-| Bot | 170 | 12% | 4,1% | 31% | 22% | 31% |
+| Bot | 170 | 12% | 4.1% | 31% | 22% | 31% |
 …
 ```
 
-After the closure come the ignored severe findings, the reviewer scorecard, the themes, the predicted review by path, the team rules and the preflight measurement (see [What the report shows](#what-the-report-shows)). The report is in Portuguese; the [output glossary](/commands/#output-glossary) translates its section names and states.
+After the closure come the ignored severe findings, the reviewer scorecard, the themes, the predicted review by path, the team rules and the preflight measurement (see [What the report shows](#what-the-report-shows)). The report and the progress lines follow the CLI [language](/commands/#language): English, or Brazilian Portuguese with a `pt*` locale. The `--json` is the same in both languages.
 
 ## Options
 
@@ -80,23 +80,23 @@ With Codex the next step is `codex login`. With `--classifier-auth api-key`, the
 apontiq scan --repo dono/nome --since 60d --no-classify
 ```
 
-The log is in Portuguese. Here the rate limit stops the scan after 340 PRs ("GitHub refused the request for the API rate limit. 340 PRs of dono/nome are already in the cache. The limit resets at 15:42. After that, run the same command again: the scan continues where it stopped."):
+Here the rate limit stops the scan after 340 PRs. The error message is still in Portuguese ("GitHub refused the request for the API rate limit. 340 PRs of dono/nome are already in the cache. The limit resets at 15:42. After that, run the same command again: the scan continues where it stopped."):
 
 ```
-Buscando PRs mergeados de dono/nome criados desde 2026-10-11…
-  20 PRs lidos (mais antigo: 2026-12-04)
+Fetching merged PRs of dono/nome created since 2026-10-11…
+  20 PRs read (oldest: 2026-12-04)
   …
-  340 PRs lidos (mais antigo: 2026-11-02)
+  340 PRs read (oldest: 2026-11-02)
 apontiq: O GitHub recusou a consulta por limite da API. 340 PRs de dono/nome já estão no cache. O limite volta às 15:42. Depois disso, rode o mesmo comando de novo: o scan continua de onde parou.
 ```
 
-The same command, after 15:42 ("340 PRs of the window are already in the cache; the scan only fetches what changed or is missing"):
+The same command, after 15:42:
 
 ```
-Buscando PRs mergeados de dono/nome criados desde 2026-10-11…
-  340 PRs da janela já estão no cache; o scan busca só o que mudou ou faltou.
-  3 PRs lidos (mergeados ou atualizados desde o último scan)
-  23 PRs lidos (mais antigo: 2026-10-30)
+Fetching merged PRs of dono/nome created since 2026-10-11…
+  340 PRs of the window are already in the cache; the scan only fetches what changed or is missing.
+  3 PRs read (merged or updated since the last scan)
+  23 PRs read (oldest: 2026-10-30)
   …
 ```
 
@@ -124,28 +124,28 @@ These are the themes of authorization/tenant, secrets or sensitive data, broken 
 
 ### Reviewer scorecard
 
-How much each reviewer is listened to, in your team's own history. Each bot gets a row, by login. People are grouped into two rows, peers (`Colegas`) and the PR author (`Autor do PR (self-review)`), and never named: the scorecard compares reviewers, it does not rate people. Rows are sorted by number of findings.
+How much each reviewer is listened to, in your team's own history. Each bot gets a row, by login. People are grouped into two rows, `Peers` and `PR author (self-review)`, and never named: the scorecard compares reviewers, it does not rate people. Rows are sorted by number of findings.
 
 ```
-## Placar dos revisores
+## Reviewer scorecard
 
-Quanto cada revisor é ouvido. Cada bot tem uma linha, pelo login; as pessoas ficam em dois grupos, colegas e autor do PR, sem nome. Respostas de bots, do próprio revisor ou de outro, não contam como resposta de ninguém, por isso as fatias de um bot podem diferir da linha Bot do Fechamento.
+How much each reviewer is listened to. Each bot gets a row, by login; people are grouped into two rows, peers and the PR author, without names. Replies from bots, the reviewer itself or another one, count as nobody's answer, so a bot's shares can differ from the Bot row of the Closure table.
 
-**Resolvido, linha alterada**: thread resolvida e com a linha já mudada, provável correção. **Resolvido, sem mudança**: resolvida com a linha intacta, provável dispensa. **Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro: é um sinal, não prova, porque a linha pode ter mudado por outro motivo. **Tema grave**: fatia dos achados classificados que caiu em tema grave. **Graves ignorados**: fatia dos graves que chegou ao merge sem decisão.
+**Resolved, line changed**: thread resolved with the line already changed, a likely fix. **Resolved, unchanged**: resolved with the line intact, a likely dismissal. **Changed the code** adds up fixed, resolved with the line changed and changed without a record: it is a signal, not proof, because the line may have changed for another reason. **Severe theme**: share of the classified findings that fell in a severe theme. **Severe ignored**: share of the severe ones that reached the merge without a decision.
 
-| Revisor | Achados | PRs | Corrigido | Recusado | Resolvido, linha alterada | Resolvido, sem mudança | Alterado sem registro | Ignorado | Mudou o código | Tema grave | Graves ignorados |
+| Reviewer | Findings | PRs | Fixed | Refused | Resolved, line changed | Resolved, unchanged | Changed without a record | Ignored | Changed the code | Severe theme | Severe ignored |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `coderabbitai[bot]` | 120 | 48 | 10% | 5% | 18% | 15% | 25% | 27% | 53% | 22% | 35% |
-| Colegas | 96 | 40 | 43% | 11% | 9,4% | 5,2% | 18% | 14% | 70% | 16% | 13% |
+| Peers | 96 | 40 | 43% | 11% | 9.4% | 5.2% | 18% | 14% | 70% | 16% | 13% |
 | `copilot-pull-request-reviewer[bot]` | 50 | 31 | 4% | 0% | 6% | 28% | 18% | 44% | 28% | 14% | 71% |
-| Autor do PR (self-review) | 23 | 15 | 26% | 4,3% | 8,7% | 4,3% | 39% | 17% | 74% | 13% | 33% |
+| PR author (self-review) | 23 | 15 | 26% | 4.3% | 8.7% | 4.3% | 39% | 17% | 74% | 13% | 33% |
 ```
 
-- **Findings and PRs.** `Achados` counts the threads the reviewer opened, and `PRs` the merged PRs where they opened at least one.
-- **Closure shares.** They add up to 100% per row: `Corrigido`, `Recusado`, the two halves of resolved without a record, `Alterado sem registro` and `Ignorado`. `Mudou o código` (changed the code) adds up fixed, resolved with the line changed and changed without a record. It is a signal, not proof: the line may have changed for another reason.
-- **Resolved, split in two.** `Resolvido, linha alterada` (resolved, line changed) is a resolved thread that is also outdated: a likely fix. `Resolvido, sem mudança` (resolved, unchanged) is a resolved thread whose line was left as it was: a likely dismissal. It is the strongest mechanical sign of a noisy bot. When a person replied, a cited commit and then the classifier's verdict decide first, so an `aceite` or `recusa` moves the thread to `Corrigido` or `Recusado`.
+- **Findings and PRs.** `Findings` counts the threads the reviewer opened, and `PRs` the merged PRs where they opened at least one.
+- **Closure shares.** They add up to 100% per row: `Fixed`, `Refused`, the two halves of resolved without a record, `Changed without a record` and `Ignored`. `Changed the code` adds up fixed, resolved with the line changed and changed without a record. It is a signal, not proof: the line may have changed for another reason.
+- **Resolved, split in two.** `Resolved, line changed` is a resolved thread that is also outdated: a likely fix. `Resolved, unchanged` is a resolved thread whose line was left as it was: a likely dismissal. It is the strongest mechanical sign of a noisy bot. When a person replied, a cited commit and then the classifier's verdict decide first, so an `aceite` or `recusa` moves the thread to `Fixed` or `Refused`.
 - **Bot replies do not count.** A reply written by a bot, the reviewer itself or another one, is nobody's answer: a thread that only bots replied to is decided by the resolved and outdated flags. The verdict the scorecard reads also leaves bots out: the classifier gives a second verdict, over people's replies alone, so a person's "I'll check" followed by a bot's "Fixed." is not a fix. That is why a bot's shares can differ from the `Bot` row of the closure table, which still reads bot replies through the verdict over every reply. A thread that both bots and people replied to, classified before this second verdict existed, is classified again once on the next run; with `--no-classify`, the flags decide it.
-- **With the classifier.** `Tema grave` (severe theme) is the share of the reviewer's classified findings that fall in a severe theme, and `Graves ignorados` (severe ignored) is the share of those that reached the merge with no decision. `--no-classify` does not call the classifier but still reads the themes an earlier run left in the cache, so the two columns show up whenever some finding has a theme. With no finding classified, they are left out, and a line under the table says they depend on the classifier.
+- **With the classifier.** `Severe theme` is the share of the reviewer's classified findings that fall in a severe theme, and `Severe ignored` is the share of those that reached the merge with no decision. `--no-classify` does not call the classifier but still reads the themes an earlier run left in the cache, so the two columns show up whenever some finding has a theme. With no finding classified, they are left out, and a line under the table says they depend on the classifier.
 
 In the `--json`, the `reviewerScorecard` field has one entry per row, with counts instead of shares: `reviewer` (the bot's login, or `null` for the people groups), `kind` (`bot`, `peer` or `self`), `findings`, `prs`, `closure` (the count per state, without bot replies, and `total`), `resolvedChangedLine`, `resolvedUnchanged`, `changedCode`, `classified`, `grave` and `graveIgnored`.
 
@@ -155,7 +155,7 @@ Each finding's theme comes from a taxonomy of 26 themes (`src/domain/taxonomy.ts
 
 ### Large PRs
 
-From each PR, `scan` reads the first 100 threads, the first 20 comments of each thread and the last 100 commits. When a PR has more than that, the report says so right below the summary: "N PRs tinham mais threads, comentários ou commits do que o scan lê" (N PRs had more threads, comments or commits than the scan reads). In those PRs, a "Corrigido em `<sha>`" (fixed in) reply past the cut is not seen. `status`, `resolve` and `reply` read the whole PR.
+From each PR, `scan` reads the first 100 threads, the first 20 comments of each thread and the last 100 commits. When a PR has more than that, the report says so right below the summary: "N PRs had more threads, comments or commits than the scan reads". In those PRs, a "Corrigido em `<sha>`" (fixed in) reply past the cut is not seen. `status`, `resolve` and `reply` read the whole PR.
 
 ### Predicted review by path
 
@@ -163,25 +163,25 @@ Lists the themes that appear at least 2× more in a directory than in the whole 
 
 ## Team rules
 
-This section shows the rules the team wrote for its agents and how often their theme came up in review afterward. It comes after the predicted review, and it is complete only when the scan runs inside a local clone of the analyzed repository (the `origin` remote must match `--repo`). Outside the clone, the section says it needs one, and the rest of the report comes out the same.
+This section shows the rules the team wrote for its agents and how often their theme came up in review afterward. It comes after the predicted review, and it is complete only when the scan runs inside a local clone of the analyzed repository (the `origin` remote must match `--repo`). Outside the clone, the section says it needs one, and the rest of the report comes out the same. In the `--json`, `teamRules` is then `{ "available": false, "reason": "no-local-clone", "repo": "dono/nome" }`; when git cannot read the history, `reason` is `git-history-unreadable`, with `root` and `error`.
 
 The same rule written in two files (AGENTS.md and CLAUDE.md) counts as two rules, each with its own added and removed dates: deleting it from one file does not remove it from the other. The history is read with fixed `a/` and `b/` prefixes, so a `diff.noprefix` in your git config does not get in the way.
 
 ```
-## Regras do time
+## Team rules
 
-Regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico git: 48 regras (6 removidas depois), 31 ligadas a um tema.
+Rules added to CLAUDE.md, AGENTS.md and the skills, read from the git history: 48 rules (6 removed later), 31 tied to a theme.
 
-- AGENTS.md removido em 30/09/2026: 5 regras
+- AGENTS.md removed on Sep 30, 2026: 5 rules
 
-- A regra "Comentário não afirma fato de outro arquivo sem spec." entrou em 21/08/2026 (CLAUDE.md, 3f2a9c1); o tema comentario-afirma-sem-trava passou de 1% (3 de 290 threads) para 3,4% (10 de 294), em 60 dias antes e depois.
+- The rule "A comment does not state a fact about another file without a spec." came in on Aug 21, 2026 (CLAUDE.md, 3f2a9c1); the theme comentario-afirma-sem-trava went from 1% (3 of 290 threads) to 3.4% (10 of 294), over 60 days before and after.
 ```
 
 - **Where the rules come from.** From the git history of `CLAUDE.md`, `AGENTS.md` (at the root or in subfolders) and the skills in `.claude/skills/**/SKILL.md`. Each bullet, numbered item or paragraph that a commit adds or edits becomes a rule, with the commit's date and short SHA. Headings, code blocks, tables, bare links, front matter keys and short lines are left out, and so is anything that is not a rule: an intro that ends in a colon ("In the billing service folder:"), a path on its own (`src/billing/invoice.ts`) and a command on its own (`npm test`, or a line that starts with `npm`, `npx`, `pnpm`, `yarn`, `just`, `make`, `cargo`, `go`, `bundle`, `rails`, `python`, `pip`, `uv` or `git`). "Run `npm test` before opening a PR" is still a rule. An edited rule counts as a new rule on the date of the edit, and the previous version is marked as removed.
 - **Rule theme.** A structured call to the same classifier as the scan (`claude -p` or `codex exec`, with the same model), separate from the thread classification and in batches of 40 rules (with one progress line per batch, as with threads), links each rule to a taxonomy theme, to a new label (`outro`, other) or to none (`nenhum`, none, for command descriptions and context). The result is cached by the hash of the rule text and the taxonomy version: the second run does not reclassify identical rules. Only the rules that were in force at some point in the scan window (added before its end and not removed before its start) go to the classifier: in a long history, rules removed months ago cost no call and stay out of the effect calculation. With `--no-classify`, only what was already in the cache shows up.
 - **Effect.** For each rule with a theme, compares the theme's share of the classified threads in the 60 days before and the 60 days after the rule's date. The two windows shrink together to fit the scan period, so they always have the same length. Only rules with **at least 20 classified threads in each window** make it into the markdown; the others stay in the `--json`. The difference does not prove that the rule caused the change.
 
-When no rule has enough threads, the section says so: "_Nenhuma regra com dados suficientes: cada janela precisa de pelo menos 20 threads classificadas._" (no rule has enough data: each window needs at least 20 classified threads). When a commit deletes an entire rules file (detected in the history, not by a heuristic), its removals are grouped into one line, "AGENTS.md removido em 30/09/2026: 5 regras" (AGENTS.md removed on 30/09/2026: 5 rules), instead of just inflating the count of removed rules. In the `--json`, the `teamRules` field carries `deletedFiles` (`file`, `removedAt`, `rules`), `unclassifiedInWindow` and every rule, with `file`, `sha`, `addedAt`, `removedAt`, `fileDeleted`, `theme`, `newLabel` and `effect` (`windowDays`, and `before` and `after` with `threads`, `themeThreads` and `share`).
+When no rule has enough threads, the section says so: "_No rule has enough data: each window needs at least 20 classified threads._". When a commit deletes an entire rules file (detected in the history, not by a heuristic), its removals are grouped into one line, "AGENTS.md removed on Sep 30, 2026: 5 rules", instead of just inflating the count of removed rules. In the `--json`, the `teamRules` field carries `deletedFiles` (`file`, `removedAt`, `rules`), `unclassifiedInWindow` and every rule, with `file`, `sha`, `addedAt`, `removedAt`, `fileDeleted`, `theme`, `newLabel` and `effect` (`windowDays`, and `before` and `after` with `threads`, `themeThreads` and `share`).
 
 ## Preflight measurement {#preflight-measurement}
 
@@ -190,20 +190,20 @@ The last section measures `apontiq preflight`: do the predicted themes still com
 ```
 ## Preflight
 
-7 de 120 PRs mergeados passaram por preflight: [#812](https://github.com/dono/nome/pull/812), [#809](https://github.com/dono/nome/pull/809), …
+7 of 120 merged PRs went through preflight: [#812](https://github.com/dono/nome/pull/812), [#809](https://github.com/dono/nome/pull/809), …
 
-**Previstos que caíram:** 3 de 11 temas previstos (27%) apareceram no review mesmo assim.
+**Predicted themes that came up:** 3 of 11 predicted themes (27%) showed up in review anyway.
 
-| Tema | Caminhos | Com preflight | Sem preflight (linha de base) | |
+| Theme | Paths | With preflight | Without preflight (baseline) | |
 |---|---|---|---|---|
-| migration-schema | `db/migrate` | 1 de 5 PRs (20%) | 14 de 22 PRs (64%) | |
-| autorizacao-tenant | `app/graphql/mutations` | 2 de 4 PRs (50%) | 9 de 17 PRs (53%) | poucos dados |
+| migration-schema | `db/migrate` | 1 of 5 PRs (20%) | 14 of 22 PRs (64%) | |
+| autorizacao-tenant | `app/graphql/mutations` | 2 of 4 PRs (50%) | 9 of 17 PRs (53%) | not enough data |
 ```
 
 The scan reads the runs recorded in `preflight-runs.json` in the cache and links each merged PR in the window to the latest run before the merge, by the PR's source branch or by a head SHA that is one of the PR's commits (the branch name survives a rebase; the SHA survives a renamed branch). For those PRs, it compares the predicted themes with the themes of the classified threads the PR received.
 
-- **Predicted themes that came up (`Previstos que caíram`).** How many of the predicted themes appeared in review anyway, across the PRs with preflight.
+- **Predicted themes that came up.** How many of the predicted themes appeared in review anyway, across the PRs with preflight.
 - **Per predicted theme.** In how many PRs with preflight the theme still appeared in a thread on the predicted paths, against the baseline: the PRs without preflight that received classified threads on those same paths, and in how many of them the theme appeared. Every percentage comes with the count next to it. Because the scan does not read the PRs' files, the baseline only sees PRs that received some thread on the path.
-- **Not enough data.** With fewer than 5 PRs on either side, the row is marked `poucos dados` (not enough data); with fewer than 5 PRs with preflight in total, the section warns that no conclusion is possible yet.
+- **Not enough data.** With fewer than 5 PRs on either side, the row is marked `not enough data`; with fewer than 5 PRs with preflight in total, the section warns that no conclusion is possible yet.
 
 With no recorded run, the section is a single line telling you to run `apontiq preflight` before opening PRs. With runs but no matched merged PR, it says so instead of showing empty numbers. In the `--json`, the `preflight` field carries `runs`, `pullRequests`, `withPreflight` (per PR: `number`, `url`, `runAt`, `predicted`, `received`, `hits`), `predicted`, `hits`, `themes` (per theme: `theme`, `prefixes`, `withPreflight`, and `baseline` with `prs` and `appeared`, and `enoughData`) and `minSample`.
