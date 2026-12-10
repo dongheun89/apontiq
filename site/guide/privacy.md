@@ -16,7 +16,7 @@ Classification runs in the dev's Claude Code (`claude -p`), or in Codex (`codex 
 
 The classifier does not receive the repository's files or the diff. A code snippet written in the comment itself, such as a `suggestion` block outside `<details>`, goes along with the text. Running again only sends the classifier what is not in the cache yet: new threads, threads that gained or lost replies, and new team rules. A thread that both bots and people replied to, classified before the verdict over people's replies alone existed, goes once more in the next `scan`. The `scan` command's `--reclassify` and a taxonomy version change send again what had already been classified.
 
-**The account used is always the subscription.** Apontiq removes the provider's API key from the environment of each call (`ANTHROPIC_API_KEY` for Claude; `OPENAI_API_KEY` and `CODEX_API_KEY` for Codex), so nothing is billed as API usage. The subscription login (including `CLAUDE_CODE_OAUTH_TOKEN`) stays.
+**By default, the account used is the subscription.** Apontiq removes from the environment of each call the variables that make either CLI bill an API or cloud account, so nothing is billed as API or cloud usage: for Claude, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and the Bedrock, Vertex and Foundry variables (`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY` and the credentials, region and project they use); for Codex, `OPENAI_API_KEY` and `CODEX_API_KEY`. The subscription login (including `CLAUDE_CODE_OAUTH_TOKEN`) stays. To bill an API key instead, see [Classifying with an API key](#api-key-mode).
 
 **No model or agent receives the GitHub token.** `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` are removed from the environment of the classifiers and of the `--run` agent: comment text reaches the model, and it cannot use the token to reach GitHub.
 
@@ -25,6 +25,24 @@ The classifier does not receive the repository's files or the diff. A code snipp
 - `claude -p` uses `--safe-mode` (no CLAUDE.md, skills, hooks or MCP) and `--tools ""`, from a temporary directory.
 - `codex exec` uses `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` and `--ignore-rules`, from a temporary directory.
 - `--run` is the only call that runs in the repository, and that is why it only edits files: no commit, push or GitHub access ([ADR-0006](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0006-run-so-edita.md)).
+
+## Classifying with an API key {#api-key-mode}
+
+When the subscription is not an option (a team that pays through the Claude Console, Amazon Bedrock, Google Vertex AI or Microsoft Foundry, or a shared CI secret), ask for it explicitly with `"classifier": { "auth": "api-key" }` in `.apontiq.json` or `--classifier-auth api-key` on `scan`, `status` and `resolve`. The flag takes precedence over the file both ways, and `--classifier-auth subscription` goes back to the subscription ([ADR-0010](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0010-chave-de-api-por-opcao.md)).
+
+```bash
+export ANTHROPIC_API_KEY=...          # or CLAUDE_CODE_USE_BEDROCK=1 with your AWS credentials
+apontiq scan --classifier-auth api-key
+```
+
+- Only the classifier keeps a credential, and only its own provider's: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and the Bedrock, Vertex and Foundry variables for Claude; `CODEX_API_KEY` and `OPENAI_API_KEY` for Codex. The call is billed to that key or cloud account. `codex exec` only reads `CODEX_API_KEY`, so with `OPENAI_API_KEY` alone Apontiq hands it over under that name.
+- The `--run` agent never gets a key, in any mode: it runs on the subscription login.
+- The GitHub tokens stay out, and the call keeps the same flags and the same isolation as above. `--bare` is never passed.
+- Without a usable credential in the environment, the command stops before reading GitHub or calling the model:
+
+```text
+apontiq: A classificação por chave de API não achou credencial no ambiente: defina a `ANTHROPIC_API_KEY` (ou `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` ou `CLAUDE_CODE_USE_FOUNDRY` com as credenciais da nuvem), ou use `--classifier-auth subscription` para classificar pela assinatura.
+```
 
 ## What stays in the local cache {#what-stays-in-the-local-cache}
 

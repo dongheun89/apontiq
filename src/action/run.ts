@@ -1,4 +1,5 @@
 import { tmpdir } from "node:os";
+import { activeCloudSwitch } from "../child-env.ts";
 import { CONFIG_FILE, parseConfigText } from "../config.ts";
 import { parseRepoSlug } from "../github/repo.ts";
 import type { Rest } from "../github/rest.ts";
@@ -65,10 +66,11 @@ async function readBaseConfig(rest: Rest, repo: string, pullRequest: string, eve
 
 /**
  * Entry of the reusable GitHub Action: decides how `apontiq status` runs from
- * the workflow environment. With the subscription token it classifies with
- * `claude -p`; without it, and always on PRs from forks (no secrets, read-only
- * token), it runs `--no-classify`. Fork PRs also skip `--post`, which would
- * fail with 403. `ANTHROPIC_API_KEY` is never read: ADR-0002.
+ * the workflow environment. With the `anthropic-api-key` input (`ANTHROPIC_API_KEY`)
+ * it classifies with `claude -p` in `api-key` mode; with only the subscription token,
+ * in `subscription` mode (ADR-0010). Without either, and always on PRs from forks
+ * (no secrets, read-only token), it runs `--no-classify`. Fork PRs also skip
+ * `--post`, which would fail with 403.
  *
  * The team config comes from the base branch through the API, never from the
  * PR's code, and is handed to `status` as a file (`--config-file`), so a
@@ -117,14 +119,17 @@ export async function runAction(env: NodeJS.ProcessEnv, deps: ActionDeps): Promi
   // A deleted fork has no head repo; treat it as a fork too.
   const headRepo = event.pull_request?.head?.repo;
   const fromFork = event.pull_request !== undefined && headRepo?.full_name !== repo;
+  // Claude Code puts the key ahead of the OAuth token, so the key wins here too.
+  const hasApiKey = Boolean(env.ANTHROPIC_API_KEY?.trim());
   const hasToken = Boolean(env.CLAUDE_CODE_OAUTH_TOKEN?.trim());
-  const classify = hasToken && !fromFork;
+  const classify = (hasApiKey || hasToken) && !fromFork;
 
   const argv = ["status", pullRequest, "--repo", repo, "--config-file", configPath];
   if (!fromFork) argv.push("--post");
   if (classify) {
     // The Action only installs Claude Code, so a codex provider in .apontiq.json would have nothing to run.
-    argv.push("--classifier", "claude");
+    // The auth follows the inputs, not .apontiq.json: only the workflow knows which secret it passed.
+    argv.push("--classifier", "claude", "--classifier-auth", hasApiKey ? "api-key" : "subscription");
     const model = env.INPUT_MODEL?.trim();
     if (model) argv.push("--model", model);
   } else {
@@ -133,8 +138,14 @@ export async function runAction(env: NodeJS.ProcessEnv, deps: ActionDeps): Promi
 
   if (fromFork) {
     deps.log("PR vindo de um fork: sem secrets e com token somente leitura, o apontiq/fechamento não é publicado. O fechamento aparece só neste log.");
+  } else if (hasApiKey) {
+    const cloud = activeCloudSwitch(env);
+    const unused = hasToken ? "; o claude-code-oauth-token fica sem uso" : "";
+    deps.log(cloud
+      ? `Classificação pela conta de nuvem do ${cloud}, que o Claude Code põe na frente da anthropic-api-key${unused}.`
+      : `Classificação pela chave de API (anthropic-api-key)${unused}.`);
   } else if (!hasToken) {
-    deps.log("CLAUDE_CODE_OAUTH_TOKEN ausente: rodando com --no-classify. Os graves não são detectados sem classificação, salvo pela severidade que o bot escreveu; o status traz só as contagens do fechamento mecânico.");
+    deps.log("Sem anthropic-api-key nem claude-code-oauth-token: rodando com --no-classify. Os graves não são detectados sem classificação, salvo pela severidade que o bot escreveu; o status traz só as contagens do fechamento mecânico.");
   }
 
   return deps.run(argv);

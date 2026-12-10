@@ -50,6 +50,11 @@ mesmo comando de novo continua de onde parou.
   --classifier <nome>  claude ou codex (padrão: .apontiq.json ou claude)
   --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);
                        no codex é opcional (padrão: o do próprio codex)
+  --classifier-auth <modo>
+                       subscription ou api-key (padrão: .apontiq.json ou
+                       subscription); api-key classifica com a chave do ambiente
+                       (ANTHROPIC_API_KEY, Bedrock ou Vertex; no codex,
+                       CODEX_API_KEY ou OPENAI_API_KEY)
   --batch-size <n>     threads por chamada ao classificador (padrão: 30)
   --concurrency <n>    chamadas em paralelo (padrão: 2)
   --reclassify         classifica de novo, mesmo o que já está no cache
@@ -106,6 +111,11 @@ scan: só threads novas chamam o classificador.
   --classifier <nome>  claude ou codex (padrão: .apontiq.json ou claude)
   --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);
                        no codex é opcional (padrão: o do próprio codex)
+  --classifier-auth <modo>
+                       subscription ou api-key (padrão: .apontiq.json ou
+                       subscription); api-key classifica com a chave do ambiente
+                       (ANTHROPIC_API_KEY, Bedrock ou Vertex; no codex,
+                       CODEX_API_KEY ou OPENAI_API_KEY)
   --no-classify        só o fechamento mecânico e o cache, sem chamar o classificador
   --json               saída em JSON (formato estável, schemaVersion 2)
   --post               publica o commit status apontiq/fechamento no head do PR
@@ -131,12 +141,19 @@ Não resolve threads. Um PR mergeado não tem o que resolver.
   --classifier <nome>  claude ou codex (padrão: .apontiq.json ou claude)
   --model <modelo>     haiku, sonnet, opus... no claude (padrão: sonnet);
                        no codex é opcional (padrão: o do próprio codex)
+  --classifier-auth <modo>
+                       subscription ou api-key (padrão: .apontiq.json ou
+                       subscription); api-key classifica com a chave do ambiente
+                       (ANTHROPIC_API_KEY, Bedrock ou Vertex; no codex,
+                       CODEX_API_KEY ou OPENAI_API_KEY)
   --no-classify        só o fechamento mecânico e o cache, sem chamar o classificador
   --json               saída em JSON (formato estável, schemaVersion 2)
   --run [claude|codex] entrega o brief ao agente (claude -p ou codex exec), que
                        só edita os arquivos; commit, push e os \`apontiq reply\`
                        ficam com você, e o comando imprime os próximos passos
-                       (padrão do agente: run.agent do .apontiq.json, ou claude)
+                       (padrão do agente: run.agent do .apontiq.json, ou claude);
+                       o agente roda pela assinatura e nunca recebe chave de API,
+                       nem com --classifier-auth api-key
 `,
     },
     reply: {

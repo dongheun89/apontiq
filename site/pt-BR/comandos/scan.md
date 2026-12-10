@@ -8,6 +8,7 @@ apontiq scan                          # últimos 6 meses do remote origin
 apontiq scan --since 90d --out diagnostico.md
 apontiq scan --repo dono/nome --max-prs 100 --model haiku
 apontiq scan --classifier codex       # classifica pelo Codex em vez do Claude
+apontiq scan --classifier-auth api-key   # cobra na chave de API do ambiente, não na assinatura
 apontiq scan --no-classify            # só o fechamento, sem chamar o classificador
 apontiq scan --refresh                # ignora os PRs do cache e lê a janela de novo
 ```
@@ -45,6 +46,7 @@ Depois do fechamento vêm os achados graves ignorados, o Placar dos revisores, o
 | `--refresh` | — | Ignora os PRs do cache e lê a janela de novo no GitHub (veja [Cache e retomada](#cache-e-retomada)) |
 | `--classifier <nome>` | `claude` | `claude` (`claude -p`) ou `codex` (`codex exec`) |
 | `--model <modelo>` | `sonnet` no claude; o do próprio codex no codex | Modelo do classificador (`haiku`, `sonnet`, `opus`… no Claude) |
+| `--classifier-auth <modo>` | `subscription` | `subscription` ou `api-key`: com `api-key`, o classificador usa a chave de API ou a conta de nuvem do ambiente (veja [Classificar com chave de API](/pt-BR/guia/privacidade#modo-api-key)) |
 | `--batch-size <n>` | `30` | Threads por chamada ao classificador |
 | `--concurrency <n>` | `2` | Chamadas em paralelo |
 | `--reclassify` | — | Classifica de novo o que já está no cache |
@@ -64,7 +66,7 @@ Classificando 289 threads em 10 lote(s) com claude-code:sonnet…
 apontiq: O classificador não conseguiu entrar: claude -p sem login válido (Not logged in · Please run /login). Rode `claude` para entrar com a sua assinatura, ou use `--no-classify` para seguir só com o fechamento mecânico.
 ```
 
-No Codex, o próximo passo é `codex login`. O comando sai com código 1. O que os lotes anteriores já classificaram fica no cache. Qualquer outro erro de lote segue como sempre: um lote posterior que falha é pulado, o log diz qual, e a próxima execução tenta de novo.
+No Codex, o próximo passo é `codex login`. Com `--classifier-auth api-key`, a mensagem diz que a CLI recusou a credencial do ambiente e aponta a chave (`ANTHROPIC_API_KEY`, ou `CODEX_API_KEY`/`OPENAI_API_KEY`) em vez do login; sem credencial nenhuma, o scan para antes de ler o GitHub (veja [Classificar com chave de API](/pt-BR/guia/privacidade#modo-api-key)). O comando sai com código 1. O que os lotes anteriores já classificaram fica no cache. Qualquer outro erro de lote segue como sempre: um lote posterior que falha é pulado, o log diz qual, e a próxima execução tenta de novo.
 
 ## Cache e retomada
 

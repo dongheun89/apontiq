@@ -53,6 +53,11 @@ the same command again resumes where it stopped.
   --classifier <name>  claude or codex (default: .apontiq.json or claude)
   --model <model>      haiku, sonnet, opus... with claude (default: sonnet);
                        optional with codex (default: codex's own)
+  --classifier-auth <mode>
+                       subscription or api-key (default: .apontiq.json or
+                       subscription); api-key classifies with the key in the
+                       environment (ANTHROPIC_API_KEY, Bedrock or Vertex; with
+                       codex, CODEX_API_KEY or OPENAI_API_KEY)
   --batch-size <n>     threads per classifier call (default: 30)
   --concurrency <n>    calls in parallel (default: 2)
   --reclassify         classifies again, even what is already in the cache
@@ -109,6 +114,11 @@ scan: only new threads call the classifier.
   --classifier <name>  claude or codex (default: .apontiq.json or claude)
   --model <model>      haiku, sonnet, opus... with claude (default: sonnet);
                        optional with codex (default: codex's own)
+  --classifier-auth <mode>
+                       subscription or api-key (default: .apontiq.json or
+                       subscription); api-key classifies with the key in the
+                       environment (ANTHROPIC_API_KEY, Bedrock or Vertex; with
+                       codex, CODEX_API_KEY or OPENAI_API_KEY)
   --no-classify        only the mechanical closure and the cache, without calling the classifier
   --json               JSON output (stable format, schemaVersion 2)
   --post               publishes the apontiq/fechamento commit status on the PR's head
@@ -135,12 +145,19 @@ PR has nothing to resolve.
   --classifier <name>  claude or codex (default: .apontiq.json or claude)
   --model <model>      haiku, sonnet, opus... with claude (default: sonnet);
                        optional with codex (default: codex's own)
+  --classifier-auth <mode>
+                       subscription or api-key (default: .apontiq.json or
+                       subscription); api-key classifies with the key in the
+                       environment (ANTHROPIC_API_KEY, Bedrock or Vertex; with
+                       codex, CODEX_API_KEY or OPENAI_API_KEY)
   --no-classify        only the mechanical closure and the cache, without calling the classifier
   --json               JSON output (stable format, schemaVersion 2)
   --run [claude|codex] hands the brief to the agent (claude -p or codex exec), which
                        only edits files; commit, push and the \`apontiq reply\` calls
                        stay with you, and the command prints the next steps
-                       (default agent: run.agent in .apontiq.json, or claude)
+                       (default agent: run.agent in .apontiq.json, or claude);
+                       the agent runs on the subscription and never gets an API
+                       key, not even with --classifier-auth api-key
 `,
     },
     reply: {

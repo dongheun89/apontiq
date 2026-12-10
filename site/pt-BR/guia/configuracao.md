@@ -16,6 +16,7 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões. As flags t
 |---|---|---|
 | `classifier.provider` | `claude` | `claude` ou `codex` |
 | `classifier.model` | `sonnet` no claude; o do próprio codex no codex | Modelo do classificador |
+| `classifier.auth` | `subscription` | `subscription` (o login do Claude Code ou do Codex) ou `api-key`: o classificador usa a chave de API ou a conta de nuvem do ambiente, cobrado nela (veja [Dados e privacidade](/pt-BR/guia/privacidade#modo-api-key)) |
 | `graveThemes` | `[]` | Temas que este time também trata como graves, além dos da taxonomia |
 | `check.mode` | `aviso` | `aviso` ou `bloqueio`, para o check de fechamento |
 | `preflight.window` | `90d` | Janela do histórico do `preflight` (a flag `--window` tem precedência) |
@@ -33,6 +34,7 @@ O [`apontiq init`](/pt-BR/comandos/init) cria o arquivo com os padrões. Chave d
 | `APONTIQ_LANG` | Idioma da CLI: um valor `pt*` dá pt-BR, e qualquer outro, inglês. Sem ela, decidem `LC_ALL`, `LC_MESSAGES` e `LANG` (veja [Idioma](/pt-BR/comandos/#idioma)) |
 | `APONTIQ_CACHE_DIR` | Pasta do cache, no lugar de `~/.cache/apontiq` |
 | `XDG_CACHE_HOME` | Base do cache quando `APONTIQ_CACHE_DIR` não está definido |
+| `ANTHROPIC_API_KEY`, `CODEX_API_KEY`, `OPENAI_API_KEY`, variáveis do Bedrock, do Vertex e do Foundry | Só com `classifier.auth: "api-key"` (ou `--classifier-auth api-key`): a credencial do classificador. Fora disso, o Apontiq as tira de toda chamada de modelo e de agente ([Dados e privacidade](/pt-BR/guia/privacidade#modo-api-key)) |
 
 ## Cache
 

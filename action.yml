@@ -7,10 +7,18 @@ inputs:
     description: Número do PR. Por padrão, o do evento (pull_request, pull_request_review e pull_request_review_comment).
     required: false
     default: ${{ github.event.pull_request.number }}
+  anthropic-api-key:
+    description: >-
+      Chave da Claude API (Claude Console). Com ela as threads novas são classificadas pelo `claude -p` com
+      --classifier-auth api-key, cobradas na conta da chave. É a opção para repositório de time. Vence o
+      claude-code-oauth-token quando os dois são passados.
+    required: false
+    default: ""
   claude-code-oauth-token:
     description: >-
       Token da assinatura do Claude Code, gerado com `claude setup-token`. Com ele as threads novas são
-      classificadas pelo `claude -p`. Sem ele a Action roda com --no-classify e publica só as contagens.
+      classificadas pelo `claude -p`, na assinatura de quem gerou o token. É a opção para repositório pessoal.
+      Sem ele nem a chave, a Action roda com --no-classify e publica só as contagens.
     required: false
     default: ""
   model:
@@ -31,10 +39,10 @@ runs:
 
     # O Apontiq não tem dependências de runtime (ADR-0003) e o Node 24 roda o .ts direto:
     # a fonte desta Action é o próprio CLI, sem npm install nem build.
-    # Versão fixada: este passo roda com o token da assinatura no ambiente do job. Para atualizar, troque o número
+    # Versão fixada: o Claude Code roda com a chave ou o token da assinatura no ambiente. Para atualizar, troque o número
     # aqui (`npm view @anthropic-ai/claude-code version`), leia o changelog e rode a Action num PR de teste.
     - name: Instalar o Claude Code
-      if: inputs.claude-code-oauth-token != ''
+      if: inputs.anthropic-api-key != '' || inputs.claude-code-oauth-token != ''
       shell: bash
       run: npm install --global @anthropic-ai/claude-code@2.1.337
 
@@ -56,6 +64,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
         CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude-code-oauth-token }}
         INPUT_PULL_REQUEST: ${{ inputs.pull-request }}
         INPUT_MODEL: ${{ inputs.model }}

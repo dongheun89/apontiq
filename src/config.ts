@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CLASSIFIER_PROVIDERS, isClassifierProvider, type ClassifierProvider } from "./classify/factory.ts";
+import { CLASSIFIER_AUTHS, CLASSIFIER_PROVIDERS, isClassifierAuth, isClassifierProvider, type ClassifierAuth, type ClassifierProvider } from "./classify/factory.ts";
 import { isRunAgent, RUN_AGENTS, type RunAgent } from "./agent/run.ts";
 import { parseSince } from "./domain/since.ts";
 import { OTHER_THEME, THEME_SLUGS } from "./domain/taxonomy.ts";
@@ -8,8 +8,11 @@ import { OTHER_THEME, THEME_SLUGS } from "./domain/taxonomy.ts";
 export type CheckMode = "aviso" | "bloqueio";
 
 export interface ApontiqConfig {
-  /** model unset means the provider default (sonnet for claude, codex's own default). */
-  classifier: { provider: ClassifierProvider; model?: string };
+  /**
+   * model unset means the provider default (sonnet for claude, codex's own default);
+   * auth unset means the subscription.
+   */
+  classifier: { provider: ClassifierProvider; model?: string; auth?: ClassifierAuth };
   /** Seed themes treated as grave on top of the taxonomy's own grave list. */
   graveThemes: string[];
   check: { mode: CheckMode };
@@ -67,6 +70,10 @@ export function parseConfig(raw: unknown): ApontiqConfig {
       if (raw.classifier.model !== undefined) {
         if (typeof raw.classifier.model !== "string" || !raw.classifier.model.trim()) errors.push('"classifier.model" precisa ser um texto');
         else config.classifier.model = raw.classifier.model.trim();
+      }
+      if (raw.classifier.auth !== undefined) {
+        if (!isClassifierAuth(raw.classifier.auth)) errors.push(`"classifier.auth" precisa ser ${CLASSIFIER_AUTHS.map((name) => `"${name}"`).join(" ou ")}`);
+        else config.classifier.auth = raw.classifier.auth;
       }
     }
   }

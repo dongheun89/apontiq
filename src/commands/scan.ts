@@ -136,6 +136,7 @@ export const scanCommand: Command = {
         "max-prs": { type: "string" },
         classifier: { type: "string" },
         model: { type: "string" },
+        "classifier-auth": { type: "string" },
         "batch-size": { type: "string" },
         concurrency: { type: "string" },
         reclassify: { type: "boolean", default: false },

@@ -28,6 +28,7 @@ Most of the CLI output is still in Brazilian Portuguese: messages, reports and b
 | `--repo <dono/nome>` | all but `init` | Repository; defaults to the `origin` remote of the current directory |
 | `--classifier <nome>` | `scan`, `status`, `resolve` | `claude` (`claude -p`) or `codex` (`codex exec`) |
 | `--model <modelo>` | `scan`, `status`, `resolve` | Classifier model (`haiku`, `sonnet`, `opus`… for Claude) |
+| `--classifier-auth <modo>` | `scan`, `status`, `resolve` | `subscription` (default) or `api-key`, which bills the [API key in the environment](/guide/privacy#api-key-mode) |
 | `--no-classify` | `scan`, `status`, `resolve` | Does not call the classifier; uses only the mechanical closure and the cache |
 | `--json` | `scan`, `preflight`, `status`, `resolve` | JSON output. The `status` and `resolve` outputs have `schemaVersion` |
 | `--dry-run` | `init`, `status --post`, `reply` | Shows what it would do, without writing or publishing |

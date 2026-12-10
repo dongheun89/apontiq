@@ -96,6 +96,33 @@ describe("runAgent", () => {
     assert.equal(ENV.GH_TOKEN, "ghp-a", "the caller's env is not mutated");
   });
 
+  it("never hands an API key or a cloud credential of either provider to either agent", async () => {
+    const credentials = [
+      "ANTHROPIC_API_KEY",
+      "ANTHROPIC_AUTH_TOKEN",
+      "CLAUDE_CODE_USE_BEDROCK",
+      "CLAUDE_CODE_USE_VERTEX",
+      "CLAUDE_CODE_USE_FOUNDRY",
+      "AWS_BEARER_TOKEN_BEDROCK",
+      "AWS_ACCESS_KEY_ID",
+      "AWS_SECRET_ACCESS_KEY",
+      "AWS_PROFILE",
+      "ANTHROPIC_VERTEX_PROJECT_ID",
+      "GOOGLE_APPLICATION_CREDENTIALS",
+      "ANTHROPIC_FOUNDRY_API_KEY",
+      "OPENAI_API_KEY",
+      "CODEX_API_KEY",
+    ];
+    const env = { ...ENV, ...Object.fromEntries(credentials.map((key) => [key, "1"])) };
+    const { spawn, calls } = recorder();
+    await runAgent({ agent: "claude", brief: "x", root: "/r" }, { spawn, env });
+    await runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn, env });
+    for (const call of calls) {
+      for (const key of credentials) assert.equal(call.env[key], undefined, `${call.bin}: ${key}`);
+      assert.equal(call.env.CLAUDE_CODE_OAUTH_TOKEN, "oauth-assinatura", `${call.bin}: the subscription login stays`);
+    }
+  });
+
   it("never asks for permission bypass or a full-access sandbox", async () => {
     const { spawn, calls } = recorder();
     await runAgent({ agent: "claude", brief: "x", root: "/r" }, { spawn, env: {} });

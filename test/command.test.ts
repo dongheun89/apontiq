@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { resolveClassifier, resolvePullRequestNumber, type CommandContext } from "../src/commands/command.ts";
+import { resolveClassifier, resolvePullRequestNumber, resolveRuleClassifier, type CommandContext } from "../src/commands/command.ts";
 import { DEFAULT_CONFIG, loadConfig, parseConfig } from "../src/config.ts";
 import type { GraphQL } from "../src/github/graphql.ts";
 import { fetchPullRequest, findOpenPullRequestForBranch } from "../src/github/pull-requests.ts";
@@ -37,6 +37,12 @@ describe("parseConfig / loadConfig", () => {
   it("defaults to claude with no model, so codex can use its own default", () => {
     assert.deepEqual(parseConfig({ classifier: { provider: "codex" } }).classifier, { provider: "codex" });
     assert.deepEqual(parseConfig({}).classifier, { provider: "claude" });
+  });
+
+  it("reads classifier.auth, and rejects anything but subscription or api-key", () => {
+    assert.deepEqual(parseConfig({ classifier: { auth: "api-key" } }).classifier, { provider: "claude", auth: "api-key" });
+    assert.deepEqual(parseConfig({ classifier: { auth: "subscription" } }).classifier, { provider: "claude", auth: "subscription" });
+    assert.throws(() => parseConfig({ classifier: { auth: "chave" } }), /"classifier.auth" precisa ser "subscription" ou "api-key"/);
   });
 
   it("explains every problem at once, in pt-BR", async () => {
@@ -125,6 +131,51 @@ describe("resolveClassifier", () => {
 
   it("rejects an unknown provider even with --no-classify", () => {
     assert.throws(() => resolveClassifier({ classify: false, classifier: "gemini" }, DEFAULT_CONFIG, {}), /--classifier precisa ser claude ou codex, recebi "gemini"/);
+  });
+
+  it("takes --classifier-auth over classifier.auth of .apontiq.json, both ways", () => {
+    const apiKeyConfig = { ...DEFAULT_CONFIG, classifier: { provider: "claude" as const, auth: "api-key" as const } };
+    const missing = /não achou credencial no ambiente/;
+    assert.throws(() => resolveClassifier({ classify: true, "classifier-auth": "api-key" }, DEFAULT_CONFIG, {}), missing);
+    assert.throws(() => resolveClassifier({ classify: true }, apiKeyConfig, {}), missing);
+    assert.throws(() => resolveClassifier({ classify: true, classifier: "codex" }, apiKeyConfig, { ANTHROPIC_API_KEY: "sk-ant" }), /`CODEX_API_KEY`/);
+    assert.equal(resolveClassifier({ classify: true }, apiKeyConfig, { ANTHROPIC_API_KEY: "sk-ant" })?.name, "claude-code:sonnet");
+    assert.equal(resolveClassifier({ classify: true, "classifier-auth": "subscription" }, apiKeyConfig, {})?.name, "claude-code:sonnet");
+    assert.equal(resolveClassifier({ classify: true }, DEFAULT_CONFIG, {})?.name, "claude-code:sonnet", "the subscription by default");
+  });
+
+  it("needs no credential with --no-classify, but still rejects an unknown --classifier-auth", () => {
+    assert.equal(resolveClassifier({ classify: false, "classifier-auth": "api-key" }, DEFAULT_CONFIG, {}), null);
+    assert.throws(
+      () => resolveClassifier({ classify: false, "classifier-auth": "apikey" }, DEFAULT_CONFIG, {}),
+      /--classifier-auth precisa ser subscription ou api-key, recebi "apikey"/,
+    );
+  });
+
+  it("builds the rule classifier with the same auth", () => {
+    assert.throws(() => resolveRuleClassifier({ classify: true, "classifier-auth": "api-key" }, DEFAULT_CONFIG, {}), /não achou credencial no ambiente/);
+    assert.equal(resolveRuleClassifier({ classify: true, "classifier-auth": "api-key" }, DEFAULT_CONFIG, { ANTHROPIC_API_KEY: "sk-ant" })?.name, "claude-code:sonnet");
+  });
+});
+
+describe("--classifier-auth on the commands that classify", () => {
+  // Without a PR number, status and resolve would look up the branch's PR on GitHub first.
+  for (const argv of [["scan"], ["status"], ["resolve"]]) {
+    it(`${argv[0]} stops before reading GitHub when api-key mode has no credential`, async () => {
+      const context = fakeContext();
+      assert.equal(await main([...argv, "--repo", "acme/api", "--classifier-auth", "api-key"], context), 1);
+      const message = context.logs.join("\n");
+      assert.match(message, /^apontiq: A classificação por chave de API não achou credencial no ambiente/);
+      assert.doesNotMatch(message, /no network in tests/);
+    });
+  }
+
+  it("lists the flag in the help of scan, status and resolve", async () => {
+    for (const name of ["scan", "status", "resolve"]) {
+      const context = fakeContext();
+      await main([name, "--help"], context);
+      assert.match(context.out.join(""), /--classifier-auth <modo>/, name);
+    }
   });
 });
 

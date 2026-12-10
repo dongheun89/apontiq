@@ -45,6 +45,7 @@ Temas por claude-code:haiku.
 | `--repo <dono/nome>` | `origin` remote | Repository |
 | `--classifier <nome>` | `claude` | `claude` or `codex` |
 | `--model <modelo>` | same as `scan` | Classifier model |
+| `--classifier-auth <modo>` | `subscription` | `subscription` or `api-key`, as in [`scan`](/commands/scan#options) |
 | `--no-classify` | — | Only the mechanical closure and what is already in the cache |
 | `--json` | — | JSON output, stable format |
 | `--post` | — | Publishes the `apontiq/fechamento` (closure) commit status on the PR's head (see [Commit status](#post)) |
@@ -57,7 +58,14 @@ $ apontiq status 42 --post
 apontiq: O classificador não conseguiu entrar: claude -p sem login válido (Not logged in · Please run /login). Rode `claude` para entrar com a sua assinatura, ou use `--no-classify` para seguir só com o fechamento mecânico.
 ```
 
-With Codex the next step is `codex login`. Any other batch error keeps the behavior described in [Commit status](#post): the thread is left without a theme and the status fails closed.
+With Codex the next step is `codex login`. With `--classifier-auth api-key`, the message points at the key instead of the login, and with no credential in the environment `status` stops before reading GitHub:
+
+```
+$ apontiq status 42 --classifier-auth api-key
+apontiq: A classificação por chave de API não achou credencial no ambiente: defina a `ANTHROPIC_API_KEY` (ou `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` ou `CLAUDE_CODE_USE_FOUNDRY` com as credenciais da nuvem), ou use `--classifier-auth subscription` para classificar pela assinatura.
+```
+
+Any other batch error keeps the behavior described in [Commit status](#post): the thread is left without a theme and the status fails closed.
 
 ## How status decides
 

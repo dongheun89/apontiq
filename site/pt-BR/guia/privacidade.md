@@ -16,7 +16,7 @@ A classificação roda no Claude Code do dev (`claude -p`), ou no Codex (`codex 
 
 O classificador não recebe os arquivos do repositório nem o diff. Um trecho de código escrito no próprio comentário, como um bloco `suggestion` fora de `<details>`, vai junto com o texto. Rodar de novo só manda ao classificador o que ainda não está no cache: threads novas, threads que ganharam ou perderam respostas, e Regras do time novas. A thread com resposta de bot e de pessoa, classificada antes do veredito só sobre as respostas de pessoas existir, vai mais uma vez no próximo `scan`. O `--reclassify` do `scan` e uma mudança de versão da taxonomia mandam de novo o que já tinha sido classificado.
 
-**A conta usada é sempre a assinatura.** O Apontiq tira do ambiente de cada chamada a chave de API do provedor (`ANTHROPIC_API_KEY` no Claude; `OPENAI_API_KEY` e `CODEX_API_KEY` no Codex), para que nada seja cobrado como uso de API. O login da assinatura (inclusive o `CLAUDE_CODE_OAUTH_TOKEN`) fica.
+**Por padrão, a conta usada é a assinatura.** O Apontiq tira do ambiente de cada chamada as variáveis que fazem uma das CLIs cobrar numa conta de API ou de nuvem, para que nada seja cobrado como uso de API ou de nuvem: no Claude, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` e as variáveis do Bedrock, do Vertex e do Foundry (`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY` e as credenciais, a região e o projeto que elas usam); no Codex, `OPENAI_API_KEY` e `CODEX_API_KEY`. O login da assinatura (inclusive o `CLAUDE_CODE_OAUTH_TOKEN`) fica. Para cobrar numa chave de API, veja [Classificar com chave de API](#modo-api-key).
 
 **Nenhum modelo ou agente recebe o token do GitHub.** `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` e `GITHUB_ENTERPRISE_TOKEN` saem do ambiente dos classificadores e do agente do `--run`: o texto dos comentários chega ao modelo e não pode usá-lo para alcançar o GitHub.
 
@@ -25,6 +25,24 @@ O classificador não recebe os arquivos do repositório nem o diff. Um trecho de
 - `claude -p` usa `--safe-mode` (sem CLAUDE.md, skills, hooks ou MCP) e `--tools ""`, a partir de um diretório temporário.
 - `codex exec` usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.
 - O `--run` é a única chamada que roda no repositório, e por isso só edita arquivos: nada de commit, push ou acesso ao GitHub ([ADR-0006](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0006-run-so-edita.md)).
+
+## Classificar com chave de API {#modo-api-key}
+
+Quando a assinatura não serve (um time que paga pelo Claude Console, pelo Amazon Bedrock, pelo Google Vertex AI ou pelo Microsoft Foundry, ou um segredo de CI compartilhado), peça explicitamente com `"classifier": { "auth": "api-key" }` no `.apontiq.json` ou `--classifier-auth api-key` no `scan`, no `status` e no `resolve`. A flag vence o arquivo nos dois sentidos, e `--classifier-auth subscription` volta para a assinatura ([ADR-0010](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0010-chave-de-api-por-opcao.md)).
+
+```bash
+export ANTHROPIC_API_KEY=...          # ou CLAUDE_CODE_USE_BEDROCK=1 com as suas credenciais da AWS
+apontiq scan --classifier-auth api-key
+```
+
+- Só o classificador mantém uma credencial, e só a do próprio provedor: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` e as variáveis do Bedrock, do Vertex e do Foundry no Claude; `CODEX_API_KEY` e `OPENAI_API_KEY` no Codex. A chamada é cobrada nessa chave ou conta de nuvem. O `codex exec` só lê a `CODEX_API_KEY`, então, só com a `OPENAI_API_KEY`, o Apontiq a entrega com esse nome.
+- O agente do `--run` nunca recebe chave, em nenhum modo: ele roda pelo login da assinatura.
+- Os tokens do GitHub continuam fora, e a chamada mantém as mesmas flags e o mesmo isolamento de cima. O `--bare` nunca entra.
+- Sem credencial utilizável no ambiente, o comando para antes de ler o GitHub ou de chamar o modelo:
+
+```text
+apontiq: A classificação por chave de API não achou credencial no ambiente: defina a `ANTHROPIC_API_KEY` (ou `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` ou `CLAUDE_CODE_USE_FOUNDRY` com as credenciais da nuvem), ou use `--classifier-auth subscription` para classificar pela assinatura.
+```
 
 ## O que fica em cache local
 

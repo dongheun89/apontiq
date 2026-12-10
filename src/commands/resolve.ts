@@ -51,6 +51,7 @@ export const resolveCommand: Command = {
         repo: { type: "string" },
         classifier: { type: "string" },
         model: { type: "string" },
+        "classifier-auth": { type: "string" },
         classify: { type: "boolean", default: true },
         json: { type: "boolean", default: false },
       },
@@ -59,9 +60,9 @@ export const resolveCommand: Command = {
     if (run.run !== undefined && values.json) throw new Error("--run não combina com --json.");
 
     const repo = await resolveRepo(values.repo, context);
-    const number = await resolvePullRequestNumber(positionals[0], repo, context);
     const config = await resolveConfig(context);
     const classifier = resolveClassifier(values, config, context.env);
+    const number = await resolvePullRequestNumber(positionals[0], repo, context);
 
     const brief = await runResolve(
       { repo, number, batchSize: 30, concurrency: 2, graveThemes: config.graveThemes },

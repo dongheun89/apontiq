@@ -6,7 +6,7 @@ Do zero até o primeiro PR com todos os achados decididos.
 
 - Node 24 ou mais novo.
 - Acesso ao repositório no GitHub: login do [`gh`](https://cli.github.com) ou `GH_TOKEN`/`GITHUB_TOKEN`. Leitura basta para o `scan`, o `preflight` e o `status`. O `reply` e o `status --post` escrevem no PR, então o token precisa também de escrita em pull requests (`reply`) e em commit statuses (`status --post`).
-- Para classificar: [Claude Code](https://claude.com/claude-code) logado com a sua conta (padrão, `claude -p`, assinatura Pro ou Max) ou [Codex CLI](https://github.com/openai/codex) logado com o ChatGPT (`--classifier codex`, `codex exec`). Nos dois casos usa a sua assinatura, não créditos de API.
+- Para classificar: [Claude Code](https://claude.com/claude-code) logado com a sua conta (padrão, `claude -p`, assinatura Pro ou Max) ou [Codex CLI](https://github.com/openai/codex) logado com o ChatGPT (`--classifier codex`, `codex exec`). Nos dois casos usa a sua assinatura, não créditos de API, a não ser que você peça uma [chave de API](/pt-BR/guia/privacidade#modo-api-key) com `--classifier-auth api-key` ou `"auth": "api-key"` dentro de `classifier` no `.apontiq.json`.
 - `git`: o `preflight`, o `init` e as Regras do time leem o clone local.
 
 ## Instalação

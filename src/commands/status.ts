@@ -113,6 +113,7 @@ export const statusCommand: Command = {
         repo: { type: "string" },
         classifier: { type: "string" },
         model: { type: "string" },
+        "classifier-auth": { type: "string" },
         classify: { type: "boolean", default: true },
         json: { type: "boolean", default: false },
         post: { type: "boolean", default: false },
@@ -125,9 +126,9 @@ export const statusCommand: Command = {
     if (values["dry-run"] && !values.post) throw new Error("--dry-run só vale junto com --post.");
 
     const repo = await resolveRepo(values.repo, context);
-    const number = await resolvePullRequestNumber(positionals[0], repo, context);
     const config = values["config-file"] ? parseConfigText(await readFile(values["config-file"], "utf8")) : await resolveConfig(context);
     const classifier = resolveClassifier(values, config, context.env);
+    const number = await resolvePullRequestNumber(positionals[0], repo, context);
 
     const report = await runStatus(
       { repo, number, batchSize: 30, concurrency: 2, graveThemes: config.graveThemes, requireOpen: values.post },

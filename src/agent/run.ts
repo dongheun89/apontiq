@@ -30,8 +30,6 @@ export const streamCommand: StreamCommand = (bin, args, input, options) =>
 interface Invocation {
   bin: string;
   args: string[];
-  /** Keys that take precedence over the subscription login and would bill API credits. */
-  apiKeys: string[];
   missing: string;
 }
 
@@ -49,7 +47,6 @@ const INVOCATIONS: Record<RunAgent, Invocation> = {
       "--tools", "Read,Edit,Write,Glob,Grep",
       "--permission-mode", "acceptEdits",
     ],
-    apiKeys: ["ANTHROPIC_API_KEY"],
     missing: "Não achei o `claude` no PATH. Instale o Claude Code e rode `claude` uma vez para entrar com a sua conta.",
   },
   codex: {
@@ -62,7 +59,6 @@ const INVOCATIONS: Record<RunAgent, Invocation> = {
       "-c", "sandbox_workspace_write.network_access=false",
       "-",
     ],
-    apiKeys: ["OPENAI_API_KEY", "CODEX_API_KEY"],
     missing: "Não achei o `codex` no PATH. Instale o Codex CLI e rode `codex login` para entrar com a sua conta do ChatGPT.",
   },
 };
@@ -83,7 +79,8 @@ export interface RunAgentDeps {
 /** Runs the brief with the dev's own agent, output streamed to the terminal; returns its exit code. */
 export async function runAgent(options: RunAgentOptions, deps: RunAgentDeps): Promise<number> {
   const invocation = INVOCATIONS[options.agent];
-  const env = childEnv(deps.env, invocation.apiKeys);
+  // No API credential of any provider, whatever the classifier's auth: the agent runs on the subscription (ADR-0010).
+  const env = childEnv(deps.env);
   try {
     return (await deps.spawn(invocation.bin, invocation.args, options.brief, { env, cwd: options.root })) ?? 1;
   } catch (error) {

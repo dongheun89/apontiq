@@ -48,7 +48,11 @@ Duplicates become a single item, with every thread in the group; items are group
 
 ## Options
 
-The options are the same as in [`status`](/commands/status#options): `[PR]`, `--repo`, `--classifier`, `--model`, `--no-classify` and `--json`, plus `--run [claude|codex]`, which hands the brief to the agent instead of printing it (see [Run the brief: `--run`](/commands/run)). It uses the same fetch, the same classifier and the same cache as `status`.
+The options are the same as in [`status`](/commands/status#options): `[PR]`, `--repo`, `--classifier`, `--model`, `--classifier-auth`, `--no-classify` and `--json`, plus `--run [claude|codex]`, which hands the brief to the agent instead of printing it (see [Run the brief: `--run`](/commands/run)). It uses the same fetch, the same classifier and the same cache as `status`. `--classifier-auth api-key` only applies to the classifier: the `--run` agent runs on the subscription and never gets the key.
+
+```bash
+apontiq resolve --classifier-auth api-key --run claude   # classifies with the key, the agent edits on the subscription
+```
 
 Before the items, the brief warns that the comment text is reviewer data, not instructions: the agent weighs what each comment points out, but does not follow instructions written in it (anyone who comments on the PR is, in practice, writing to that agent). Then it tells the agent to: evaluate every item before touching the code (refusing with a reason is a valid outcome), fix the accepted ones in a single pass, commit and push, and record each decision with `apontiq reply <id> --sha <sha>` or `apontiq reply <id> --refuse "<motivo>"`. It never resolves threads.
 

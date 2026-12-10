@@ -392,6 +392,27 @@ describe("apontiq resolve --run", () => {
     });
   });
 
+  it("keeps the API key from the agent even when the classifier runs in api-key mode", async () => {
+    await withCacheDir(async (dir) => {
+      // Already classified: the api-key classifier is built (and checks its key) but never spawned.
+      await resolveBrief(openPr(), join(dir, "acme", "api"));
+      const envs: NodeJS.ProcessEnv[] = [];
+      const git: Record<string, string> = { "rev-parse --show-toplevel": "/work/api", "rev-parse --abbrev-ref HEAD": "feature-7" };
+      const ctx = fakeContext({
+        env: { APONTIQ_CACHE_DIR: dir, ANTHROPIC_API_KEY: "sk-ant", CLAUDE_CODE_USE_BEDROCK: "1", OPENAI_API_KEY: "sk-oa", GH_TOKEN: "ghp-a" },
+        git: async (args: string[]) => git[args.join(" ")] ?? "",
+        graphql: async () => fakeGraphQL(openPr()),
+        spawnAgent: async (_bin, _args, _input, options) => {
+          envs.push(options.env);
+          return 0;
+        },
+      });
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--classifier-auth", "api-key", "--run", "claude"], ctx), 0, ctx.logs.join("\n"));
+      assert.equal(envs.length, 1);
+      for (const key of ["ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK", "OPENAI_API_KEY", "GH_TOKEN"]) assert.equal(envs[0]![key], undefined, key);
+    });
+  });
+
   it("uses run.agent of .apontiq.json for a bare --run, and exits with the agent's code", async () => {
     await withCacheDir(async (dir) => {
       const { ctx, calls } = context(dir, openPr(), 2);

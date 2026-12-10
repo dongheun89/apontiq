@@ -1,6 +1,6 @@
 # GitHub Action: o fechamento em cada PR, sem instalar nada
 
-Publica o `apontiq/fechamento` a cada revisão, comentário ou commit, sem rodar nada na máquina, sem servidor e sem crédito de API. A cada disparo ela instala o Apontiq pela fonte, restaura o cache de classificação, roda `apontiq status <PR> --post` e salva o cache. O status sai em nome do `github-actions[bot]`.
+Publica o `apontiq/fechamento` a cada revisão, comentário ou commit, sem rodar nada na máquina e sem servidor. A cada disparo ela instala o Apontiq pela fonte, restaura o cache de classificação, roda `apontiq status <PR> --post` e salva o cache. O status sai em nome do `github-actions[bot]`.
 
 Crie `.github/workflows/apontiq.yml` no repositório do time:
 
@@ -32,6 +32,8 @@ jobs:
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
+
+Num repositório de time, a chave da Claude API no `anthropic-api-key` é a melhor escolha, a partir da primeira versão depois da 0.1.2: a `@v0.1.2` ainda não conhece esse input e, só com a chave, roda com `--no-classify`. Veja [Qual credencial usar](#qual-credencial-usar).
 
 ## Fixar a versão
 
@@ -73,7 +75,8 @@ A partir da 1.0, a tag `v1` vai acompanhar a última versão 1.x.y: com `@v1`, o
 
 | Entrada | Padrão | O que faz |
 |---|---|---|
-| `claude-code-oauth-token` | — | Token da assinatura do Claude Code. Com ele, as threads novas são classificadas pelo `claude -p`. Sem ele, a Action roda com `--no-classify` |
+| `anthropic-api-key` | — | Chave da Claude API, para repositório de time, a partir da primeira versão depois da 0.1.2. Com ela, as threads novas são classificadas pelo `claude -p` com `--classifier-auth api-key`, cobradas na conta da chave, a não ser que o ambiente do job ligue o `CLAUDE_CODE_USE_BEDROCK`, o `CLAUDE_CODE_USE_VERTEX` ou o `CLAUDE_CODE_USE_FOUNDRY`, que o Claude Code põe na frente da chave (o log diz qual). Vence o `claude-code-oauth-token` |
+| `claude-code-oauth-token` | — | Token da assinatura do Claude Code, para repositório pessoal. Com ele, as threads novas são classificadas pelo `claude -p` nessa assinatura. Sem ele nem a chave, a Action roda com `--no-classify` |
 | `model` | `haiku` | Modelo usado na classificação |
 | `github-token` | <code v-pre>${{ github.token }}</code> | Token que publica o status |
 | `pull-request` | número do PR do evento | Só mude para chamar a Action fora dos eventos de PR |
@@ -82,16 +85,44 @@ A partir da 1.0, a tag `v1` vai acompanhar a última versão 1.x.y: com `@v1`, o
 
 `statuses: write` publica o commit status; `pull-requests: read` lê as threads de review; `contents: read` é o mínimo para o workflow existir. Nada mais.
 
-## Token da assinatura
+## Qual credencial usar {#qual-credencial-usar}
 
-A classificação usa a sua assinatura do Claude Code, não uma chave de API ([ADR-0002](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0002-classificacao-pela-assinatura-do-claude-code.md)); a Action nunca lê `ANTHROPIC_API_KEY`. Quem é dono do repositório gera o token uma vez:
+A Action classifica com o `claude -p` e aceita uma de duas credenciais. Como no próprio guia da Anthropic para o [Claude Code no GitHub Actions](https://code.claude.com/docs/en/github-actions), use:
+
+| Repositório | Input | Secret | Quem paga |
+|---|---|---|---|
+| De um time ou de uma organização | `anthropic-api-key` | `ANTHROPIC_API_KEY`, uma chave do [Claude Console](https://platform.claude.com) | A conta da chave no Console, como uso de API |
+| O seu, pessoal | `claude-code-oauth-token` | `CLAUDE_CODE_OAUTH_TOKEN`, do `claude setup-token` | O limite da sua assinatura |
+
+O token da assinatura fica preso à assinatura de quem rodou o `claude setup-token`: num repositório de time, cada PR gasta o limite dessa pessoa, e a classificação para quando o token vence ou a pessoa sai. Com a chave, a Action roda `status --classifier-auth api-key` ([ADR-0010](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0010-chave-de-api-por-opcao.md)): só o `claude -p` do classificador recebe a chave. Com os dois inputs, vale a chave, como no próprio Claude Code, e o log avisa:
+
+```text
+Classificação pela chave de API (anthropic-api-key); o claude-code-oauth-token fica sem uso.
+```
+
+O modo vem dos inputs, não do `classifier.auth` do `.apontiq.json`: só o workflow sabe qual secret passou. Nos dois casos o `model` padrão é o `haiku`, o mais barato.
+
+### Chave de API
+
+1. No [Claude Console](https://platform.claude.com), crie uma chave para este repositório.
+2. No repositório, abra **Settings → Secrets and variables → Actions → New repository secret**, com o nome `ANTHROPIC_API_KEY`, e cole a chave.
+3. No workflow, troque a linha do `claude-code-oauth-token` pelo input `anthropic-api-key`, com o secret `ANTHROPIC_API_KEY`. O input chega na primeira versão depois da 0.1.2: fixe a Action nessa versão.
+
+Para vários repositórios, um secret da organização evita uma cópia por repositório.
+
+### Token da assinatura
 
 1. Na sua máquina, com o Claude Code instalado, rode `claude setup-token` e copie o token (`sk-ant-oat01-…`).
 2. No repositório, abra **Settings → Secrets and variables → Actions → New repository secret**, com o nome `CLAUDE_CODE_OAUTH_TOKEN`, e cole o token.
+3. Passe o token à Action com `claude-code-oauth-token`, como no workflow do início desta página.
 
-O token fica na sua conta: quem roda a classificação gasta o limite da sua assinatura. Por isso o `model` padrão é o `haiku`.
+O token fica na sua conta: quem roda a classificação gasta o limite da sua assinatura.
 
-## Sem o secret
+### Codex e o login do ChatGPT
+
+A Action só instala o Claude Code, então classifica sempre com o `claude`, diga o que disser o `classifier.provider`. Não leve o login do ChatGPT do Codex (`~/.codex/auth.json`) para o CI de um repositório público: a OpenAI reserva esse fluxo para automação privada de confiança e diz para não usá-lo em repositório público ou de código aberto ([autenticação em CI/CD](https://learn.chatgpt.com/docs/auth/ci-cd-auth)).
+
+## Sem credencial
 
 A Action funciona do mesmo jeito, com `--no-classify`: o status traz só as contagens do fechamento mecânico, e o log avisa que os graves não são detectados sem classificação (o status pode sair `success` mesmo com um grave pendente).
 
@@ -101,7 +132,7 @@ A Action roda sem checkout, então lê o `.apontiq.json` da branch base do PR pe
 
 ## Versão do Claude Code
 
-O passo de instalação fixa o pacote (`@anthropic-ai/claude-code@2.1.337` no `action.yml`), porque o job roda com o token da sua assinatura no ambiente. Para atualizar, troque a versão nessa linha (`npm view @anthropic-ai/claude-code version` mostra a mais recente), leia o changelog e rode a Action num PR de teste antes de fixar uma tag.
+O passo de instalação fixa o pacote (`@anthropic-ai/claude-code@2.1.337` no `action.yml`), porque o Claude Code roda com a sua chave ou o token da sua assinatura no ambiente. Para atualizar, troque a versão nessa linha (`npm view @anthropic-ai/claude-code version` mostra a mais recente), leia o changelog e rode a Action num PR de teste antes de fixar uma tag.
 
 ## Cache
 

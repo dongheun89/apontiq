@@ -24,6 +24,7 @@ O `preflight` e o `resolve` aceitam [`--run [claude|codex]`](/pt-BR/comandos/run
 | `--repo <dono/nome>` | todos menos `init` | Repositório; o padrão é o remote `origin` do diretório atual |
 | `--classifier <nome>` | `scan`, `status`, `resolve` | `claude` (`claude -p`) ou `codex` (`codex exec`) |
 | `--model <modelo>` | `scan`, `status`, `resolve` | Modelo do classificador (`haiku`, `sonnet`, `opus`… no Claude) |
+| `--classifier-auth <modo>` | `scan`, `status`, `resolve` | `subscription` (padrão) ou `api-key`, que cobra na [chave de API do ambiente](/pt-BR/guia/privacidade#modo-api-key) |
 | `--no-classify` | `scan`, `status`, `resolve` | Não chama o classificador; usa só o fechamento mecânico e o cache |
 | `--json` | `scan`, `preflight`, `status`, `resolve` | Saída em JSON. A do `status` e a do `resolve` têm `schemaVersion` |
 | `--dry-run` | `init`, `status --post`, `reply` | Mostra o que faria, sem gravar nem publicar |

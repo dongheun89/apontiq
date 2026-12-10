@@ -42,14 +42,38 @@ describe("runAction", () => {
     const { calls, deps } = harness();
     const code = await runAction({ ...BASE_ENV, CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-x" }, deps);
     assert.equal(code, 0);
-    assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--classifier", "claude", "--model", "haiku"]]);
+    assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--classifier", "claude", "--classifier-auth", "subscription", "--model", "haiku"]]);
   });
 
-  it("falls back to --no-classify and says graves are not detected when the token is absent or blank", async () => {
+  it("classifies in api-key mode with the API key input, which wins over the subscription token", async () => {
+    for (const oauth of [undefined, "sk-ant-oat01-x"]) {
+      const { calls, logs, deps } = harness();
+      assert.equal(await runAction({ ...BASE_ENV, ANTHROPIC_API_KEY: "sk-ant-api03-x", CLAUDE_CODE_OAUTH_TOKEN: oauth }, deps), 0);
+      assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--classifier", "claude", "--classifier-auth", "api-key", "--model", "haiku"]]);
+      assert.match(logs.join("\n"), /Classificação pela chave de API \(anthropic-api-key\)/);
+    }
+  });
+
+  it("names the cloud switch, not the key, when the job env puts a cloud provider ahead of the API key", async () => {
+    for (const [name, value] of [["CLAUDE_CODE_USE_BEDROCK", "1"], ["CLAUDE_CODE_USE_VERTEX", "true"]]) {
+      const { calls, logs, deps } = harness();
+      await runAction({ ...BASE_ENV, ANTHROPIC_API_KEY: "sk-ant-api03-x", [name!]: value }, deps);
+      assert.deepEqual(calls[0]!.slice(-4, -2), ["--classifier-auth", "api-key"]);
+      const log = logs.join("\n");
+      assert.match(log, new RegExp(`Classificação pela conta de nuvem do ${name}, que o Claude Code põe na frente da anthropic-api-key`));
+      assert.doesNotMatch(log, /Classificação pela chave de API/);
+    }
+    const { logs, deps } = harness();
+    await runAction({ ...BASE_ENV, ANTHROPIC_API_KEY: "sk-ant-api03-x", CLAUDE_CODE_USE_BEDROCK: "0" }, deps);
+    assert.match(logs.join("\n"), /Classificação pela chave de API \(anthropic-api-key\)/);
+  });
+
+  it("falls back to --no-classify and says graves are not detected when neither credential is set", async () => {
     for (const token of [undefined, "", "  "]) {
       const { calls, logs, deps } = harness();
-      await runAction({ ...BASE_ENV, CLAUDE_CODE_OAUTH_TOKEN: token }, deps);
+      await runAction({ ...BASE_ENV, CLAUDE_CODE_OAUTH_TOKEN: token, ANTHROPIC_API_KEY: token }, deps);
       assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--no-classify"]]);
+      assert.match(logs.join("\n"), /Sem anthropic-api-key nem claude-code-oauth-token: rodando com --no-classify/);
       assert.match(logs.join("\n"), /graves não são detectados sem classificação/);
     }
   });
@@ -94,7 +118,7 @@ describe("runAction", () => {
 
   it("for a PR from a fork never classifies and does not post: the token is read-only there", async () => {
     const { calls, logs, deps } = harness(FORK_EVENT);
-    const code = await runAction({ ...BASE_ENV, CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-x" }, deps);
+    const code = await runAction({ ...BASE_ENV, CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-x", ANTHROPIC_API_KEY: "sk-ant-api03-x" }, deps);
     assert.equal(code, 0);
     assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--no-classify"]]);
     assert.match(logs.join("\n"), /fork/);
@@ -112,7 +136,7 @@ describe("runAction", () => {
       throw new Error("ENOENT");
     };
     await runAction({ ...BASE_ENV, GITHUB_EVENT_PATH: undefined, CLAUDE_CODE_OAUTH_TOKEN: "t" }, deps);
-    assert.deepEqual(calls[0], ["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--classifier", "claude", "--model", "haiku"]);
+    assert.deepEqual(calls[0], ["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--classifier", "claude", "--classifier-auth", "subscription", "--model", "haiku"]);
   });
 
   it("propagates the exit code of the status command", async () => {

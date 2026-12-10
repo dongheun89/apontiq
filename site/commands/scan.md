@@ -8,6 +8,7 @@ apontiq scan                          # last 6 months of the origin remote
 apontiq scan --since 90d --out diagnostico.md
 apontiq scan --repo dono/nome --max-prs 100 --model haiku
 apontiq scan --classifier codex       # classifies with Codex instead of Claude
+apontiq scan --classifier-auth api-key   # bills the API key in the environment, not the subscription
 apontiq scan --no-classify            # closure only, without calling the classifier
 apontiq scan --refresh                # ignores the cached PRs and reads the window again
 ```
@@ -45,6 +46,7 @@ After the closure come the ignored severe findings, the reviewer scorecard, the 
 | `--refresh` | — | Ignores the cached PRs and reads the window again from GitHub (see [Cache and resuming](#cache-and-resuming)) |
 | `--classifier <nome>` | `claude` | `claude` (`claude -p`) or `codex` (`codex exec`) |
 | `--model <modelo>` | `sonnet` with claude; Codex's own default with codex | Classifier model (`haiku`, `sonnet`, `opus`… for Claude) |
+| `--classifier-auth <modo>` | `subscription` | `subscription` or `api-key`: with `api-key`, the classifier uses the API key or cloud account in the environment (see [Classifying with an API key](/guide/privacy#api-key-mode)) |
 | `--batch-size <n>` | `30` | Threads per classifier call |
 | `--concurrency <n>` | `2` | Calls in parallel |
 | `--reclassify` | — | Classifies again what is already in the cache |
@@ -64,7 +66,7 @@ Classificando 289 threads em 10 lote(s) com claude-code:sonnet…
 apontiq: O classificador não conseguiu entrar: claude -p sem login válido (Not logged in · Please run /login). Rode `claude` para entrar com a sua assinatura, ou use `--no-classify` para seguir só com o fechamento mecânico.
 ```
 
-With Codex the next step is `codex login`. The command exits with code 1. What earlier batches already classified stays in the cache. Any other batch error keeps the usual behavior: a later batch that fails is skipped, the log says which one, and the next run tries it again.
+With Codex the next step is `codex login`. With `--classifier-auth api-key`, the message says the CLI rejected the credential in the environment and points at the key (`ANTHROPIC_API_KEY`, or `CODEX_API_KEY`/`OPENAI_API_KEY`) instead of the login; with no credential at all, the scan stops before reading GitHub (see [Classifying with an API key](/guide/privacy#api-key-mode)). The command exits with code 1. What earlier batches already classified stays in the cache. Any other batch error keeps the usual behavior: a later batch that fails is skipped, the log says which one, and the next run tries it again.
 
 ## Cache and resuming {#cache-and-resuming}
 
