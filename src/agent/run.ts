@@ -6,6 +6,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { childEnv } from "../child-env.ts";
 import { WORKTREE_SENSITIVE_DIRS, isSensitivePath, porcelainPaths } from "../domain/sensitive-paths.ts";
 import type { Git } from "../git.ts";
+import { messagesFor, type Language } from "../i18n/language.ts";
 
 export const RUN_AGENTS = ["claude", "codex"] as const;
 export type RunAgent = (typeof RUN_AGENTS)[number];
@@ -30,7 +31,6 @@ export const streamCommand: StreamCommand = (bin, args, input, options) =>
 interface Invocation {
   bin: string;
   args: string[];
-  missing: string;
 }
 
 // Editing only, never anything that leaves the machine (ADR-0006). claude: restricted
@@ -47,7 +47,6 @@ const INVOCATIONS: Record<RunAgent, Invocation> = {
       "--tools", "Read,Edit,Write,Glob,Grep",
       "--permission-mode", "acceptEdits",
     ],
-    missing: "Não achei o `claude` no PATH. Instale o Claude Code e rode `claude` uma vez para entrar com a sua conta.",
   },
   codex: {
     bin: "codex",
@@ -59,7 +58,6 @@ const INVOCATIONS: Record<RunAgent, Invocation> = {
       "-c", "sandbox_workspace_write.network_access=false",
       "-",
     ],
-    missing: "Não achei o `codex` no PATH. Instale o Codex CLI e rode `codex login` para entrar com a sua conta do ChatGPT.",
   },
 };
 
@@ -74,6 +72,7 @@ export interface RunAgentOptions {
 export interface RunAgentDeps {
   spawn: StreamCommand;
   env: NodeJS.ProcessEnv;
+  language: Language;
 }
 
 /** Runs the brief with the dev's own agent, output streamed to the terminal; returns its exit code. */
@@ -84,7 +83,7 @@ export async function runAgent(options: RunAgentOptions, deps: RunAgentDeps): Pr
   try {
     return (await deps.spawn(invocation.bin, invocation.args, options.brief, { env, cwd: options.root })) ?? 1;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Error(invocation.missing);
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Error(messagesFor(deps.language).run.agentMissing[options.agent]);
     throw error;
   }
 }
@@ -174,8 +173,8 @@ export async function snapshotWorktree(git: Git, root: string, hooks?: string): 
   return snapshot;
 }
 
-function invalid(value: string): Error {
-  return new Error(`--run precisa ser ${RUN_AGENTS.join(" ou ")}, recebi "${value}".`);
+function invalid(value: string, language: Language): Error {
+  return new Error(messagesFor(language).run.invalidAgent(RUN_AGENTS, value));
 }
 
 /**
@@ -183,21 +182,21 @@ function invalid(value: string): Error {
  * is taken out of the args first. A bare `--run` (`true`) means the agent of
  * `.apontiq.json`. The token after `--run` is its value unless it is a flag or a PR number.
  */
-export function parseRunFlag(args: readonly string[]): { args: string[]; run: RunAgent | true | undefined } {
+export function parseRunFlag(args: readonly string[], language: Language): { args: string[]; run: RunAgent | true | undefined } {
   const rest: string[] = [];
   let run: RunAgent | true | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]!;
     if (arg.startsWith("--run=")) {
       const value = arg.slice("--run=".length);
-      if (!isRunAgent(value)) throw invalid(value);
+      if (!isRunAgent(value)) throw invalid(value, language);
       run = value;
     } else if (arg === "--run") {
       const next = args[index + 1];
       if (next === undefined || next.startsWith("-") || /^#?\d+$/.test(next)) {
         run = true;
       } else {
-        if (!isRunAgent(next)) throw invalid(next);
+        if (!isRunAgent(next)) throw invalid(next, language);
         run = next;
         index += 1;
       }

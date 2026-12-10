@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { parseRunFlag } from "../agent/run.ts";
+import { messagesFor } from "../i18n/language.ts";
 import { renderResolveMarkdown } from "../report/resolve-markdown.ts";
 import { resolveNextSteps, runModeSection } from "../report/run-mode.ts";
 import { buildResolveBrief, type ResolveBrief } from "../report/resolve.ts";
@@ -30,19 +31,17 @@ export async function runResolve(options: StatusOptions, deps: StatusDeps): Prom
 async function assertCloneReadyForRun(pr: ResolveBrief["pullRequest"], context: CommandContext): Promise<void> {
   const head = pr.headRefName;
   const branch = await context.git(["rev-parse", "--abbrev-ref", "HEAD"], context.cwd);
-  if (branch !== head) {
-    const where = !branch || branch === "HEAD" ? "o clone está com HEAD destacado" : `o clone está em ${branch}`;
-    throw new Error(`O PR #${pr.number} usa a branch ${head}, e ${where}. Rode \`git switch ${head}\` (ou \`gh pr checkout ${pr.number}\`) antes do --run.`);
-  }
+  const t = messagesFor(context.language).resolve;
+  if (branch !== head) throw new Error(t.wrongBranch(pr.number, head, !branch || branch === "HEAD" ? null : branch));
   if ((await context.git(["status", "--porcelain"], context.cwd)) !== "") {
-    throw new Error("Há mudanças não commitadas no clone. Faça o commit delas ou guarde com `git stash -u` antes do --run, para o diff do agente ficar só com o que ele mudou.");
+    throw new Error(t.uncommittedChanges);
   }
 }
 
 export const resolveCommand: Command = {
   name: "resolve",
   async run(args, context) {
-    const run = parseRunFlag(args);
+    const run = parseRunFlag(args, context.language);
     const { values, positionals } = parseArgs({
       args: run.args,
       allowPositionals: true,
@@ -56,8 +55,8 @@ export const resolveCommand: Command = {
         json: { type: "boolean", default: false },
       },
     });
-    if (positionals.length > 1) throw new Error("Passe no máximo um número de PR.");
-    if (run.run !== undefined && values.json) throw new Error("--run não combina com --json.");
+    if (positionals.length > 1) throw new Error(messagesFor(context.language).resolve.onePrAtMost);
+    if (run.run !== undefined && values.json) throw new Error(messagesFor(context.language).run.notWithJson);
 
     const repo = await resolveRepo(values.repo, context);
     const config = await resolveConfig(context);
@@ -72,7 +71,7 @@ export const resolveCommand: Command = {
       context.stdout(`${JSON.stringify(brief, null, 2)}\n`);
       return;
     }
-    const markdown = renderResolveMarkdown(brief);
+    const markdown = renderResolveMarkdown(brief, context.language);
     const agent = resolveRunAgent(run.run, config);
     if (agent === undefined || brief.summary.items === 0) {
       context.stdout(markdown);
@@ -80,6 +79,6 @@ export const resolveCommand: Command = {
     }
     await assertCloneReadyForRun(brief.pullRequest, context);
     const ids = brief.items.flatMap((item) => item.ids);
-    return runBriefWithAgent(agent, markdown + runModeSection("resolve"), resolveNextSteps({ number, ids, repoFlag: values.repo }), context);
+    return runBriefWithAgent(agent, markdown + runModeSection("resolve", context.language), resolveNextSteps({ number, ids, repoFlag: values.repo }, context.language), context);
   },
 };

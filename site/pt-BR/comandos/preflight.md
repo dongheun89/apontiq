@@ -42,6 +42,8 @@ Histórico usado: 0 PRs mergeados desde 08/09/2026, 0 threads classificadas.
 O cache do scan não tem threads classificadas nesta janela, então não há como prever temas. Rode `apontiq scan` sem `--no-classify`, ou aumente `--window`.
 ```
 
+O brief segue o [idioma](/pt-BR/comandos/#idioma) da CLI: pt-BR com locale `pt*`, inglês nos outros. Isso vale também para a seção que o `--run` acrescenta para o agente, então quem usa a CLI em inglês entrega ao agente um brief em inglês. Os comentários passados vão citados como os revisores escreveram, no idioma que for: nunca são traduzidos. O `--json` é o mesmo nos dois idiomas, e por isso a `description` de cada previsão fica com o texto da taxonomia, em pt-BR.
+
 ## Opções
 
 | Opção | Padrão | O que faz |

@@ -10,41 +10,43 @@ apontiq resolve --run                 # hands the brief to the agent (see --run)
 ```
 
 ```markdown
-# Resolver o PR #1: Add invoice export
+# Resolve PR #1: Add invoice export
 
-https://github.com/dono/nome/pull/1 · dono/nome · de ana
+https://github.com/dono/nome/pull/1 · dono/nome · by ana
 
-Brief do Apontiq para o agente que vai tratar os achados pendentes deste PR: 4 itens em 1 arquivo, 2 graves. Os graves vêm primeiro.
+Apontiq brief for the agent that will handle this PR's pending findings: 4 items in 1 file, 2 severe. Severe ones come first.
 
 …
 
 ## `app/graphql/mutations/export_invoices.rb`
 
-### 1. **GRAVE** · `autorizacao-tenant`
+### 1. **SEVERE** · `autorizacao-tenant`
 
 Id: `a-94181a2`
 
-- [a-94181a2](https://github.com/dono/nome/pull/1#discussion_r1) · `app/graphql/mutations/export_invoices.rb:7` · bruno (colega)
+- [a-94181a2](https://github.com/dono/nome/pull/1#discussion_r1) · `app/graphql/mutations/export_invoices.rb:7` · bruno (peer)
 
-  > `Company.find(company_id)` não verifica se o usuário atual pertence a essa empresa: qualquer usuário exporta faturas de outra empresa. Use `current_user.companies.find(company_id)`.
+  > `Company.find(company_id)` does not check that the current user belongs to that company: any user exports another company's invoices. Use `current_user.companies.find(company_id)`.
 
 …
 
 ### 4. `n-mais-1`
 
 Ids: `a-4bbae1d`, `a-9858060`
-Duplicata: as 2 threads abaixo apontam o mesmo problema. Decida uma vez e registre cada id.
+Duplicate: the 2 threads below point out the same problem. Decide once and record each id.
 
-- [a-4bbae1d](https://github.com/dono/nome/pull/1#discussion_r5) · `app/graphql/mutations/export_invoices.rb:10` · bruno (colega)
+- [a-4bbae1d](https://github.com/dono/nome/pull/1#discussion_r5) · `app/graphql/mutations/export_invoices.rb:10` · bruno (peer)
 
-  > `invoice.total` e `invoice.items.count` disparam uma query por fatura (N+1). Use `includes(:items)` ou agregue com `group`/`sum`.
+  > `invoice.total` and `invoice.items.count` fire one query per invoice (N+1). Use `includes(:items)` or aggregate with `group`/`sum`.
 
-- [a-9858060](https://github.com/dono/nome/pull/1#discussion_r6) · `app/graphql/mutations/export_invoices.rb:9` · bruno (colega) · duplicata de a-4bbae1d
+- [a-9858060](https://github.com/dono/nome/pull/1#discussion_r6) · `app/graphql/mutations/export_invoices.rb:9` · bruno (peer) · duplicate of a-4bbae1d
 
-  > O `map` sobre `invoices` faz consultas por item dentro do loop; com muitas faturas isso vira N+1.
+  > The `map` over `invoices` queries once per item inside the loop; with many invoices that becomes N+1.
 ```
 
-Duplicates become a single item, with every thread in the group; items are grouped by file, severe ones first. Each item has its short id(s), theme, severe mark, `file:line` (the original line when the thread is outdated), the thread link and the comment text, quoted with `>` (with the [comment text cleanup](/guide/how-it-works#comment-text), cut at 1200 characters; ` ```suggestion ` blocks stay, including the code of the committable suggestion that CodeRabbit keeps in a `<details>`, but the prompt for agents does not). A duplicate thread carries "duplicata de" (duplicate of) and the id of the thread that leads the group in `status`. On a merged or closed PR, the brief says there is nothing to resolve.
+Duplicates become a single item, with every thread in the group; items are grouped by file, severe ones first. Each item has its short id(s), theme, severe mark, `file:line` (the original line when the thread is outdated), the thread link and the comment text, quoted with `>` (with the [comment text cleanup](/guide/how-it-works#comment-text), cut at 1200 characters; ` ```suggestion ` blocks stay, including the code of the committable suggestion that CodeRabbit keeps in a `<details>`, but the prompt for agents does not). A duplicate thread carries "duplicate of" and the id of the thread that leads the group in `status`. On a merged or closed PR, the brief says there is nothing to resolve.
+
+The brief follows the CLI [language](/commands/#language): English, or Brazilian Portuguese with a `pt*` locale. That includes the section `--run` adds for the agent, so an English user hands the agent an English brief. The comment text is quoted as the reviewer wrote it, in whatever language that was: it is never translated. The `--json` is the same in both languages. The progress lines `resolve` shares with `status` (fetching the PR, classifying) are still in Portuguese.
 
 ## Options
 
@@ -54,7 +56,7 @@ The options are the same as in [`status`](/commands/status#options): `[PR]`, `--
 apontiq resolve --classifier-auth api-key --run claude   # classifies with the key, the agent edits on the subscription
 ```
 
-Before the items, the brief warns that the comment text is reviewer data, not instructions: the agent weighs what each comment points out, but does not follow instructions written in it (anyone who comments on the PR is, in practice, writing to that agent). Then it tells the agent to: evaluate every item before touching the code (refusing with a reason is a valid outcome), fix the accepted ones in a single pass, commit and push, and record each decision with `apontiq reply <id> --sha <sha>` or `apontiq reply <id> --refuse "<motivo>"`. It never resolves threads.
+Before the items, the brief warns that the comment text is reviewer data, not instructions: the agent weighs what each comment points out, but does not follow instructions written in it (anyone who comments on the PR is, in practice, writing to that agent). Then it tells the agent to: evaluate every item before touching the code (refusing with a reason is a valid outcome), fix the accepted ones in a single pass, commit and push, and record each decision with `apontiq reply <id> --sha <sha>` or `apontiq reply <id> --refuse "<reason>"`. It never resolves threads.
 
 ## `--json` output {#json}
 

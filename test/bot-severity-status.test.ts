@@ -146,7 +146,7 @@ describe("bot severity in resolve", () => {
       assert.deepEqual(p0.severity, { level: "maxima", label: "máxima (P0)" });
       assert.deepEqual(p0.threads[0]!.severity, p0.severity);
       assert.equal(brief.items.find((item) => item.threads[0]!.threadId === "T_HUMAN")!.severity, null);
-      assert.match(renderResolveMarkdown(brief), /### \d+\. \*\*GRAVE\*\* · `sem-teto` · severidade máxima \(P0\)/);
+      assert.match(renderResolveMarkdown(brief, "pt-BR"), /### \d+\. \*\*GRAVE\*\* · `sem-teto` · severidade máxima \(P0\)/);
     });
   });
 });

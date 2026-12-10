@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { botSeverity, highestSeverity, openingSeverity } from "../src/domain/bot-severity.ts";
+import { botSeverity, highestSeverity, openingSeverity, severityMarker } from "../src/domain/bot-severity.ts";
 import { comment } from "./fixtures.ts";
 
 const CODEX_P0 = "**<sub><sub>![P0 Badge](https://img.shields.io/badge/P0-red?style=flat)</sub></sub>  Drop the tenant filter**\n\nThe query reads every account.";
@@ -29,6 +29,12 @@ describe("botSeverity", () => {
     assert.deepEqual(botSeverity(RABBIT_OLD), { level: "maxima", label: "máxima (Critical)" });
     assert.deepEqual(botSeverity(RABBIT_OLD_MINOR), { level: "media", label: "média (Minor)" });
     assert.equal(botSeverity("_⚠️ Potential issue_ | _🟠 Major_\n\nx")?.level, "alta");
+  });
+
+  it("gives back what the bot wrote, apart from the pt-BR level of the label", () => {
+    assert.equal(severityMarker(botSeverity(CODEX_P0)!), "P0");
+    assert.equal(severityMarker(botSeverity(RABBIT_OLD_MINOR)!), "Minor");
+    assert.equal(severityMarker(botSeverity(RABBIT_MAJOR)!), "Major");
   });
 
   it("returns null for a human comment, with or without the words", () => {

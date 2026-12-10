@@ -20,7 +20,7 @@ import { findOpenPullRequestForBranch } from "../github/pull-requests.ts";
 import { parseRepoSlug, repoFromGitRemote } from "../github/repo.ts";
 import type { RepoRef } from "../domain/types.ts";
 import type { Messages } from "../i18n/en.ts";
-import { resolveLanguage, type Language } from "../i18n/language.ts";
+import { messagesFor, resolveLanguage, type Language } from "../i18n/language.ts";
 
 /** Process-level effects a command may use. Tests swap any of them. */
 export interface CommandContext {
@@ -144,16 +144,17 @@ export function resolveRunAgent(flag: RunAgent | true | undefined, config: Apont
  * for the dev: the agent only edits; commit, push and replies stay with the dev (ADR-0006).
  */
 export async function runBriefWithAgent(agent: RunAgent, brief: string, nextSteps: string, context: CommandContext): Promise<number> {
+  const t = messagesFor(context.language).run;
   const root = await repoRoot(context.git, context.cwd);
-  if (!root) throw new Error("--run edita a árvore de trabalho: rode o comando dentro de um clone do repositório.");
-  context.log(`Executando o brief com o ${agent} em ${root}. Ele só edita arquivos; nada é enviado ao GitHub.`);
+  if (!root) throw new Error(t.notInClone);
+  context.log(t.running(agent, root));
   const hooks = await hooksDir(context.git, root);
   const before = await snapshotWorktree(context.git, root, hooks);
-  const code = await runAgent({ agent, brief, root }, { spawn: context.spawnAgent, env: context.env });
+  const code = await runAgent({ agent, brief, root }, { spawn: context.spawnAgent, env: context.env, language: context.language });
   const touched = touchedSensitivePaths(before, await snapshotWorktree(context.git, root, hooks), hooks);
-  if (touched.length > 0) context.log(sensitivePathsWarning(touched));
+  if (touched.length > 0) context.log(sensitivePathsWarning(touched, context.language));
   if (code !== 0) {
-    context.log(`O ${agent} terminou com código ${code}. Revise as mudanças antes de seguir.`);
+    context.log(t.agentFailed(agent, code));
     return code;
   }
   context.stdout(nextSteps);

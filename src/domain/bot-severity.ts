@@ -13,6 +13,11 @@ export interface BotSeverity {
 
 const LEVEL_NAME: Record<SeverityLevel, string> = { maxima: "máxima", alta: "alta", media: "média", baixa: "baixa" };
 
+/** What the bot wrote (`Critical`, `P1`): the part of `label` in parentheses. */
+export function severityMarker(severity: BotSeverity): string {
+  return severity.label.slice(LEVEL_NAME[severity.level].length + 2, -1);
+}
+
 /** Highest first. */
 export const SEVERITY_LEVELS: readonly SeverityLevel[] = ["maxima", "alta", "media", "baixa"];
 

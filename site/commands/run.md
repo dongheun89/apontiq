@@ -11,10 +11,10 @@ apontiq preflight --run claude
 The agent's output goes to the terminal, and `apontiq` exits with the agent's exit code. Without `--run`, no agent is called and the commands only print the brief. When the agent finishes successfully, Apontiq prints the rest, which is up to you:
 
 ```text
-Próximos passos (o agente só editou arquivos; nada foi enviado ao GitHub):
-1. Revise as mudanças: `git status` (arquivos novos) e `git diff`.
-2. Faça o commit e o `git push`.
-3. Registre cada decisão da lista do agente, um reply por id. Para um recusado, troque `--sha <sha>` por `--refuse "<motivo>"`.
+Next steps (the agent only edited files; nothing was sent to GitHub):
+1. Review the changes: `git status` (new files) and `git diff`.
+2. Commit and `git push`.
+3. Record each decision from the agent's list, one reply per id. For a refused one, swap `--sha <sha>` for `--refuse "<reason>"`.
    apontiq reply a-94181a2 --sha <sha> --pr 42
    apontiq reply a-4bbae1d --sha <sha> --pr 42
    apontiq reply a-9858060 --sha <sha> --pr 42
@@ -32,7 +32,7 @@ The agent only edits files ([ADR-0006](https://github.com/douglaskurotaki/aponti
 After the agent exits, Apontiq compares before and after: the `git status`, the local git config, the gitignored files inside `.github/`, `.husky/`, `.claude/` and `.codex/` (such as `.claude/settings.local.json`) and the git hooks (`.git/hooks/`, or the `core.hooksPath` folder), including a hook that only gained execute permission. If the agent touched something that runs code or changes permissions on your next commit, push or install (`.git/`, `.github/`, `.husky/`, `.claude/`, `.codex/`, `package.json` or a lockfile), Apontiq warns you before the next steps:
 
 ```text
-Atenção: o agente mexeu em caminhos sensíveis, que rodam código ou mudam permissões no seu próximo commit, push, install ou sessão de agente. Revise cada um antes de seguir:
+Warning: the agent touched sensitive paths, which run code or change permissions on your next commit, push, install or agent session. Review each one before moving on:
   .claude/settings.local.json
   .husky/pre-commit
   package.json
@@ -42,7 +42,9 @@ In a linked worktree (`git worktree add`), the hooks in `.git/hooks/` are the ma
 
 In `.git/`, the warning only compares the local config and the hooks, so a change to another file, such as `.git/info/attributes` or a worktree's own config (`config.worktree`), does not trigger a warning. It also does not look inside a repository nested in the clone, such as a worktree in `.claude/worktrees/<name>/`. Git lists that folder as a single entry, so a change to the files in it does not trigger a warning.
 
-The brief gets a final section for the agent: do not commit or push, do not run `apontiq reply`, do not resolve threads, and end with the decision for each id (`<id>: corrigir`, fix, or `<id>: recusar: <motivo>`, refuse with a reason).
+The brief gets a final section for the agent: do not commit or push, do not run `apontiq reply`, do not resolve threads, and end with the decision for each id (`<id>: fix` or `<id>: refuse: <reason>`).
+
+The brief, that section, the messages and the next steps follow the CLI [language](/commands/#language): English, or Brazilian Portuguese with a `pt*` locale, where the agent ends with `<id>: corrigir` or `<id>: recusar: <motivo>`. The section forbids the same things in both languages. The review comments inside the brief go to the agent as the reviewers wrote them, never translated, quoted with `>` and marked as reviewer data, not instructions.
 
 ## In `resolve`, the clone must be ready
 

@@ -72,7 +72,7 @@ describe("resolve brief quoting", () => {
         },
       ],
     };
-    const markdown = renderResolveMarkdown(brief);
+    const markdown = renderResolveMarkdown(brief, "pt-BR");
     assert.ok(markdown.includes("  > primeira\n  > segunda\n  > terceira\n  > quarta\n  > quinta\n  > sexta\n"), markdown);
     assert.doesNotMatch(markdown, /[\r\u2028\u2029\u0085]/);
   });

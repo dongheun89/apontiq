@@ -9,6 +9,7 @@ import type { Git } from "../git.ts";
 import { loadTeamRules } from "../rules/load-team-rules.ts";
 import type { ClassifiedTeamRule } from "../domain/team-rules.ts";
 import { formatRepo } from "../github/repo.ts";
+import { messagesFor, type Language } from "../i18n/language.ts";
 import { renderBrief } from "../report/brief.ts";
 import { preflightNextSteps, runModeSection } from "../report/run-mode.ts";
 import { cacheDir, createCache, type Cache, type ClassificationCache } from "../store/cache.ts";
@@ -23,6 +24,7 @@ export interface PreflightOptions {
   now: Date;
   prior: PriorOptions;
   graveThemes?: readonly string[];
+  language: Language;
 }
 
 export interface PreflightDeps {
@@ -71,7 +73,7 @@ function historyThreads(since: Date, prs: readonly PullRequest[], classification
 /** Active Regras do time with the theme the scan cached; never classifies, so it stays offline and fast. */
 async function cachedTeamRules(options: PreflightOptions, deps: PreflightDeps): Promise<ClassifiedTeamRule[]> {
   try {
-    const loaded = await loadTeamRules({ repo: options.repo, cwd: deps.cwd }, { git: deps.git, classifier: null, cache: deps.cache, log: () => {}, language: "pt-BR" });
+    const loaded = await loadTeamRules({ repo: options.repo, cwd: deps.cwd }, { git: deps.git, classifier: null, cache: deps.cache, log: () => {}, language: options.language });
     return loaded.available ? loaded.rules.filter((rule) => rule.removedAt === null) : [];
   } catch {
     return [];
@@ -81,7 +83,7 @@ async function cachedTeamRules(options: PreflightOptions, deps: PreflightDeps): 
 export async function runPreflight(options: PreflightOptions, deps: PreflightDeps): Promise<PreflightBrief> {
   const repo = formatRepo(options.repo);
   const prs = await deps.cache.loadPullRequests();
-  if (prs === null) throw new Error(`Não há cache do scan para ${repo}. Rode \`apontiq scan --repo ${repo}\` primeiro.`);
+  if (prs === null) throw new Error(messagesFor(options.language).preflight.noScanCache(repo));
 
   const { git } = deps;
   const root = await git(["rev-parse", "--show-toplevel"], deps.cwd);
@@ -90,7 +92,7 @@ export async function runPreflight(options: PreflightOptions, deps: PreflightDep
   try {
     mergeBase = await git(["merge-base", base, "HEAD"], root);
   } catch {
-    throw new Error(`Não achei o merge-base com ${base}. Rode \`git fetch origin\` ou passe --base <ref>.`);
+    throw new Error(messagesFor(options.language).preflight.noMergeBase(base));
   }
   const files = await touchedFiles(git, root, mergeBase);
   const abbrev = await git(["rev-parse", "--abbrev-ref", "HEAD"], root);
@@ -136,7 +138,7 @@ export async function runPreflight(options: PreflightOptions, deps: PreflightDep
 export const preflightCommand: Command = {
   name: "preflight",
   async run(args, context) {
-    const run = parseRunFlag(args);
+    const run = parseRunFlag(args, context.language);
     const { values } = parseArgs({
       args: run.args,
       options: {
@@ -147,7 +149,7 @@ export const preflightCommand: Command = {
       },
     });
 
-    if (run.run !== undefined && values.json) throw new Error("--run não combina com --json.");
+    if (run.run !== undefined && values.json) throw new Error(messagesFor(context.language).run.notWithJson);
 
     const now = context.now();
     const config = await resolveConfig(context);
@@ -162,6 +164,7 @@ export const preflightCommand: Command = {
         now,
         prior: { ...DEFAULT_PRIOR_OPTIONS, minLift: config.preflight.minLift, minThemeThreads: config.preflight.minSupport },
         graveThemes: config.graveThemes,
+        language: context.language,
       },
       { git: context.git, cwd: context.cwd, cache: createCache(cacheDir(repo, context.env)) },
     );
@@ -169,12 +172,12 @@ export const preflightCommand: Command = {
       context.stdout(`${JSON.stringify(brief, null, 2)}\n`);
       return;
     }
-    const markdown = renderBrief(brief);
+    const markdown = renderBrief(brief, context.language);
     const agent = resolveRunAgent(run.run, config);
     if (agent === undefined || brief.predictions.length === 0) {
       context.stdout(markdown);
       return;
     }
-    return runBriefWithAgent(agent, markdown + runModeSection("preflight"), preflightNextSteps(), context);
+    return runBriefWithAgent(agent, markdown + runModeSection("preflight", context.language), preflightNextSteps(context.language), context);
   },
 };

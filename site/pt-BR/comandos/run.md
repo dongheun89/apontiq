@@ -44,6 +44,8 @@ Em `.git/`, o aviso só compara a configuração local e os hooks, então uma mu
 
 O brief ganha uma seção final para o agente: não fazer commit nem push, não rodar `apontiq reply`, não resolver threads e terminar com a decisão de cada id (`<id>: corrigir` ou `<id>: recusar: <motivo>`).
 
+O brief, essa seção, as mensagens e os próximos passos seguem o [idioma](/pt-BR/comandos/#idioma) da CLI: pt-BR com locale `pt*`, inglês nos outros, em que o agente termina com `<id>: fix` ou `<id>: refuse: <reason>`. A seção proíbe as mesmas coisas nos dois idiomas. Os comentários de review dentro do brief vão ao agente como os revisores escreveram, sem tradução, citados com `>` e marcados como dado de revisor, não instrução.
+
 ## No `resolve`, o clone precisa estar pronto
 
 Antes de chamar o agente, o `resolve --run` confere duas coisas e para com uma mensagem se alguma falhar:
