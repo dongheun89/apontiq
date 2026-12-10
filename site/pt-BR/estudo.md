@@ -167,15 +167,14 @@ Outras 15 contas de bot abriram 2.740 threads em menos de 3 repositórios. Elas 
 
 ## Como reproduzir
 
-O Placar dos revisores está na branch `main` e sai na próxima versão do npm depois da 0.1.2. Até lá, rode a partir de um clone:
+O Placar dos revisores sai a partir da 0.2.0:
 
 ```bash
-git clone https://github.com/douglaskurotaki/apontiq && cd apontiq && npm ci
 STUDY="$(mktemp -d)"
 export APONTIQ_CACHE_DIR="$STUDY/cache"
-npm run dev -- scan --repo dono/nome --since 2026-09-11 --no-classify --json --out "$STUDY/dono__nome.json"
+npx apontiq@0.2.0 scan --repo dono/nome --since 2026-09-11 --no-classify --json --out "$STUDY/dono__nome.json"
 ```
 
-O relatório vai para uma pasta fora do clone, para a saída bruta nunca cair num repositório ([ADR-0004](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0004-dados-de-review-fora-do-repositorio.md)). O cache começa vazio, como no estudo: com um cache antigo, o `--no-classify` ainda lê os vereditos que uma execução com classificador deixou lá, e os números deixam de ser só mecânicos. Use o mesmo `APONTIQ_CACHE_DIR` quando um `scan` retomar depois do limite da API e quando ler os PRs do cache, abaixo.
+O relatório vai para uma pasta temporária, fora de qualquer repositório, para a saída bruta nunca cair num repositório ([ADR-0004](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0004-dados-de-review-fora-do-repositorio.md)). O cache começa vazio, como no estudo: com um cache antigo, o `--no-classify` ainda lê os vereditos que uma execução com classificador deixou lá, e os números deixam de ser só mecânicos. Use o mesmo `APONTIQ_CACHE_DIR` quando um `scan` retomar depois do limite da API e quando ler os PRs do cache, abaixo.
 
 Cada JSON tem o `closureByKind` (o fechamento por tipo de revisor) e o `reviewerScorecard` (uma linha por bot, mais os colegas e o autor do PR, com `findings`, `closure`, `resolvedChangedLine`, `resolvedUnchanged` e `changedCode`). As fatias somadas são a soma dessas contagens entre os repositórios, dividida pela soma das threads. "Sem resposta de pessoa" sai dos PRs do cache (`$APONTIQ_CACHE_DIR/<dono>/<nome>/pull-requests/`): uma thread cujos comentários depois do primeiro são todos de bots, ou que não tem nenhum. "Marcadas como resolvidas sem resposta de nenhuma pessoa" são as dessas threads com `isResolved`. O repositório mediano calcula primeiro a fatia de cada repositório e depois a mediana das fatias.

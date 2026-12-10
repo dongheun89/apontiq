@@ -186,7 +186,7 @@ apontiq reply a-94181a2 --refuse "out of scope"
 
 ### GitHub Action
 
-Publishes `apontiq/fechamento` on every PR, with nothing installed on the team's machines, using `uses: douglaskurotaki/apontiq@v0.1.2` and, in an optional secret, the subscription token; from the first version after 0.1.2 on, a Claude API key too, the better choice for a team repository. From that version on, the `language` input sets the language of the status description and of the log: `en` by default, or `pt-BR`. The full workflow is in [GitHub Action](https://apontiq.com/github-action).
+Publishes `apontiq/fechamento` on every PR, with nothing installed on the team's machines, using `uses: douglaskurotaki/apontiq@v0.2.0` and, in an optional secret, a Claude API key (for a team repository) or the subscription token (for a personal one). The `language` input sets the language of the status description and of the log: `en` by default, or `pt-BR`. The full workflow is in [GitHub Action](https://apontiq.com/github-action).
 
 This repository uses Apontiq itself: the [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) workflow publishes `apontiq/fechamento` on every PR opened from a branch in this repository, as in [#108](https://github.com/douglaskurotaki/apontiq/pull/108). On a PR from a fork, the closure shows up only in the job log, because the workflow token is read-only.
 

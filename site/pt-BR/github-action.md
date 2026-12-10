@@ -28,19 +28,19 @@ jobs:
   fechamento:
     runs-on: ubuntu-latest
     steps:
-      - uses: douglaskurotaki/apontiq@v0.1.2
+      - uses: douglaskurotaki/apontiq@v0.2.0
         with:
-          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-Num repositório de time, a chave da Claude API no `anthropic-api-key` é a melhor escolha, a partir da primeira versão depois da 0.1.2: a `@v0.1.2` ainda não conhece esse input e, só com a chave, roda com `--no-classify`. Veja [Qual credencial usar](#qual-credencial-usar).
+A chave da Claude API é a escolha para repositório de time. Num repositório pessoal, o token da assinatura do Claude Code no `claude-code-oauth-token` também serve. Veja [Qual credencial usar](#qual-credencial-usar).
 
 ## Fixar a versão
 
-A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.1.2`, roda o código da 0.1.2, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) não se movem: o repositório bloqueia apagar ou mover uma delas. A partir da 0.1.2, o log começa com a versão que rodou (os exemplos de log desta página estão em pt-BR; veja [Idioma](#idioma)):
+A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.2.0`, roda o código da 0.2.0, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) começam na `v0.2.0` e não se movem: o repositório bloqueia apagar ou mover uma delas. O log começa com a versão que rodou, no [idioma](#idioma) do job (os exemplos de log desta página estão em pt-BR):
 
 ```text
-Apontiq 0.1.2, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.1.2.
+Apontiq 0.2.0, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.2.0.
 ```
 
 Para fixar pelo commit, use o SHA completo no lugar da tag e deixe a versão num comentário:
@@ -52,7 +52,7 @@ Para fixar pelo commit, use o SHA completo no lugar da tag e deixe a versão num
 Para achar o SHA de outra versão:
 
 ```bash
-git ls-remote https://github.com/douglaskurotaki/apontiq 'refs/tags/v0.1.1' 'refs/tags/v0.1.1^{}'
+git ls-remote https://github.com/douglaskurotaki/apontiq 'refs/tags/v0.2.0' 'refs/tags/v0.2.0^{}'
 ```
 
 Uma tag anotada aparece em duas linhas, e o SHA do commit é o da linha terminada em `^{}`: a outra é o objeto da tag. Uma tag leve aparece numa linha só, que já é o commit.
@@ -75,10 +75,10 @@ A partir da 1.0, a tag `v1` vai acompanhar a última versão 1.x.y: com `@v1`, o
 
 | Entrada | Padrão | O que faz |
 |---|---|---|
-| `anthropic-api-key` | — | Chave da Claude API, para repositório de time, a partir da primeira versão depois da 0.1.2. Com ela, as threads novas são classificadas pelo `claude -p` com `--classifier-auth api-key`, cobradas na conta da chave, a não ser que o ambiente do job ligue o `CLAUDE_CODE_USE_BEDROCK`, o `CLAUDE_CODE_USE_VERTEX` ou o `CLAUDE_CODE_USE_FOUNDRY`, que o Claude Code põe na frente da chave (o log diz qual). Vence o `claude-code-oauth-token` |
+| `anthropic-api-key` | — | Chave da Claude API, para repositório de time, a partir da 0.2.0. Com ela, as threads novas são classificadas pelo `claude -p` com `--classifier-auth api-key`, cobradas na conta da chave, a não ser que o ambiente do job ligue o `CLAUDE_CODE_USE_BEDROCK`, o `CLAUDE_CODE_USE_VERTEX` ou o `CLAUDE_CODE_USE_FOUNDRY`, que o Claude Code põe na frente da chave (o log diz qual). Vence o `claude-code-oauth-token` |
 | `claude-code-oauth-token` | — | Token da assinatura do Claude Code, para repositório pessoal. Com ele, as threads novas são classificadas pelo `claude -p` nessa assinatura. Sem ele nem a chave, a Action roda com `--no-classify` |
 | `model` | `haiku` | Modelo usado na classificação |
-| `language` | `en` | Idioma da descrição do commit status e do log do job: `en` ou `pt-BR`, a partir da primeira versão depois da 0.1.2 (veja [Idioma](#idioma)) |
+| `language` | `en` | Idioma da descrição do commit status e do log do job: `en` ou `pt-BR`, a partir da 0.2.0 (veja [Idioma](#idioma)) |
 | `github-token` | <code v-pre>${{ github.token }}</code> | Token que publica o status |
 | `pull-request` | número do PR do evento | Só mude para chamar a Action fora dos eventos de PR |
 
@@ -88,7 +88,7 @@ A entrada `language` define o idioma da descrição do commit status e do log do
 
 ```yaml
         with:
-          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           language: pt-BR
 ```
 
@@ -97,7 +97,7 @@ apontiq/fechamento · failure · 1 severe pending · 3 pending · 2 decided     
 apontiq/fechamento · failure · 1 grave pendente · 3 pendentes · 2 decididos  # language: pt-BR
 ```
 
-Até a 0.1.2, a Action escrevia sempre em pt-BR. A partir da primeira versão depois da 0.1.2, ela escreve em inglês, a não ser com `language: pt-BR`, então atualizar muda a descrição que o time vê em cada PR. Só a descrição muda: o contexto, `apontiq/fechamento`, e o estado (`success` ou `failure`) são os mesmos nos dois idiomas, então a regra de proteção de branch que exige o status continua valendo. Os exemplos de log desta página saem assim com `language: pt-BR`.
+A Action escreve em inglês, a não ser com `language: pt-BR`. O idioma muda só a descrição: o contexto, `apontiq/fechamento`, e o estado (`success` ou `failure`) são os mesmos nos dois idiomas, então a regra de proteção de branch que exige o status continua valendo. Os exemplos de log desta página saem assim com `language: pt-BR`.
 
 ## Permissões
 
@@ -124,7 +124,7 @@ O modo vem dos inputs, não do `classifier.auth` do `.apontiq.json`: só o workf
 
 1. No [Claude Console](https://platform.claude.com), crie uma chave para este repositório.
 2. No repositório, abra **Settings → Secrets and variables → Actions → New repository secret**, com o nome `ANTHROPIC_API_KEY`, e cole a chave.
-3. No workflow, troque a linha do `claude-code-oauth-token` pelo input `anthropic-api-key`, com o secret `ANTHROPIC_API_KEY`. O input chega na primeira versão depois da 0.1.2: fixe a Action nessa versão.
+3. No workflow, passe o input `anthropic-api-key` com o secret `ANTHROPIC_API_KEY`, como no workflow do começo desta página.
 
 Para vários repositórios, um secret da organização evita uma cópia por repositório.
 
@@ -132,7 +132,11 @@ Para vários repositórios, um secret da organização evita uma cópia por repo
 
 1. Na sua máquina, com o Claude Code instalado, rode `claude setup-token` e copie o token (`sk-ant-oat01-…`).
 2. No repositório, abra **Settings → Secrets and variables → Actions → New repository secret**, com o nome `CLAUDE_CODE_OAUTH_TOKEN`, e cole o token.
-3. Passe o token à Action com `claude-code-oauth-token`, como no workflow do início desta página.
+3. No workflow do início desta página, troque a linha do `anthropic-api-key` por:
+
+   ```yaml
+             claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+   ```
 
 O token fica na sua conta: quem roda a classificação gasta o limite da sua assinatura.
 
