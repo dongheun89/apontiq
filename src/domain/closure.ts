@@ -50,6 +50,13 @@ export function hasReplies(thread: ReviewThread): boolean {
   return thread.comments.length > 1;
 }
 
+/** The thread with only the replies people wrote: a bot reply, from the reviewer itself or another bot, answers nothing. */
+export function withoutBotReplies(thread: ReviewThread, prAuthor: string): ReviewThread {
+  const [opening, ...replies] = thread.comments;
+  if (!opening) return thread;
+  return { ...thread, comments: [opening, ...replies.filter((reply) => reviewerKind(reply, prAuthor) !== "bot")] };
+}
+
 /**
  * State of a finding at merge time. Mechanical signals win: a reply by the PR
  * author or by the commit author citing a PR commit means fixed (`closesBySha`).

@@ -12,7 +12,7 @@ The CLI speaks Brazilian Portuguese for now: messages, help, reports and briefs 
 
 | Command | When to use | What it does | Talks to |
 |---|---|---|---|
-| [`scan`](/commands/scan) | Once, then from time to time | Review diagnosis from merged PRs: closure, themes, predicted review by path, team rules and preflight measurement | GitHub (read) and the classifier |
+| [`scan`](/commands/scan) | Once, then from time to time | Review diagnosis from merged PRs: closure, reviewer scorecard, themes, predicted review by path, team rules and preflight measurement | GitHub (read) and the classifier |
 | [`init`](/commands/init) | Once per repository | Creates `.apontiq.json`, the Claude Code skill and a block in AGENTS.md | Local files only |
 | [`preflight`](/commands/preflight) | Before you open the PR | Predicted review for the local diff, with the historical probability and examples | Local git and the cache only |
 | [`status`](/commands/status) | While the PR is open | The PR's findings and closure; `--post` publishes the `apontiq/fechamento` (closure) commit status | GitHub and the classifier |
@@ -61,6 +61,9 @@ The terms below appear in the CLI output in Portuguese. JSON keys are in English
 | `Diagnóstico de review` | review diagnosis: the title of the `scan` report | `scan` |
 | `Fechamento`, `Revisor`, `Classificadas` | closure, reviewer, classified | `scan` |
 | `Achados graves ignorados` | ignored severe findings | `scan` |
+| `Placar dos revisores`, `Achados`, `Colegas` | reviewer scorecard, findings, peers | `scan` |
+| `Resolvido, linha alterada`, `Resolvido, sem mudança`, `Mudou o código` | resolved with the line changed (a likely fix), resolved with the line unchanged (a likely dismissal), changed the code (fixed, resolved with the line changed, and changed without a record) | `scan` (reviewer scorecard) |
+| `Tema grave`, `Graves ignorados` | severe theme, ignored severe findings: shares per reviewer | `scan` (reviewer scorecard) |
 | `Temas`, `Tema`, `Rótulos novos sugeridos` | themes, theme, suggested new labels | `scan` |
 | `Review previsto por caminho`, `Caminho`, `% no caminho` | predicted review by path, path, % on the path | `scan` |
 | `Regras do time` | team rules | `scan`, `preflight` |

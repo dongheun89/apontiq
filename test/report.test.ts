@@ -7,7 +7,20 @@ import type { TeamRuleReport } from "../src/report/team-rules.ts";
 import { comment, pullRequest, thread } from "./fixtures.ts";
 
 function row(path: string, theme: string | null, overrides: Partial<FindingRow> = {}): FindingRow {
-  return { pr: 1, prUrl: "u", threadUrl: "t", path, kind: "bot", closure: "ignorado", theme, newLabel: null, ...overrides };
+  return {
+    pr: 1,
+    prUrl: "u",
+    threadUrl: "t",
+    path,
+    kind: "bot",
+    reviewer: "coderabbitai",
+    outdated: false,
+    closure: "ignorado",
+    closureWithoutBotReplies: "ignorado",
+    theme,
+    newLabel: null,
+    ...overrides,
+  };
 }
 
 describe("pathPrefix", () => {

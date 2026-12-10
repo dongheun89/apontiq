@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import type { Classification, ThreadComment } from "../src/domain/types.ts";
+import type { GraphQL } from "../src/github/graphql.ts";
+import { main } from "../src/main.ts";
+import { buildReport, toRows, type ReviewerScore } from "../src/report/aggregate.ts";
+import { renderMarkdown } from "../src/report/markdown.ts";
+import { comment, fakeContext, prNode, pullRequest, thread, threadNode } from "./fixtures.ts";
+
+const bot = (login: string, body: string): ThreadComment => comment(login, body, { authorIsBot: true });
+
+const resolvedChanged = thread([bot("coderabbitai", "N+1 no loop")], { isResolved: true, isOutdated: true });
+const resolvedUnchanged = thread([bot("coderabbitai", "nome ruim")], { isResolved: true });
+const ignoredGrave = thread([bot("coderabbitai", "vaza entre tenants")]);
+const botReplies = thread([bot("coderabbitai", "falta validar a entrada"), bot("coderabbitai", "Obrigado pela correção!"), bot("github-actions", "Corrigido.")]);
+const copilotFixed = thread([bot("copilot-pull-request-reviewer", "falta timeout"), comment("ana", "corrigido em a1b2c3d")]);
+const peerChanged = thread([comment("bruno", "log faltando")], { isOutdated: true });
+const peerRefused = thread([comment("ana", "renomeia"), comment("carla", "mantive, é o termo do domínio")]);
+const selfIgnored = thread([comment("carla", "falta cobrir o caso vazio")]);
+
+const prs = [
+  pullRequest(7, [resolvedChanged, resolvedUnchanged, ignoredGrave, copilotFixed, peerChanged]),
+  pullRequest(8, [botReplies, peerRefused, selfIgnored], { author: "carla" }),
+];
+
+const classifications = new Map<string, Classification>([
+  [resolvedChanged.id, { theme: "n-mais-1", newLabel: null, verdict: "sem_resposta" }],
+  [resolvedUnchanged.id, { theme: "nomeacao-estilo", newLabel: null, verdict: "sem_resposta" }],
+  [ignoredGrave.id, { theme: "autorizacao-tenant", newLabel: null, verdict: "sem_resposta" }],
+  [botReplies.id, { theme: "validacao-entrada", newLabel: null, verdict: "aceite" }],
+  [copilotFixed.id, { theme: "timeout-retry-externo", newLabel: null, verdict: "aceite" }],
+  [peerChanged.id, { theme: "log-metrica", newLabel: null, verdict: "sem_resposta" }],
+  [peerRefused.id, { theme: "nomeacao-estilo", newLabel: null, verdict: "recusa" }],
+  [selfIgnored.id, { theme: "spec-caso-faltando", newLabel: null, verdict: "sem_resposta" }],
+]);
+
+function report(withClassifier: boolean) {
+  return buildReport({
+    repo: "acme/api",
+    since: new Date("2026-06-06T00:00:00Z"),
+    until: new Date("2026-12-06T00:00:00Z"),
+    prs,
+    rows: toRows(prs, withClassifier ? classifications : new Map()),
+    classifiers: withClassifier ? ["claude-code:sonnet"] : [],
+  });
+}
+
+function section(markdown: string): string {
+  const start = markdown.indexOf("## Placar dos revisores");
+  assert.ok(start >= 0, "the report has the scorecard section");
+  const end = markdown.indexOf("\n## ", start + 1);
+  return markdown.slice(start, end < 0 ? undefined : end);
+}
+
+function score(reviewer: string | null, kind: ReviewerScore["kind"]): ReviewerScore {
+  const found = report(true).reviewerScorecard.find((row) => row.reviewer === reviewer && row.kind === kind);
+  assert.ok(found, `row for ${reviewer ?? kind}`);
+  return found;
+}
+
+describe("reviewer scorecard", () => {
+  it("gives each bot its own row by login and groups people without naming them", () => {
+    const rows = report(true).reviewerScorecard.map((row) => [row.reviewer, row.kind, row.findings, row.prs]);
+    assert.deepEqual(rows, [
+      ["coderabbitai[bot]", "bot", 4, 2],
+      [null, "peer", 2, 2],
+      ["copilot-pull-request-reviewer[bot]", "bot", 1, 1],
+      [null, "self", 1, 1],
+    ]);
+
+    const table = section(renderMarkdown(report(true)));
+    assert.match(table, /\| `coderabbitai\[bot\]` \| 4 \| 2 \|/);
+    assert.match(table, /\| `copilot-pull-request-reviewer\[bot\]` \| 1 \| 1 \|/);
+    assert.match(table, /\| Colegas \| 2 \| 2 \|/);
+    assert.match(table, /\| Autor do PR \(self-review\) \| 1 \| 1 \|/);
+    for (const person of ["ana", "bruno", "carla"]) assert.doesNotMatch(table, new RegExp(`\\b${person}\\b`));
+    const json = JSON.stringify(report(true).reviewerScorecard);
+    for (const person of ["ana", "bruno", "carla"]) assert.doesNotMatch(json, new RegExp(`\\b${person}\\b`));
+  });
+
+  it("splits each row into closure shares that add up to all its findings", () => {
+    for (const row of report(true).reviewerScorecard) {
+      const { closure } = row;
+      assert.equal(closure.total, row.findings);
+      assert.equal(row.resolvedChangedLine + row.resolvedUnchanged, closure.resolvido_sem_registro);
+      const parts = closure.corrigido + closure.recusado + row.resolvedChangedLine + row.resolvedUnchanged + closure.alterado_sem_registro + closure.ignorado;
+      assert.equal(parts, row.findings, `${row.reviewer ?? row.kind}`);
+      assert.equal(row.changedCode, closure.corrigido + row.resolvedChangedLine + closure.alterado_sem_registro);
+    }
+
+    const table = section(renderMarkdown(report(true)));
+    assert.match(
+      table,
+      /\| Revisor \| Achados \| PRs \| Corrigido \| Recusado \| Resolvido, linha alterada \| Resolvido, sem mudança \| Alterado sem registro \| Ignorado \| Mudou o código \| Tema grave \| Graves ignorados \|/,
+    );
+    assert.match(table, /\| `coderabbitai\[bot\]` \| 4 \| 2 \| 0% \| 0% \| 25% \| 25% \| 0% \| 50% \| 25% \| 50% \| 100% \|/);
+    assert.match(table, /\| Colegas \| 2 \| 2 \| 0% \| 50% \| 0% \| 0% \| 50% \| 0% \| 50% \| 0% \| — \|/);
+    assert.match(table, /\| `copilot-pull-request-reviewer\[bot\]` \| 1 \| 1 \| 100% \| 0% \| 0% \| 0% \| 0% \| 0% \| 100% \| 0% \| — \|/);
+    assert.match(table, /sinal, não prova/);
+  });
+
+  it("counts a resolved thread whose line changed as changed code, and a resolved one with the line intact as not", () => {
+    const coderabbit = score("coderabbitai[bot]", "bot");
+    assert.deepEqual([coderabbit.closure.corrigido, coderabbit.resolvedChangedLine, coderabbit.resolvedUnchanged, coderabbit.closure.alterado_sem_registro], [0, 1, 1, 0]);
+    assert.equal(coderabbit.changedCode, 1);
+  });
+
+  it("splits resolved threads by whether the line changed", () => {
+    const coderabbit = score("coderabbitai[bot]", "bot");
+    assert.equal(coderabbit.closure.resolvido_sem_registro, 2);
+    assert.equal(coderabbit.resolvedChangedLine, 1, "resolved and outdated");
+    assert.equal(coderabbit.resolvedUnchanged, 1, "resolved with the line intact");
+
+    const lone = [pullRequest(9, [thread([bot("coderabbitai", "x")], { isResolved: true, isOutdated: true })])];
+    const only = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs: lone, rows: toRows(lone, new Map()), classifiers: [] });
+    assert.deepEqual([only.reviewerScorecard[0]!.resolvedChangedLine, only.reviewerScorecard[0]!.resolvedUnchanged], [1, 0]);
+  });
+
+  it("does not count bot replies, from the reviewer itself or another bot, as anyone's answer", () => {
+    const full = report(true);
+    assert.equal(full.closureByKind.bot.corrigido, 2, "the closure section still reads the bot replies through the verdict");
+
+    const coderabbit = score("coderabbitai[bot]", "bot");
+    assert.equal(coderabbit.closure.corrigido, 0);
+    assert.equal(coderabbit.closure.ignorado, 2);
+    assert.match(section(renderMarkdown(full)), /Respostas de bots, do próprio revisor ou de outro, não contam como resposta/);
+  });
+
+  it("shows the grave shares only with a classifier", () => {
+    const coderabbit = score("coderabbitai[bot]", "bot");
+    assert.deepEqual([coderabbit.classified, coderabbit.grave, coderabbit.graveIgnored], [4, 2, 2]);
+
+    const bare = report(false);
+    assert.deepEqual(bare.reviewerScorecard.map((row) => row.classified), [0, 0, 0, 0]);
+    const table = section(renderMarkdown(bare));
+    assert.doesNotMatch(table, /Tema grave|Graves ignorados/);
+    assert.match(table, /\| Revisor \| Achados \| PRs \| Corrigido \| Recusado \| Resolvido, linha alterada \| Resolvido, sem mudança \| Alterado sem registro \| Ignorado \| Mudou o código \|\n/);
+    assert.match(table, /\| `coderabbitai\[bot\]` \| 4 \| 2 \| 0% \| 0% \| 25% \| 25% \| 0% \| 50% \| 25% \|\n/);
+    assert.match(table, /fatia em tema grave e a de graves ignorados dependem do classificador/);
+  });
+
+  it("is left out when the window has no review threads", () => {
+    const quiet = [pullRequest(9, [])];
+    const empty = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs: quiet, rows: toRows(quiet, new Map()), classifiers: [] });
+    assert.deepEqual(empty.reviewerScorecard, []);
+    assert.doesNotMatch(renderMarkdown(empty), /Placar dos revisores/);
+  });
+});
+
+describe("apontiq scan --json", () => {
+  it("carries the reviewer scorecard in its own field", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-scorecard-"));
+    try {
+      const fixed = threadNode("T1", [["coderabbitai", "N+1 no loop", "Bot"]]);
+      fixed.isResolved = true;
+      fixed.isOutdated = true;
+      const node = prNode(2, "2026-11-20T00:00:00Z", [fixed, threadNode("T2", [["bruno", "nome ruim"]])]);
+      const graphql = (async () => ({
+        repository: { pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node] } },
+      })) as unknown as GraphQL;
+      const ctx = fakeContext({
+        env: { APONTIQ_CACHE_DIR: dir },
+        git: async (args: string[]) => {
+          if (args.includes("--show-toplevel")) throw new Error("not a repo");
+          return "";
+        },
+        graphql: async () => graphql,
+      });
+
+      assert.equal(await main(["scan", "--repo", "acme/api", "--no-classify", "--json"], ctx), 0, ctx.logs.join("\n"));
+      const json = JSON.parse(ctx.out.join(""));
+      assert.deepEqual(
+        json.reviewerScorecard.map((row: ReviewerScore) => [row.reviewer, row.kind, row.findings, row.resolvedChangedLine]),
+        [
+          ["coderabbitai[bot]", "bot", 1, 1],
+          [null, "peer", 1, 0],
+        ],
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

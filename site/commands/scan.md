@@ -32,7 +32,7 @@ Estado de cada achado no merge. **Ignorado**: nenhuma resposta com decisão, thr
 …
 ```
 
-After the closure come the ignored severe findings, the themes, the predicted review by path, the team rules and the preflight measurement (see [What the report shows](#what-the-report-shows)). The report is in Portuguese; the [output glossary](/commands/#output-glossary) translates its section names and states.
+After the closure come the ignored severe findings, the reviewer scorecard, the themes, the predicted review by path, the team rules and the preflight measurement (see [What the report shows](#what-the-report-shows)). The report is in Portuguese; the [output glossary](/commands/#output-glossary) translates its section names and states.
 
 ## Options
 
@@ -46,7 +46,7 @@ After the closure come the ignored severe findings, the themes, the predicted re
 | `--batch-size <n>` | `30` | Threads per classifier call |
 | `--concurrency <n>` | `2` | Calls in parallel |
 | `--reclassify` | — | Classifies again what is already in the cache |
-| `--no-classify` | — | Does not call the classifier; shows only the closure |
+| `--no-classify` | — | Does not call the classifier; uses only the themes already in the cache |
 | `--json` | — | Report in JSON |
 | `--out <arquivo>` | stdout | Writes the report to a file |
 
@@ -83,6 +83,33 @@ A SHA closes the finding only when it comes from someone who can vouch for the f
 ### Ignored severe findings
 
 These are the themes of authorization/tenant, secrets or sensitive data, broken contract, race/lock, transaction/side effect, nil/edge case and input validation. The report links each PR where one of them was ignored.
+
+### Reviewer scorecard
+
+How much each reviewer is listened to, in your team's own history. Each bot gets a row, by login. People are grouped into two rows, peers (`Colegas`) and the PR author (`Autor do PR (self-review)`), and never named: the scorecard compares reviewers, it does not rate people. Rows are sorted by number of findings.
+
+```
+## Placar dos revisores
+
+Quanto cada revisor é ouvido. Cada bot tem uma linha, pelo login; as pessoas ficam em dois grupos, colegas e autor do PR, sem nome. Respostas de bots, do próprio revisor ou de outro, não contam como resposta de ninguém, por isso as fatias de um bot podem diferir da linha Bot do Fechamento.
+
+**Resolvido, linha alterada**: thread resolvida e com a linha já mudada, provável correção. **Resolvido, sem mudança**: resolvida com a linha intacta, provável dispensa. **Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro: é um sinal, não prova, porque a linha pode ter mudado por outro motivo. **Tema grave**: fatia dos achados classificados que caiu em tema grave. **Graves ignorados**: fatia dos graves que chegou ao merge sem decisão.
+
+| Revisor | Achados | PRs | Corrigido | Recusado | Resolvido, linha alterada | Resolvido, sem mudança | Alterado sem registro | Ignorado | Mudou o código | Tema grave | Graves ignorados |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `coderabbitai[bot]` | 120 | 48 | 10% | 5% | 18% | 15% | 25% | 27% | 53% | 22% | 35% |
+| Colegas | 96 | 40 | 43% | 11% | 9,4% | 5,2% | 18% | 14% | 70% | 16% | 13% |
+| `copilot-pull-request-reviewer[bot]` | 50 | 31 | 4% | 0% | 6% | 28% | 18% | 44% | 28% | 14% | 71% |
+| Autor do PR (self-review) | 23 | 15 | 26% | 4,3% | 8,7% | 4,3% | 39% | 17% | 74% | 13% | 33% |
+```
+
+- **Findings and PRs.** `Achados` counts the threads the reviewer opened, and `PRs` the merged PRs where they opened at least one.
+- **Closure shares.** They add up to 100% per row: `Corrigido`, `Recusado`, the two halves of resolved without a record, `Alterado sem registro` and `Ignorado`. `Mudou o código` (changed the code) adds up fixed, resolved with the line changed and changed without a record. It is a signal, not proof: the line may have changed for another reason.
+- **Resolved, split in two.** `Resolvido, linha alterada` (resolved, line changed) is a resolved thread that is also outdated: a likely fix. `Resolvido, sem mudança` (resolved, unchanged) is a resolved thread whose line was left as it was: a likely dismissal. It is the strongest mechanical sign of a noisy bot. When a person replied, a cited commit and then the classifier's verdict decide first, so an `aceite` or `recusa` moves the thread to `Corrigido` or `Recusado`.
+- **Bot replies do not count.** A reply written by a bot, the reviewer itself or another one, is nobody's answer: a thread that only bots replied to is decided by the resolved and outdated flags. That is why a bot's shares can differ from the `Bot` row of the closure table, which still reads bot replies through the classifier's verdict.
+- **With the classifier.** `Tema grave` (severe theme) is the share of the reviewer's classified findings that fall in a severe theme, and `Graves ignorados` (severe ignored) is the share of those that reached the merge with no decision. `--no-classify` does not call the classifier but still reads the themes an earlier run left in the cache, so the two columns show up whenever some finding has a theme. With no finding classified, they are left out, and a line under the table says they depend on the classifier.
+
+In the `--json`, the `reviewerScorecard` field has one entry per row, with counts instead of shares: `reviewer` (the bot's login, or `null` for the people groups), `kind` (`bot`, `peer` or `self`), `findings`, `prs`, `closure` (the count per state, without bot replies, and `total`), `resolvedChangedLine`, `resolvedUnchanged`, `changedCode`, `classified`, `grave` and `graveIgnored`.
 
 ### Themes
 

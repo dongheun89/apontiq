@@ -38,6 +38,41 @@ function closureRow(label: string, counts: ClosureCounts): string {
   return `| ${label} | ${counts.total} | ${cells.join(" | ")} |`;
 }
 
+const SCORECARD_GROUP_LABEL: Record<ReviewerKind, string> = {
+  bot: "Bot",
+  peer: "Colegas",
+  self: "Autor do PR (self-review)",
+};
+
+function scorecardLines(report: ScanReport): string[] {
+  const withThemes = report.classified > 0;
+  const out = ["## Placar dos revisores", ""];
+  out.push(
+    "Quanto cada revisor é ouvido. Cada bot tem uma linha, pelo login; as pessoas ficam em dois grupos, colegas e autor do PR, sem nome. " +
+      "Respostas de bots, do próprio revisor ou de outro, não contam como resposta de ninguém, por isso as fatias de um bot podem diferir da linha Bot do Fechamento.",
+    "",
+  );
+  out.push(
+    "**Resolvido, linha alterada**: thread resolvida e com a linha já mudada, provável correção. **Resolvido, sem mudança**: resolvida com a linha intacta, provável dispensa. " +
+      "**Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro: é um sinal, não prova, porque a linha pode ter mudado por outro motivo." +
+      (withThemes ? " **Tema grave**: fatia dos achados classificados que caiu em tema grave. **Graves ignorados**: fatia dos graves que chegou ao merge sem decisão." : ""),
+    "",
+  );
+  const headers = ["Revisor", "Achados", "PRs", "Corrigido", "Recusado", "Resolvido, linha alterada", "Resolvido, sem mudança", "Alterado sem registro", "Ignorado", "Mudou o código"];
+  if (withThemes) headers.push("Tema grave", "Graves ignorados");
+  out.push(`| ${headers.join(" | ")} |`, `|${headers.map(() => "---").join("|")}|`);
+  for (const score of report.reviewerScorecard) {
+    const { closure, findings } = score;
+    const shares = [closure.corrigido, closure.recusado, score.resolvedChangedLine, score.resolvedUnchanged, closure.alterado_sem_registro, closure.ignorado, score.changedCode];
+    const cells = [score.reviewer === null ? SCORECARD_GROUP_LABEL[score.kind] : `\`${score.reviewer}\``, String(findings), String(score.prs), ...shares.map((count) => percent(count, findings))];
+    if (withThemes) cells.push(percent(score.grave, score.classified), percent(score.graveIgnored, score.grave));
+    out.push(`| ${cells.join(" | ")} |`);
+  }
+  out.push("");
+  if (!withThemes) out.push("_A fatia em tema grave e a de graves ignorados dependem do classificador._", "");
+  return out;
+}
+
 function scanSections(report: ScanReport): string[] {
   const out: string[] = [];
   out.push(`# Diagnóstico de review: ${report.repo}`, "");
@@ -72,10 +107,6 @@ function scanSections(report: ScanReport): string[] {
     out.push("_Nenhuma thread de review nos PRs desta janela: não há temas para mostrar. Aumente `--since` ou `--max-prs`._", "");
     return out;
   }
-  if (report.classified === 0) {
-    out.push("_Sem classificação: rode sem `--no-classify` para ver temas e o review previsto por caminho._", "");
-    return out;
-  }
 
   const { graveIgnored } = report;
   if (graveIgnored.graveThreads > 0) {
@@ -86,6 +117,13 @@ function scanSections(report: ScanReport): string[] {
         (graveIgnored.prs.length > 0 ? `, em ${plural(graveIgnored.prs.length, "PR", "PRs")}: ${links}${more}.` : "."),
       "",
     );
+  }
+
+  out.push(...scorecardLines(report));
+
+  if (report.classified === 0) {
+    out.push("_Sem classificação: rode sem `--no-classify` para ver temas e o review previsto por caminho._", "");
+    return out;
   }
 
   out.push("## Temas", "");

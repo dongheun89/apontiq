@@ -1,4 +1,4 @@
-import { closureOf, reviewerKind } from "../domain/closure.ts";
+import { closureOf, reviewerKind, withoutBotReplies } from "../domain/closure.ts";
 import { measurePreflight, type MeasuredRun, type PreflightMeasure } from "../domain/preflight-measure.ts";
 import { pathPriors, type PathPrior } from "../domain/priors.ts";
 import { isGrave } from "../domain/taxonomy.ts";
@@ -13,7 +13,12 @@ export interface FindingRow {
   threadUrl: string;
   path: string;
   kind: ReviewerKind;
+  /** Login of whoever opened the thread. */
+  reviewer: string;
+  outdated: boolean;
   closure: Closure;
+  /** `closure` as only people's replies decide it: what the Placar dos revisores counts. */
+  closureWithoutBotReplies: Closure;
   /** null while the thread has no classification. */
   theme: string | null;
   newLabel: string | null;
@@ -32,7 +37,10 @@ export function toRows(prs: readonly PullRequest[], classifications: ReadonlyMap
         threadUrl: opening.url,
         path: thread.path,
         kind: reviewerKind(opening, pr.author),
+        reviewer: opening.author,
+        outdated: thread.isOutdated,
         closure: closureOf(thread, pr, classification?.verdict),
+        closureWithoutBotReplies: closureOf(withoutBotReplies(thread, pr.author), pr, classification?.verdict),
         theme: classification?.theme ?? null,
         newLabel: classification?.newLabel ?? null,
       });
@@ -52,6 +60,26 @@ export interface ThemeStat {
   prs: number;
 }
 
+/** One row of the Placar dos revisores. */
+export interface ReviewerScore {
+  /** The bot's login; null for the people groups, which never carry a name. */
+  reviewer: string | null;
+  kind: ReviewerKind;
+  findings: number;
+  prs: number;
+  /** Counted without bot replies (`FindingRow.closureWithoutBotReplies`). */
+  closure: ClosureCounts;
+  /** Of `closure.resolvido_sem_registro`: the thread is also outdated. */
+  resolvedChangedLine: number;
+  /** Of `closure.resolvido_sem_registro`: the line was left as it was. */
+  resolvedUnchanged: number;
+  /** `corrigido` + `resolvedChangedLine` + `alterado_sem_registro`. */
+  changedCode: number;
+  classified: number;
+  grave: number;
+  graveIgnored: number;
+}
+
 export interface ScanReport {
   repo: string;
   since: string;
@@ -65,6 +93,7 @@ export interface ScanReport {
   classified: number;
   closure: ClosureCounts;
   closureByKind: Record<ReviewerKind, ClosureCounts>;
+  reviewerScorecard: ReviewerScore[];
   graveIgnored: { threads: number; graveThreads: number; prs: Array<{ number: number; url: string }> };
   themes: ThemeStat[];
   newLabels: Array<{ label: string; threads: number }>;
@@ -74,11 +103,56 @@ export interface ScanReport {
   teamRules?: TeamRulesSection;
 }
 
-function countClosures(rows: readonly FindingRow[]): ClosureCounts {
+function countClosures(rows: readonly FindingRow[], closureOfRow: (row: FindingRow) => Closure = (row) => row.closure): ClosureCounts {
   const counts = { total: rows.length } as ClosureCounts;
   for (const closure of CLOSURES) counts[closure] = 0;
-  for (const row of rows) counts[row.closure] += 1;
+  for (const row of rows) counts[closureOfRow(row)] += 1;
   return counts;
+}
+
+const KIND_ORDER: readonly ReviewerKind[] = ["bot", "peer", "self"];
+
+/** GitHub's GraphQL gives a bot's login without the `[bot]` that the REST API and the UI show. */
+function botLogin(login: string): string {
+  return `${login.replace(/\[bot\]$/, "")}[bot]`;
+}
+
+function reviewerScorecard(rows: readonly FindingRow[], grave: (theme: string) => boolean): ReviewerScore[] {
+  const groups = new Map<string, { reviewer: string | null; kind: ReviewerKind; rows: FindingRow[] }>();
+  for (const row of rows) {
+    const reviewer = row.kind === "bot" ? botLogin(row.reviewer) : null;
+    const key = reviewer ?? row.kind;
+    const group = groups.get(key) ?? { reviewer, kind: row.kind, rows: [] };
+    group.rows.push(row);
+    groups.set(key, group);
+  }
+
+  const scores = [...groups.values()].map(({ reviewer, kind, rows: own }): ReviewerScore => {
+    const closure = countClosures(own, (row) => row.closureWithoutBotReplies);
+    const resolved = own.filter((row) => row.closureWithoutBotReplies === "resolvido_sem_registro");
+    const resolvedChangedLine = resolved.filter((row) => row.outdated).length;
+    const classified = own.filter((row) => row.theme !== null);
+    const graveRows = classified.filter((row) => grave(row.theme!));
+    return {
+      reviewer,
+      kind,
+      findings: own.length,
+      prs: new Set(own.map((row) => row.pr)).size,
+      closure,
+      resolvedChangedLine,
+      resolvedUnchanged: resolved.length - resolvedChangedLine,
+      changedCode: closure.corrigido + resolvedChangedLine + closure.alterado_sem_registro,
+      classified: classified.length,
+      grave: graveRows.length,
+      graveIgnored: graveRows.filter((row) => row.closureWithoutBotReplies === "ignorado").length,
+    };
+  });
+  return scores.sort(
+    (a, b) =>
+      b.findings - a.findings ||
+      KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
+      (a.reviewer ?? "").localeCompare(b.reviewer ?? ""),
+  );
 }
 
 function countBy<T>(items: readonly T[], key: (item: T) => string): Map<string, number> {
@@ -142,6 +216,7 @@ export function buildReport(input: {
       peer: countClosures(rows.filter((row) => row.kind === "peer")),
       self: countClosures(rows.filter((row) => row.kind === "self")),
     },
+    reviewerScorecard: reviewerScorecard(rows, grave),
     graveIgnored: {
       threads: graveIgnoredRows.length,
       graveThreads: graveRows.length,

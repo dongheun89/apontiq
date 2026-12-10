@@ -8,7 +8,7 @@ apontiq --version
 
 | Comando | Quando usar | O que faz | Fala com |
 |---|---|---|---|
-| [`scan`](/pt-BR/comandos/scan) | Uma vez, e de tempos em tempos | Diagnóstico de review a partir dos PRs mergeados: fechamento, temas, review previsto por caminho, Regras do time e medição do preflight | GitHub (leitura) e classificador |
+| [`scan`](/pt-BR/comandos/scan) | Uma vez, e de tempos em tempos | Diagnóstico de review a partir dos PRs mergeados: fechamento, Placar dos revisores, temas, review previsto por caminho, Regras do time e medição do preflight | GitHub (leitura) e classificador |
 | [`init`](/pt-BR/comandos/init) | Uma vez por repositório | Cria o `.apontiq.json`, a skill do Claude Code e um bloco no AGENTS.md | Só arquivos locais |
 | [`preflight`](/pt-BR/comandos/preflight) | Antes de abrir o PR | Review previsto para o diff local, com a probabilidade histórica e exemplos | Só o git local e o cache |
 | [`status`](/pt-BR/comandos/status) | Com o PR aberto | Achados e fechamento do PR; `--post` publica o commit status `apontiq/fechamento` | GitHub e classificador |
