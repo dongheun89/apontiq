@@ -1,4 +1,4 @@
-import { closureOf, reviewerKind, withoutBotReplies } from "../domain/closure.ts";
+import { closureOf, hasBotAndPersonReplies, reviewerKind, withoutBotReplies } from "../domain/closure.ts";
 import { measurePreflight, type MeasuredRun, type PreflightMeasure } from "../domain/preflight-measure.ts";
 import { pathPriors, type PathPrior } from "../domain/priors.ts";
 import { isGrave } from "../domain/taxonomy.ts";
@@ -31,6 +31,9 @@ export function toRows(prs: readonly PullRequest[], classifications: ReadonlyMap
       const opening = thread.comments[0];
       if (!opening) continue;
       const classification = classifications.get(thread.id);
+      // Only where bots and people both replied can the two verdicts differ. A cache
+      // entry from before `peopleVerdict` lacks it there, and the closure goes without a verdict.
+      const peopleVerdict = hasBotAndPersonReplies(thread, pr.author) ? classification?.peopleVerdict : classification?.verdict;
       rows.push({
         pr: pr.number,
         prUrl: pr.url,
@@ -40,7 +43,7 @@ export function toRows(prs: readonly PullRequest[], classifications: ReadonlyMap
         reviewer: opening.author,
         outdated: thread.isOutdated,
         closure: closureOf(thread, pr, classification?.verdict),
-        closureWithoutBotReplies: closureOf(withoutBotReplies(thread, pr.author), pr, classification?.verdict),
+        closureWithoutBotReplies: closureOf(withoutBotReplies(thread, pr.author), pr, peopleVerdict),
         theme: classification?.theme ?? null,
         newLabel: classification?.newLabel ?? null,
       });

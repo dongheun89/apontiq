@@ -79,5 +79,11 @@ export interface Classification {
   theme: string;
   /** Free label proposed when no seed theme fits (theme === "outro"). */
   newLabel: string | null;
+  /** Over every reply, bots' included: what the closure section and `status` read (ADR-0008). */
   verdict: ReplyVerdict;
+  /**
+   * Over people's replies alone: what the Placar dos revisores reads. Absent in
+   * cache entries written before it existed.
+   */
+  peopleVerdict?: ReplyVerdict;
 }

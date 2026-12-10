@@ -3,11 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { TAXONOMY_VERSION } from "../src/domain/taxonomy.ts";
 import type { Classification, ThreadComment } from "../src/domain/types.ts";
 import type { GraphQL } from "../src/github/graphql.ts";
 import { main } from "../src/main.ts";
 import { buildReport, toRows, type ReviewerScore } from "../src/report/aggregate.ts";
 import { renderMarkdown } from "../src/report/markdown.ts";
+import { cacheDir, createCache, type CachedClassification } from "../src/store/cache.ts";
 import { comment, fakeContext, prNode, pullRequest, thread, threadNode } from "./fixtures.ts";
 
 const bot = (login: string, body: string): ThreadComment => comment(login, body, { authorIsBot: true });
@@ -129,6 +131,34 @@ describe("reviewer scorecard", () => {
     assert.match(section(renderMarkdown(full)), /Respostas de bots, do próprio revisor ou de outro, não contam como resposta/);
   });
 
+  it("reads the verdict over people's replies alone, so a bot's 'corrigido' after a person's 'vou verificar' fixes nothing", () => {
+    const mixed = thread([bot("coderabbitai", "vaza entre tenants"), comment("bruno", "vou verificar"), bot("github-actions", "Corrigido.")]);
+    const own = [pullRequest(9, [mixed])];
+    const rows = toRows(own, new Map([[mixed.id, { theme: "autorizacao-tenant", newLabel: null, verdict: "aceite", peopleVerdict: "ambigua" }]]));
+    assert.equal(rows[0]!.closure, "corrigido", "the closure section still reads the bot reply through the full verdict (ADR-0008)");
+    assert.equal(rows[0]!.closureWithoutBotReplies, "ignorado");
+
+    const placar = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs: own, rows, classifiers: ["claude-code:sonnet"] }).reviewerScorecard[0]!;
+    assert.deepEqual([placar.closure.corrigido, placar.changedCode, placar.graveIgnored], [0, 0, 1]);
+  });
+
+  it("decides by the flags where bots and people replied but the classification has no people-only verdict, and by the full one where no bot replied", () => {
+    const mixed = thread([bot("coderabbitai", "falta timeout"), comment("bruno", "vou verificar"), bot("github-actions", "Corrigido.")], { isOutdated: true });
+    const people = thread([bot("coderabbitai", "falta retry"), comment("bruno", "não vou aplicar, o cliente já faz retry")]);
+    const own = [pullRequest(9, [mixed, people])];
+    const rows = toRows(
+      own,
+      new Map<string, Classification>([
+        [mixed.id, { theme: "timeout-retry-externo", newLabel: null, verdict: "aceite" }],
+        [people.id, { theme: "timeout-retry-externo", newLabel: null, verdict: "recusa", peopleVerdict: "ambigua" }],
+      ]),
+    );
+    assert.deepEqual(rows.map((row) => [row.closure, row.closureWithoutBotReplies]), [
+      ["corrigido", "alterado_sem_registro"],
+      ["recusado", "recusado"],
+    ]);
+  });
+
   it("shows the grave shares only with a classifier", () => {
     const coderabbit = score("coderabbitai[bot]", "bot");
     assert.deepEqual([coderabbit.classified, coderabbit.grave, coderabbit.graveIgnored], [4, 2, 2]);
@@ -179,6 +209,34 @@ describe("apontiq scan --json", () => {
           [null, "peer", 1, 0],
         ],
       );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("with --no-classify, reads a cache entry from before the people-only verdict without crediting a bot's 'corrigido' to anyone", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-scorecard-"));
+    try {
+      const mixed = threadNode("T1", [["coderabbitai", "N+1 no loop", "Bot"], ["bruno", "vou verificar"], ["github-actions", "Corrigido.", "Bot"]]);
+      const node = prNode(2, "2026-11-20T00:00:00Z", [mixed]);
+      const graphql = (async () => ({
+        repository: { pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node] } },
+      })) as unknown as GraphQL;
+      const old: CachedClassification = { theme: "n-mais-1", newLabel: null, verdict: "aceite", classifier: "old:model", taxonomyVersion: TAXONOMY_VERSION, classifiedAt: "2026-11-21T00:00:00.000Z", replies: "2:2026-11-01T00:00:00Z" };
+      await createCache(cacheDir({ owner: "acme", name: "api" }, { APONTIQ_CACHE_DIR: dir })).saveClassifications({ T1: old });
+      const ctx = fakeContext({
+        env: { APONTIQ_CACHE_DIR: dir },
+        git: async (args: string[]) => {
+          if (args.includes("--show-toplevel")) throw new Error("not a repo");
+          return "";
+        },
+        graphql: async () => graphql,
+      });
+
+      assert.equal(await main(["scan", "--repo", "acme/api", "--no-classify", "--json"], ctx), 0, ctx.logs.join("\n"));
+      const json = JSON.parse(ctx.out.join(""));
+      assert.equal(json.closure.corrigido, 1, "the closure section keeps the cached full verdict");
+      assert.deepEqual([json.reviewerScorecard[0].closure.corrigido, json.reviewerScorecard[0].closure.ignorado], [0, 1]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

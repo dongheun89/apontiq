@@ -100,6 +100,7 @@ export async function runScan(options: ScanOptions, deps: ScanDeps): Promise<Sca
     batchSize: options.batchSize,
     concurrency: options.concurrency,
     reclassify: options.reclassify,
+    needsPeopleVerdict: true,
     log: deps.log,
   });
 

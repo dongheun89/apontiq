@@ -14,7 +14,7 @@ Classification runs in the dev's Claude Code (`claude -p`), or in Codex (`codex 
 | `preflight`, `reply`, `init` | Nothing: they do not call a model |
 | `preflight --run`, `resolve --run` | The brief goes to the developer's agent, which runs in the repository and reads the files in order to edit them ([`--run`](/commands/run)) |
 
-The classifier does not receive the repository's files or the diff. A code snippet written in the comment itself, such as a `suggestion` block outside `<details>`, goes along with the text. Running again only sends the classifier what is not in the cache yet: new threads, threads that gained or lost replies, and new team rules. The `scan` command's `--reclassify` and a taxonomy version change send again what had already been classified.
+The classifier does not receive the repository's files or the diff. A code snippet written in the comment itself, such as a `suggestion` block outside `<details>`, goes along with the text. Running again only sends the classifier what is not in the cache yet: new threads, threads that gained or lost replies, and new team rules. A thread that both bots and people replied to, classified before the verdict over people's replies alone existed, goes once more in the next `scan`. The `scan` command's `--reclassify` and a taxonomy version change send again what had already been classified.
 
 **The account used is always the subscription.** Apontiq removes the provider's API key from the environment of each call (`ANTHROPIC_API_KEY` for Claude; `OPENAI_API_KEY` and `CODEX_API_KEY` for Codex), so nothing is billed as API usage. The subscription login (including `CLAUDE_CODE_OAUTH_TOKEN`) stays.
 
@@ -39,7 +39,7 @@ The cache lives outside the analyzed repository, one per repository:
 | File | Contents |
 |---|---|
 | `pull-requests/` | Merged PRs read by `scan`, one file per PR (`<number>.json`) with the threads and the comment text, and `progress.json`, where the next `scan` resumes from. It replaces the single `pull-requests.json` of earlier versions |
-| `classifications.json` | Theme and verdict of each thread, with the classifier, the taxonomy version and the fingerprint of the replies |
+| `classifications.json` | Theme and verdicts of each thread (over every reply, and over people's replies alone), with the classifier, the taxonomy version and the fingerprint of the replies |
 | `rule-classifications.json` | Theme of each team rule, by the hash of its text |
 | `preflight-runs.json` | Each `preflight` run: branch, head SHA, base, predicted themes and time |
 

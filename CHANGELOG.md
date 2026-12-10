@@ -6,12 +6,13 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 ### Adicionado
 
-- Placar dos revisores no diagnóstico do `scan` (markdown e campo `reviewerScorecard` no `--json`): uma linha por bot, pelo login, e as pessoas agrupadas em colegas e autor do PR, sem nome, com a fatia de cada fechamento, o resolvido sem registro separado entre linha alterada e sem mudança, a coluna "mudou o código" e, com classificador, a fatia em tema grave e a de graves ignorados. Resposta de bot não conta como resposta de ninguém.
+- Placar dos revisores no diagnóstico do `scan` (markdown e campo `reviewerScorecard` no `--json`): uma linha por bot, pelo login, e as pessoas agrupadas em colegas e autor do PR, sem nome, com a fatia de cada fechamento, o resolvido sem registro separado entre linha alterada e sem mudança, a coluna "mudou o código" e, com classificador, a fatia em tema grave e a de graves ignorados. Resposta de bot não conta como resposta de ninguém, nem no veredito: o placar lê o veredito só sobre as respostas de pessoas.
 - Quando o `claude -p` ou o `codex exec` falha por autenticação (sem login, login não lido, sessão expirada, chave de API pedida), o `scan` e o `status` param no primeiro lote com uma mensagem que diz a causa e o próximo passo (`claude` ou `codex login`, ou `--no-classify`). Os outros erros de lote seguem como antes.
 - `scan`: os PRs lidos vão para o cache a cada página, e o `scan` seguinte pede ao GitHub só os PRs mergeados ou atualizados depois do anterior e os que ainda faltam na janela. `--refresh` ignora os PRs do cache e lê a janela de novo.
 
 ### Mudado
 
+- O classificador devolve, na mesma chamada, um segundo veredito, só sobre as respostas de pessoas, e o cache o guarda. A seção Fechamento e o `status` continuam com o veredito sobre todas as respostas. No primeiro `scan` depois de atualizar, só as threads com resposta de bot e de pessoa são classificadas de novo, uma vez; com `--no-classify`, o placar decide essas threads pelas flags. O `status` não lê esse veredito e não reclassifica nada por causa dele.
 - O banner do README e a prévia social passam para inglês ("Code review that learns and closes the loop."). O `README.pt-BR.md` mostra o banner em pt-BR, e as páginas do site em `/pt-BR/` usam a prévia social em pt-BR.
 - A CLI escolhe o idioma pelo ambiente: `APONTIQ_LANG`, depois `LC_ALL`, `LC_MESSAGES` e `LANG`. Um locale `pt*` dá pt-BR; qualquer outro, ou nenhum, dá inglês. Por enquanto, seguem o idioma o help geral, o `--help` de cada comando e os erros de leitura dos argumentos (comando ou opção desconhecidos, opção sem valor ou com valor a mais, argumento inesperado); a validação dos valores, como `--max-prs 0`, e o resto da saída continuam em pt-BR. Estados, slugs de tema, `apontiq/fechamento` e as chaves do `.apontiq.json` não mudam com o idioma.
 

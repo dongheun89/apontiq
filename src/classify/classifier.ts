@@ -21,6 +21,11 @@ interface RawItem {
   tema?: unknown;
   novo_rotulo?: unknown;
   resposta?: unknown;
+  resposta_pessoas?: unknown;
+}
+
+function isVerdict(value: unknown): value is ReplyVerdict {
+  return typeof value === "string" && VALID_VERDICTS.has(value);
 }
 
 /** Maps the model's items back to thread ids, dropping anything off-schema. */
@@ -30,9 +35,9 @@ export function parseItems(items: unknown, ids: Map<string, string>): Map<string
   for (const item of items as RawItem[]) {
     const threadId = typeof item.id === "string" ? ids.get(item.id) : undefined;
     if (!threadId || typeof item.tema !== "string" || !VALID_THEMES.has(item.tema)) continue;
-    if (typeof item.resposta !== "string" || !VALID_VERDICTS.has(item.resposta)) continue;
+    if (!isVerdict(item.resposta) || !isVerdict(item.resposta_pessoas)) continue;
     const newLabel = item.tema === OTHER_THEME ? parseNewLabel(item.novo_rotulo) : null;
-    result.set(threadId, { theme: item.tema, newLabel, verdict: item.resposta as ReplyVerdict });
+    result.set(threadId, { theme: item.tema, newLabel, verdict: item.resposta, peopleVerdict: item.resposta_pessoas });
   }
   return result;
 }

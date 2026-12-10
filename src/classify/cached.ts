@@ -1,3 +1,4 @@
+import { hasBotAndPersonReplies } from "../domain/closure.ts";
 import { TAXONOMY_VERSION } from "../domain/taxonomy.ts";
 import type { Classification, PullRequest, ReviewThread } from "../domain/types.ts";
 import type { Cache, CachedClassification } from "../store/cache.ts";
@@ -12,6 +13,12 @@ export interface CachedClassifyOptions {
   batchSize: number;
   concurrency: number;
   reclassify: boolean;
+  /**
+   * The caller reads `peopleVerdict` (the scan's Placar dos revisores). Only then
+   * does an entry without it count as stale: `status` must not depend on a
+   * classifier call for a field it never reads.
+   */
+  needsPeopleVerdict?: boolean;
   log: (line: string) => void;
 }
 
@@ -38,8 +45,18 @@ function repliesChanged(cached: CachedClassification, thread: ReviewThread): boo
 }
 
 /**
+ * True when the entry predates `peopleVerdict` on a thread that needs it. Only
+ * where bots and people both replied can it differ from the full verdict, so an
+ * old cache reclassifies just those once.
+ */
+function lacksPeopleVerdict(cached: CachedClassification, thread: ReviewThread, prAuthor: string): boolean {
+  return cached.peopleVerdict === undefined && hasBotAndPersonReplies(thread, prAuthor);
+}
+
+/**
  * Classifies the threads of `prs` that the per-repo cache lacks, holds for an
- * older taxonomy or holds for older replies, and returns every classification
+ * older taxonomy, holds for older replies or, with `needsPeopleVerdict`, holds
+ * without a people-only verdict they need, and returns every classification
  * available for them.
  */
 export async function classifyWithCache(prs: readonly PullRequest[], options: CachedClassifyOptions): Promise<CachedClassifyResult> {
@@ -48,7 +65,10 @@ export async function classifyWithCache(prs: readonly PullRequest[], options: Ca
   for (const pr of prs) {
     for (const thread of pr.threads) {
       const cached = cache[thread.id];
-      const stale = cached?.taxonomyVersion !== TAXONOMY_VERSION || repliesChanged(cached, thread);
+      const stale =
+        cached?.taxonomyVersion !== TAXONOMY_VERSION ||
+        repliesChanged(cached, thread) ||
+        (options.needsPeopleVerdict === true && lacksPeopleVerdict(cached, thread, pr.author));
       if (options.reclassify || stale) pending.push({ thread, prAuthor: pr.author });
     }
   }
@@ -95,7 +115,7 @@ export async function classifyWithCache(prs: readonly PullRequest[], options: Ca
       if (cached?.taxonomyVersion !== TAXONOMY_VERSION) continue;
       // Not reclassified this run (no classifier, failed batch): the theme still
       // holds, but a verdict over older replies could close what a new reply reopened.
-      classifications.set(thread.id, repliesChanged(cached, thread) ? { ...cached, verdict: "ambigua" } : cached);
+      classifications.set(thread.id, repliesChanged(cached, thread) ? { ...cached, verdict: "ambigua", peopleVerdict: "ambigua" } : cached);
       classifiers.add(cached.classifier);
     }
   }

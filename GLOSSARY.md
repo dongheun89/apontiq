@@ -111,5 +111,5 @@ Leitura dos PRs mergeados de uma janela de tempo para produzir o diagnóstico.
 O relatório do scan: fechamento, achados graves ignorados, Placar dos revisores, temas e priors por caminho.
 
 **Placar dos revisores**:
-Seção do diagnóstico que mostra o quanto cada revisor é ouvido: o fechamento dos achados que ele abriu, com o resolvido sem registro separado entre linha alterada e sem mudança. Cada bot tem uma linha, pelo login; as pessoas ficam em dois grupos, colegas e autor do PR, sem nome. Resposta de bot, do próprio revisor ou de outro, não conta como resposta de ninguém.
+Seção do diagnóstico que mostra o quanto cada revisor é ouvido: o fechamento dos achados que ele abriu, com o resolvido sem registro separado entre linha alterada e sem mudança. Cada bot tem uma linha, pelo login; as pessoas ficam em dois grupos, colegas e autor do PR, sem nome. Resposta de bot, do próprio revisor ou de outro, não conta como resposta de ninguém, nem no veredito: o placar lê o veredito só sobre as respostas de pessoas.
 _Avoid_: ranking, avaliação de revisor

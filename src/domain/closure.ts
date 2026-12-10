@@ -50,6 +50,12 @@ export function hasReplies(thread: ReviewThread): boolean {
   return thread.comments.length > 1;
 }
 
+/** True when bots and people both replied: the only threads where a verdict over people's replies alone can differ from the full one. */
+export function hasBotAndPersonReplies(thread: ReviewThread, prAuthor: string): boolean {
+  const fromBot = thread.comments.slice(1).map((reply) => reviewerKind(reply, prAuthor) === "bot");
+  return fromBot.includes(true) && fromBot.includes(false);
+}
+
 /** The thread with only the replies people wrote: a bot reply, from the reviewer itself or another bot, answers nothing. */
 export function withoutBotReplies(thread: ReviewThread, prAuthor: string): ReviewThread {
   const [opening, ...replies] = thread.comments;

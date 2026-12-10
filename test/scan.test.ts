@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import type { Classifier } from "../src/classify/classifier.ts";
 import { createClaudeCodeClassifier } from "../src/classify/claude-code.ts";
 import { runScan } from "../src/commands/scan.ts";
+import { TAXONOMY_VERSION } from "../src/domain/taxonomy.ts";
 import type { Classification } from "../src/domain/types.ts";
 import { createGraphQL, resolveGitHubToken, type GraphQL } from "../src/github/graphql.ts";
 import { pullRequestsInWindow, syncMergedHistory } from "../src/github/merged-history.ts";
@@ -261,6 +262,41 @@ describe("runScan", () => {
       assert.equal(report.preflight.runs, 1);
       assert.deepEqual(report.preflight.withPreflight.map((pr) => [pr.number, pr.hits]), [[2, ["n-mais-1"]]]);
       assert.deepEqual(report.preflight.themes[0]!.withPreflight, { prs: 1, appeared: 1 });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("classifies again a thread bots and people replied to whose cached entry has no people-only verdict, for the Placar", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-scan-"));
+    try {
+      const mixed = threadNode("T1", [["coderabbitai", "N+1 no loop", "Bot"], ["bruno", "vou verificar"], ["github-actions", "Corrigido.", "Bot"]]);
+      const graphql = fakeGraphQL([[prNode(2, "2026-11-20T00:00:00Z", [mixed])]]);
+      const calls: string[][] = [];
+      const classifier: Classifier = {
+        name: "fake:model",
+        async classify(batch) {
+          calls.push(batch.map((item) => item.thread.id));
+          return new Map(batch.map((item): [string, Classification] => [item.thread.id, { theme: "n-mais-1", newLabel: null, verdict: "aceite", peopleVerdict: "ambigua" }]));
+        },
+      };
+      const cache = createCache(dir);
+      const old = { theme: "n-mais-1", newLabel: null, verdict: "aceite" as const, classifier: "old:model", taxonomyVersion: TAXONOMY_VERSION, classifiedAt: "2026-11-21T00:00:00.000Z" };
+      await cache.saveClassifications({ T1: { ...old, replies: "2:2026-11-01T00:00:00Z" } });
+      const options = {
+        repo: { owner: "acme", name: "api" },
+        since: new Date("2026-06-01T00:00:00Z"),
+        until: new Date("2026-12-06T00:00:00Z"),
+        batchSize: 10,
+        concurrency: 1,
+        reclassify: false,
+      };
+
+      const report = await runScan(options, { graphql, classifier, cache, log: () => {} });
+
+      assert.deepEqual(calls, [["T1"]]);
+      assert.equal(report.closure.corrigido, 1, "the closure section reads the full verdict");
+      assert.equal(report.reviewerScorecard[0]!.closure.corrigido, 0);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
