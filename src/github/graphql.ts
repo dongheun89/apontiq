@@ -1,7 +1,23 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-export type GraphQL = <T>(query: string, variables: Record<string, unknown>) => Promise<T>;
+/** One item of a GraphQL response's `errors`. */
+export interface GraphQLErrorItem {
+  message: string;
+  type?: string;
+  /** Where in `data` the error happened: field names and list indexes. */
+  path?: Array<string | number>;
+}
+
+export interface QueryOptions {
+  /**
+   * Errors that only null a field the caller reads as null. When `data` comes back and
+   * every error passes, the query succeeds with that `data`; any other error still fails it.
+   */
+  tolerate?: (error: GraphQLErrorItem) => boolean;
+}
+
+export type GraphQL = <T>(query: string, variables: Record<string, unknown>, options?: QueryOptions) => Promise<T>;
 
 export class GitHubError extends Error {
   override name = "GitHubError";
@@ -90,8 +106,8 @@ export async function resolveGitHubToken(
 }
 
 interface GraphQLResponse<T> {
-  data?: T;
-  errors?: Array<{ message: string; type?: string }>;
+  data?: T | null;
+  errors?: GraphQLErrorItem[];
 }
 
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
@@ -105,7 +121,7 @@ export function createGraphQL(
   const sleep = options.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
   const endpoint = options.endpoint ?? "https://api.github.com/graphql";
 
-  return async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+  return async function graphql<T>(query: string, variables: Record<string, unknown>, queryOptions: QueryOptions = {}): Promise<T> {
     let lastError: Error | undefined;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       let response: Response;
@@ -142,7 +158,9 @@ export function createGraphQL(
 
       const payload = (await response.json()) as GraphQLResponse<T>;
       if (payload.errors?.some((error) => error.type === "RATE_LIMITED")) throw new GitHubRateLimitError(resetAtOf(response.headers));
-      if (payload.errors?.length) {
+      const { tolerate } = queryOptions;
+      const tolerated = payload.data && tolerate && payload.errors?.every(tolerate);
+      if (payload.errors?.length && !tolerated) {
         throw new GitHubError(payload.errors.map((error) => error.message).join("; "));
       }
       if (!payload.data) throw new GitHubError("Resposta do GitHub sem dados.");

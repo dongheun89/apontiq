@@ -1,5 +1,5 @@
 import type { PullRequest, PullRequestState, RepoRef, ReviewThread, ThreadComment } from "../domain/types.ts";
-import type { GraphQL } from "./graphql.ts";
+import type { GraphQL, GraphQLErrorItem, QueryOptions } from "./graphql.ts";
 
 const COMMENT_FIELDS = "url body createdAt author { login __typename }";
 
@@ -9,6 +9,21 @@ const COMMENT_FIELDS = "url body createdAt author { login __typename }";
  * none is): the closure needs it to tell who may close a finding by SHA.
  */
 const COMMIT_FIELDS = "commit { oid author { user { login } } }";
+
+const COMMIT_USER_PATH = ["commit", "author", "user"];
+
+/**
+ * A commit email linked to an account GitHub can no longer return (suspended or deleted):
+ * `author.user` comes back null with a NOT_FOUND error at its path, and the rest of the
+ * page is right. That author is unknown, as with an email linked to no account (ADR-0008).
+ */
+function isMissingCommitAuthor(error: GraphQLErrorItem): boolean {
+  const tail = error.path?.slice(-COMMIT_USER_PATH.length) ?? [];
+  return error.type === "NOT_FOUND" && tail.length === COMMIT_USER_PATH.length && tail.every((key, index) => key === COMMIT_USER_PATH[index]);
+}
+
+/** For the queries that carry COMMIT_FIELDS. */
+const COMMIT_QUERY_OPTIONS: QueryOptions = { tolerate: isMissingCommitAuthor };
 
 const THREAD_FIELDS = `
   id isResolved isOutdated path line originalLine
@@ -250,13 +265,11 @@ export async function fetchMergedPage(
   repo: RepoRef,
   page: { order: MergedOrder; cursor: string | null; pageSize: number },
 ): Promise<MergedPage> {
-  const data = await graphql<MergedPrsPage>(MERGED_PRS_QUERY, {
-    owner: repo.owner,
-    name: repo.name,
-    cursor: page.cursor,
-    pageSize: page.pageSize,
-    orderField: page.order,
-  }).catch((error: unknown) => {
+  const data = await graphql<MergedPrsPage>(
+    MERGED_PRS_QUERY,
+    { owner: repo.owner, name: repo.name, cursor: page.cursor, pageSize: page.pageSize, orderField: page.order },
+    COMMIT_QUERY_OPTIONS,
+  ).catch((error: unknown) => {
     throw translateNotFound(error, repo);
   });
   if (!data.repository) throw notFound(repo);
@@ -299,7 +312,11 @@ async function completePullRequest(graphql: GraphQL, repo: RepoRef, node: PullRe
   let commits = [...node.commits.nodes];
   let commitPage = node.commits.pageInfo;
   while (commitPage.hasPreviousPage) {
-    const data = await graphql<PullRequestPage<Pick<PullRequestNode, "commits">>>(PULL_REQUEST_COMMITS_QUERY, { ...vars, cursor: commitPage.startCursor });
+    const data = await graphql<PullRequestPage<Pick<PullRequestNode, "commits">>>(
+      PULL_REQUEST_COMMITS_QUERY,
+      { ...vars, cursor: commitPage.startCursor },
+      COMMIT_QUERY_OPTIONS,
+    );
     const previous = data.repository?.pullRequest?.commits;
     if (!previous) throw new Error(`O GitHub parou de devolver os commits do PR #${node.number}.`);
     commits = [...previous.nodes, ...commits];
@@ -315,11 +332,11 @@ async function completePullRequest(graphql: GraphQL, repo: RepoRef, node: PullRe
 
 /** One PR, in any state, with every thread, comment and commit (all pages). */
 export async function fetchPullRequest(graphql: GraphQL, repo: RepoRef, number: number): Promise<PullRequest> {
-  const data = await graphql<{ repository: { pullRequest: PullRequestNode | null } | null }>(PULL_REQUEST_QUERY, {
-    owner: repo.owner,
-    name: repo.name,
-    number,
-  }).catch((error: unknown) => {
+  const data = await graphql<{ repository: { pullRequest: PullRequestNode | null } | null }>(
+    PULL_REQUEST_QUERY,
+    { owner: repo.owner, name: repo.name, number },
+    COMMIT_QUERY_OPTIONS,
+  ).catch((error: unknown) => {
     throw translateNotFound(error, repo, number);
   });
   if (!data.repository) throw notFound(repo);

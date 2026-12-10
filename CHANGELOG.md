@@ -21,6 +21,7 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 ### Corrigido
 
 - No limite da API do GitHub, o `scan` para dizendo quantos PRs já estão no cache e a que horas o limite volta, e rodar o mesmo comando de novo continua de onde parou. Antes, ele saía com a mensagem do GitHub em inglês, sem a hora, e perdia tudo o que tinha lido. Os outros comandos também dizem a que horas o limite volta.
+- O `scan`, o `status`, o `resolve` e o `reply` não param mais com "Not Found" quando o e-mail de um commit do PR está ligado a uma conta que o GitHub não devolve mais (suspensa ou apagada). O autor desse commit fica desconhecido, como num e-mail sem conta: só o autor do PR fecha um achado com esse SHA. Os outros erros do GitHub continuam parando o comando.
 
 ## [0.1.2] - 2026-12-10
 

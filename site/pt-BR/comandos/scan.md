@@ -114,7 +114,7 @@ Se um `scan --refresh` parar no limite, a mensagem diz como retomar. Depois de s
 | Alterado sem registro | O código da linha mudou (thread desatualizada) sem resposta com decisão |
 | Ignorado | Nada disso: sem decisão, sem resolver e com o código intocado |
 
-O SHA só fecha o achado quando vem de quem pode afirmar a correção ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)): o autor do PR ou o autor do commit citado (a conta do GitHub ligada ao e-mail do commit). O revisor escrevendo "ainda quebra em abc1234", um bot (mesmo um bot autor do PR, como o Dependabot) ou qualquer outra pessoa citando um commit não fecham nada: a resposta conta como uma resposta sem SHA, e o classificador decide. Quando o e-mail do commit não está ligado a nenhuma conta do GitHub, só o autor do PR fecha com aquele SHA. O mesmo vale para PRs lidos de um cache gravado antes dessa regra.
+O SHA só fecha o achado quando vem de quem pode afirmar a correção ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)): o autor do PR ou o autor do commit citado (a conta do GitHub ligada ao e-mail do commit). O revisor escrevendo "ainda quebra em abc1234", um bot (mesmo um bot autor do PR, como o Dependabot) ou qualquer outra pessoa citando um commit não fecham nada: a resposta conta como uma resposta sem SHA, e o classificador decide. Quando o e-mail do commit não está ligado a nenhuma conta do GitHub, ou está ligado a uma conta que o GitHub não devolve mais (suspensa ou apagada), só o autor do PR fecha com aquele SHA. O mesmo vale para PRs lidos de um cache gravado antes dessa regra.
 
 ### Achados graves ignorados
 

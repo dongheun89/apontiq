@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { runReply } from "../src/commands/reply.ts";
 import { runStatus } from "../src/commands/status.ts";
 import { findingShortId } from "../src/domain/finding.ts";
-import type { GraphQL } from "../src/github/graphql.ts";
+import { createGraphQL, type GraphQL } from "../src/github/graphql.ts";
 import {
   PULL_REQUEST_COMMITS_QUERY,
   PULL_REQUEST_QUERY,
@@ -119,5 +119,83 @@ describe("status and reply over a paged PR", () => {
       { graphql: pagedGraphQL(), log: () => {} },
     );
     assert.equal(result.body, `Corrigido em ${OLD_SHA.slice(0, 7)}.`);
+  });
+});
+
+const GONE_SHA = "9e8d7c6b5a4f30211f0e9d8c7b6a5f4e3d2c1b0a";
+
+/** GitHub's error for a commit email linked to an account it can no longer return (suspended or deleted); the field comes back null. */
+const accountGone = (path: Array<string | number>) => ({ type: "NOT_FOUND", path, locations: [{ line: 7, column: 30 }], message: "Not Found" });
+
+const commitUserPath = (index: number) => ["repository", "pullRequest", "commits", "nodes", index, "commit", "author", "user"];
+
+/** createGraphQL over a fetch that answers each request with the next payload. */
+function serving(...payloads: unknown[]): GraphQL {
+  const fetch = (async () => Response.json(payloads.shift())) as unknown as typeof globalThis.fetch;
+  return createGraphQL("tok", { fetch, sleep: async () => {} });
+}
+
+/**
+ * PR #7 by ana, as GitHub answers it: the first page has GONE_SHA, whose account is gone,
+ * and carla's NEW_SHA; the 2nd commits page has OLD_SHA, whose account is gone too.
+ */
+function goneAuthorPages(threads: PullRequestNode["reviewThreads"]["nodes"] = []) {
+  const node: PullRequestNode = {
+    ...prNode(7, "2026-12-01T00:00:00Z", threads),
+    state: "OPEN",
+    mergedAt: null,
+    commits: {
+      pageInfo: { hasPreviousPage: true, startCursor: "commits-1" },
+      nodes: [{ commit: { oid: GONE_SHA, author: { user: null } } }, { commit: { oid: NEW_SHA, author: { user: { login: "carla" } } } }],
+    },
+  };
+  const older = { commits: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [{ commit: { oid: OLD_SHA, author: { user: null } } }] } };
+  return {
+    node,
+    pages: [
+      { data: { repository: { pullRequest: node } }, errors: [accountGone(commitUserPath(0))] },
+      { data: { repository: { pullRequest: older } }, errors: [accountGone(commitUserPath(0))] },
+    ],
+  };
+}
+
+describe("a commit author GitHub can no longer return", () => {
+  it("reads the PR on every commits page and leaves that commit with no author", async () => {
+    const pr = await fetchPullRequest(serving(...goneAuthorPages().pages), REPO, 7);
+    assert.deepEqual(pr.commitShas, [OLD_SHA, GONE_SHA, NEW_SHA]);
+    assert.deepEqual(pr.commitAuthors, { [NEW_SHA]: "carla" });
+  });
+
+  it("lets status close by that SHA only on the PR author's reply", async () => {
+    const fixed = `Corrigido em ${GONE_SHA.slice(0, 7)}.`;
+    const { pages } = goneAuthorPages([
+      threadNode("T_AUTHOR", [["coderabbitai", "**Vaza dado de outro tenant**", "Bot"], ["ana", fixed]]),
+      threadNode("T_PEER", [["coderabbitai", "**N+1 no loop**", "Bot"], ["bruno", fixed]]),
+    ]);
+    const report = await runStatus(
+      { repo: REPO, number: 7, batchSize: 30, concurrency: 1 },
+      { graphql: serving(...pages), classifier: null, cache: memoryCache(), log: () => {} },
+    );
+    const byThread = new Map(report.findings.map((finding) => [finding.threadId, finding.state]));
+    assert.equal(byThread.get("T_AUTHOR"), "corrigido");
+    assert.equal(byThread.get("T_PEER"), "pendente");
+  });
+
+  it("still fails on any other error, on errors with no data and on queries that do not expect it", async () => {
+    const { node } = goneAuthorPages();
+    node.commits.pageInfo = { hasPreviousPage: false, startCursor: null };
+    const data = { repository: { pullRequest: node } };
+    const answering = (...errors: unknown[]) => serving({ data, errors });
+
+    await assert.rejects(fetchPullRequest(answering({ ...accountGone(commitUserPath(0)), type: "FORBIDDEN" }), REPO, 7), /^GitHubError: Not Found$/);
+    await assert.rejects(fetchPullRequest(answering(accountGone(["repository", "pullRequest", "author"])), REPO, 7), /^GitHubError: Not Found$/);
+    await assert.rejects(fetchPullRequest(answering(accountGone(commitUserPath(0).slice(0, -1))), REPO, 7), /^GitHubError: Not Found$/);
+    await assert.rejects(fetchPullRequest(answering({ message: "Not Found" }), REPO, 7), /^GitHubError: Not Found$/);
+    await assert.rejects(
+      fetchPullRequest(answering(accountGone(commitUserPath(0)), { type: "INTERNAL", message: "Something went wrong" }), REPO, 7),
+      /^GitHubError: Not Found; Something went wrong$/,
+    );
+    await assert.rejects(fetchPullRequest(serving({ data: null, errors: [accountGone(commitUserPath(0))] }), REPO, 7), /^GitHubError: Not Found$/);
+    await assert.rejects(answering(accountGone(commitUserPath(0)))("query { viewer { login } }", {}), /^GitHubError: Not Found$/);
   });
 });

@@ -199,6 +199,37 @@ describe("runScan", () => {
     }
   });
 
+  it("finishes when GitHub can no longer return the account of a commit's author, and leaves that commit with no author", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-scan-"));
+    try {
+      const gone = "9e8d7c6b5a4f30211f0e9d8c7b6a5f4e3d2c1b0a";
+      const nodes = [5, 4, 3, 2, 1].map((number) => prNode(number, `2026-11-2${number}T00:00:00Z`, [threadNode(`T${number}`, [["bruno", "renomeie"]])]));
+      nodes[4]!.commits.nodes = [{ commit: { oid: gone, author: { user: null } } }];
+      const path = ["repository", "pullRequests", "nodes", 4, "commits", "nodes", 0, "commit", "author", "user"];
+      const notFound = { type: "NOT_FOUND", path, locations: [{ line: 7, column: 30 }], message: "Not Found" };
+      const payload = { data: { repository: { pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } }, errors: [notFound, notFound] };
+      const graphql = createGraphQL("tok", { fetch: async () => Response.json(payload), sleep: async () => {} });
+      const options = {
+        repo: { owner: "acme", name: "api" },
+        since: new Date("2026-06-01T00:00:00Z"),
+        until: new Date("2026-12-06T00:00:00Z"),
+        batchSize: 10,
+        concurrency: 1,
+        reclassify: false,
+      };
+
+      const report = await runScan(options, { graphql, classifier: null, cache: createCache(dir), log: () => {} });
+
+      assert.equal(report.threads, 5);
+      const cached = new Map((await createCache(dir).loadPullRequests())?.map((pr) => [pr.number, pr]));
+      assert.deepEqual(cached.get(1)?.commitShas, [gone]);
+      assert.deepEqual(cached.get(1)?.commitAuthors, {});
+      assert.deepEqual(cached.get(5)?.commitAuthors, { a1b2c3d4e5f60718293a4b5c6d7e8f9012345678: "ana" });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("stops at the first batch with the login message and caches nothing when claude is not logged in", async () => {
     const dir = await mkdtemp(join(tmpdir(), "apontiq-scan-"));
     try {
