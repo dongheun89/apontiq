@@ -70,6 +70,9 @@ Idioma: pt-BR com locale pt*, senão inglês (APONTIQ_LANG, LC_ALL, LC_MESSAGES,
   git: {
     detachedHead: "HEAD destacado: passe o número do PR.",
   },
+  cache: {
+    locked: (lock: string) => `O cache está travado por outra execução do Apontiq (${lock}). Espere ela terminar e rode o comando de novo.`,
+  },
   github: {
     noToken: "Sem token do GitHub. Defina GH_TOKEN ou rode `gh auth login`.",
     invalidToken: "Token do GitHub inválido ou expirado (401).",

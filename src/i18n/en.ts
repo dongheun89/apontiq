@@ -82,6 +82,9 @@ Language: English, or pt-BR with a pt* locale (APONTIQ_LANG, LC_ALL, LC_MESSAGES
   git: {
     detachedHead: "Detached HEAD: pass the PR number.",
   },
+  cache: {
+    locked: (lock: string) => `The cache is locked by another Apontiq run (${lock}). Wait for it to finish and run the command again.`,
+  },
   github: {
     noToken: "No GitHub token. Set GH_TOKEN or run `gh auth login`.",
     invalidToken: "Invalid or expired GitHub token (401).",

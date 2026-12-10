@@ -3,6 +3,7 @@ import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "nod
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Classification, PullRequest, RepoRef } from "../domain/types.ts";
+import { LocalizedError } from "../i18n/localized-error.ts";
 
 export interface CachedClassification extends Classification {
   classifier: string;
@@ -122,9 +123,9 @@ const LOCK_STALE_MS = 30_000;
  * with another Apontiq run on the same repo. A lock older than LOCK_STALE_MS
  * belongs to a run that died mid-save and is taken over.
  */
-async function withFileLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
+async function withFileLock<T>(file: string, waitMs: number, fn: () => Promise<T>): Promise<T> {
   const lock = `${file}.lock`;
-  const deadline = Date.now() + LOCK_WAIT_MS;
+  const deadline = Date.now() + waitMs;
   for (;;) {
     try {
       await (await open(lock, "wx")).close();
@@ -133,7 +134,7 @@ async function withFileLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       const age = await stat(lock).then((info) => Date.now() - info.mtimeMs, () => 0);
       if (age > LOCK_STALE_MS) await rm(lock, { force: true });
-      else if (Date.now() > deadline) throw new Error(`o cache está travado por outra execução (${lock})`);
+      else if (Date.now() >= deadline) throw new LocalizedError((messages) => messages.cache.locked(lock));
       else await new Promise((resolve) => setTimeout(resolve, 20 + Math.random() * 30));
     }
   }
@@ -155,15 +156,16 @@ export function mergeByClassifiedAt<T extends { classifiedAt: string }>(onDisk: 
 }
 
 /** Re-reads the file and merges before writing, so a concurrent run's entries survive. */
-async function saveMerged<T extends { classifiedAt: string }>(dir: string, file: string, ours: Record<string, T>): Promise<void> {
+async function saveMerged<T extends { classifiedAt: string }>(dir: string, file: string, ours: Record<string, T>, lockWaitMs: number): Promise<void> {
   await mkdir(dir, { recursive: true });
-  await withFileLock(file, async () => {
+  await withFileLock(file, lockWaitMs, async () => {
     const onDisk = await readJson<Record<string, T>>(file, {});
     await writeJsonAtomic(file, mergeByClassifiedAt(onDisk, ours));
   });
 }
 
-export function createCache(dir: string) {
+export function createCache(dir: string, options: { lockWaitMs?: number } = {}) {
+  const lockWaitMs = options.lockWaitMs ?? LOCK_WAIT_MS;
   const classificationsFile = join(dir, "classifications.json");
   /** One file per PR, so a scan saves each page without rewriting the PRs it already saved. */
   const pullRequestsDir = join(dir, "pull-requests");
@@ -190,9 +192,9 @@ export function createCache(dir: string) {
   return {
     dir,
     loadClassifications: () => readJson<ClassificationCache>(classificationsFile, {}),
-    saveClassifications: (cache: ClassificationCache) => saveMerged(dir, classificationsFile, cache),
+    saveClassifications: (cache: ClassificationCache) => saveMerged(dir, classificationsFile, cache, lockWaitMs),
     loadRuleClassifications: () => readJson<RuleClassificationCache>(ruleClassificationsFile, {}),
-    saveRuleClassifications: (cache: RuleClassificationCache) => saveMerged(dir, ruleClassificationsFile, cache),
+    saveRuleClassifications: (cache: RuleClassificationCache) => saveMerged(dir, ruleClassificationsFile, cache, lockWaitMs),
     /**
      * Writes each PR to its own file, then `progress` when given, so the progress never
      * claims a PR that is not on disk. Every write is atomic, so concurrent scans never leave
