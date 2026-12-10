@@ -1,8 +1,24 @@
+import type { FindingState } from "../domain/finding.ts";
+import type { PullRequestState } from "../domain/types.ts";
 import type { Messages } from "./en.ts";
 import { formatTime } from "./format.ts";
 import { plural } from "./plural.ts";
 
 const GIVE_UP = "ou use `--no-classify` para seguir só com o fechamento mecânico.";
+
+/** Singular and plural of each state, as the counts print it. */
+const FINDING_STATE_PT: Record<FindingState, [string, string]> = {
+  pendente: ["pendente", "pendentes"],
+  ignorado: ["ignorado", "ignorados"],
+  corrigido: ["corrigido", "corrigidos"],
+  recusado: ["recusado", "recusados"],
+  resolvido_sem_registro: ["resolvido sem registro", "resolvidos sem registro"],
+  alterado_sem_registro: ["alterado sem registro", "alterados sem registro"],
+};
+
+const PR_STATE_PT: Record<PullRequestState, string> = { OPEN: "aberto", CLOSED: "fechado sem merge", MERGED: "mergeado" };
+
+const TOKEN_UNUSED = "; o claude-code-oauth-token fica sem uso";
 
 export const ptBR: Messages = {
   cli: {
@@ -184,6 +200,75 @@ Idioma: pt-BR com locale pt*, senão inglês (APONTIQ_LANG, LC_ALL, LC_MESSAGES,
       noText: "_sem texto_",
       duplicateOf: (id) => ` · duplicata de ${id}`,
     },
+  },
+  status: {
+    fetching: (number, repo) => `Buscando o PR #${number} de ${repo}…`,
+    merged: (number) => `PR #${number} está mergeado: achados sem decisão aparecem como ignorados.`,
+    closed: (number) => `PR #${number} está fechado sem merge.`,
+    nothingToProtect: (number, state, context) =>
+      `O PR #${number} está ${PR_STATE_PT[state]}: não há o que proteger, então o status ${context} não foi publicado.`,
+    onePrAtMost: "Passe no máximo um número de PR.",
+    dryRunNeedsPost: "--dry-run só vale junto com --post.",
+    dryRunPostsNothing: "--dry-run não publica nada.",
+    mayUnderestimate: (threads) => `${plural(threads, "thread", "threads")} sem tema: o status pode subestimar os graves.`,
+    posted: (sha, payload) => `Status publicado em ${sha}: ${payload}`,
+    wouldPost: (sha, payload) => `Status que seria publicado (--dry-run) em ${sha}: ${payload}`,
+    unthemedFailure: (threads) =>
+      `${threads === 1 ? "1 thread ficou" : `${threads} threads ficaram`} sem tema, então o status é failure: ` +
+      "sem tema não se sabe se há grave. Rode de novo para classificar só o que faltou.",
+    commitStatus: {
+      unthemed: (threads) => plural(threads, "thread sem tema", "threads sem tema"),
+      gravePending: (findings) => plural(findings, "grave pendente", "graves pendentes"),
+      pending: (findings) => plural(findings, "pendente", "pendentes"),
+      decided: (findings) => plural(findings, "decidido", "decididos"),
+    },
+    report: {
+      title: (number, title) => `# Achados do PR #${number}: ${title}`,
+      byline: (url, state, author) => `${url} · ${PR_STATE_PT[state]} · de ${author}`,
+      noFindings: "Nenhum achado neste PR.",
+      counts: (findings, threads, parts) => `${plural(findings, "achado", "achados")} em ${plural(threads, "thread", "threads")}: ${parts}`,
+      stateCount: (count, state) => plural(count, ...FINDING_STATE_PT[state]),
+      graves: (count) => plural(count, "grave", "graves"),
+      decided: (count, breakdown) => `${plural(count, "decidido", "decididos")} (${breakdown})`,
+      duplicateGroups: (count) => plural(count, "grupo de duplicatas", "grupos de duplicatas"),
+      classifiers: (names) => `Temas por ${names}.`,
+      unthemed: (threads) => `_${threads} thread(s) sem tema: sem classificação não há marca de grave nem duplicata._`,
+      pendingHeading: (count) => `## Pendentes (${count})`,
+      ignoredAtMergeHeading: (count) => `## Ignorados no merge (${count})`,
+      decidedHeading: (count) => `## Decididos (${count})`,
+      grave: "**GRAVE**",
+      state: {
+        pendente: "pendente",
+        ignorado: "ignorado",
+        corrigido: "corrigido",
+        recusado: "recusado",
+        resolvido_sem_registro: "resolvido sem registro",
+        alterado_sem_registro: "alterado sem registro",
+      },
+      noTheme: "_sem tema_",
+      severity: (severity) => `severidade ${severity.label}`,
+      outdated: "(desatualizada)",
+      duplicate: "duplicata",
+      kind: { bot: "bot", peer: "colega", self: "autor do PR" },
+    },
+  },
+  action: {
+    started: (version, source) => `Apontiq ${version}${source ? `, rodando a fonte em ${source}` : ""}.`,
+    noRepository: "GITHUB_REPOSITORY ausente: a Action precisa rodar dentro de um workflow do GitHub.",
+    noPullRequest:
+      "não achei o número do PR. Use os gatilhos pull_request, pull_request_review ou pull_request_review_comment, ou passe `pull-request`.",
+    noBaseSha: (number) => `não consegui descobrir o commit da branch base do PR #${number}.`,
+    configUnreadable: (file) => `${file} na branch base não é um arquivo legível pela API (grande demais ou não é um arquivo).`,
+    configDefaults: (file, sha) => `Configuração: sem ${file} na branch base (${sha}); usando os padrões.`,
+    configRead: (file, sha) => `Configuração: ${file} lido da branch base (${sha}) pela API do GitHub, não do código do PR.`,
+    configFailed: (error) => `configuração da branch base: ${error}`,
+    fork: (context) => `PR vindo de um fork: sem secrets e com token somente leitura, o ${context} não é publicado. O fechamento aparece só neste log.`,
+    cloudAccount: (cloud, tokenUnused) =>
+      `Classificação pela conta de nuvem do ${cloud}, que o Claude Code põe na frente da anthropic-api-key${tokenUnused ? TOKEN_UNUSED : ""}.`,
+    apiKey: (tokenUnused) => `Classificação pela chave de API (anthropic-api-key)${tokenUnused ? TOKEN_UNUSED : ""}.`,
+    noCredential:
+      "Sem anthropic-api-key nem claude-code-oauth-token: rodando com --no-classify. Os graves não são detectados sem classificação, " +
+      "salvo pela severidade que o bot escreveu; o status traz só as contagens do fechamento mecânico.",
   },
   run: {
     invalidAgent: (agents, value) => `--run precisa ser ${agents.join(" ou ")}, recebi "${value}".`,

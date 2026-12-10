@@ -1,6 +1,6 @@
 # Fechamento de um PR: `apontiq status`
 
-Mostra o que falta decidir num PR, em geral aberto: cada achado com o fechamento, o tema, a marca de grave, o link da thread e as duplicatas agrupadas. Pendentes vêm primeiro, com os graves no topo.
+Mostra o que falta decidir num PR, em geral aberto: cada achado com o fechamento, o tema, a marca de grave, o link da thread e as duplicatas agrupadas. Pendentes vêm primeiro, com os graves no topo. A saída segue o [idioma](#idioma) da CLI.
 
 ```bash
 apontiq status                        # PR aberto da branch atual
@@ -89,6 +89,18 @@ O `--json` devolve `schemaVersion: 2`, o `pullRequest` (número, título, url, e
 
 A `schemaVersion` passou de 1 para 2 em dois pontos: o `id` ganhou o prefixo `a-`, para não se confundir com um SHA de commit, e o `summary` passou a contar achados (na versão 1, `findings` e `byState` contavam threads; `threads`, `pending` e `decided` são novos).
 
+## Idioma {#idioma}
+
+O markdown, as linhas de progresso, os erros, a confirmação do `--post` e a descrição do commit status seguem o [idioma](/pt-BR/comandos/#idioma) da CLI: pt-BR com locale `pt*` ou `APONTIQ_LANG=pt-BR`, senão inglês. O que outras ferramentas leem não muda: o `--json` é idêntico, byte a byte, nos dois idiomas (chaves, estados como `pendente`, slugs de tema, `schemaVersion: 2`), e também o contexto do commit status, `apontiq/fechamento`, e o estado dele.
+
+```
+$ APONTIQ_LANG=en apontiq status 42 --post --dry-run
+…
+Status that would be published (--dry-run) on a1b2c3d: apontiq/fechamento · failure · 2 severe pending · 4 pending · 3 decided
+```
+
+A descrição no GitHub é a da última execução, então, num time em que cada pessoa usa um locale, ela muda de idioma conforme quem publicou por último. A [GitHub Action](/pt-BR/github-action#idioma) tem a própria entrada `language`, com inglês por padrão.
+
 ## Commit status: `--post` {#post}
 
 Publica o fechamento do PR como um commit status, para o time ver (ou exigir) antes do merge. `apontiq status --post` publica, pela sua conta (o `gh` ou `GH_TOKEN`), um commit status com o contexto `apontiq/fechamento` no commit mais recente do PR.
@@ -103,7 +115,7 @@ $ apontiq status 42 --post --dry-run
 Status que seria publicado (--dry-run) em a1b2c3d: apontiq/fechamento · failure · 2 graves pendentes · 4 pendentes · 3 decididos
 ```
 
-O estado é `failure` quando há ao menos um achado grave pendente e `success` caso contrário. Duplicatas contam uma vez. A descrição traz as contagens, e o link do status abre o PR.
+O estado é `failure` quando há ao menos um achado grave pendente e `success` caso contrário. Duplicatas contam uma vez. A descrição traz as contagens, no [idioma](#idioma) da CLI, e o link do status abre o PR. O contexto, `apontiq/fechamento`, é o mesmo em qualquer idioma.
 
 Na dúvida, o status falha fechado. Se o classificador rodou e alguma thread ficou sem tema (um lote que falhou, um id que o modelo pulou), não dá para saber se ela é grave: o estado é `failure`, a descrição começa com quantas threads ficaram sem tema e o comando sai com código 1, também no `--dry-run`. Rode de novo: só as threads que faltam vão para o classificador.
 
@@ -111,6 +123,8 @@ Na dúvida, o status falha fechado. Se o classificador rodou e alguma thread fic
 Status publicado em a1b2c3d: apontiq/fechamento · failure · 1 thread sem tema · 4 pendentes · 3 decididos
 1 thread ficou sem tema, então o status é failure: sem tema não se sabe se há grave. Rode de novo para classificar só o que faltou.
 ```
+
+O GitHub aceita no máximo 140 caracteres na descrição. A causa de uma falha vem primeiro, para um corte nunca a perder, e as quatro contagens cabem com folga nos dois idiomas.
 
 - Só PR aberto: num PR mergeado ou fechado não há o que proteger, e o comando recusa com uma mensagem.
 - `--dry-run` mostra o estado e a descrição sem chamar a API.

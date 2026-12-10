@@ -1,6 +1,6 @@
 # PR closure: `apontiq status`
 
-Shows what is left to decide on a PR, usually an open one: each finding with its closure, theme, severe mark, thread link and grouped duplicates. Pending findings come first, with the severe ones at the top. The [output glossary](/commands/#output-glossary) translates the Portuguese states and labels.
+Shows what is left to decide on a PR, usually an open one: each finding with its closure, theme, severe mark, thread link and grouped duplicates. Pending findings come first, with the severe ones at the top. The output follows the CLI's [language](#language).
 
 ```bash
 apontiq status                        # open PR of the current branch
@@ -9,33 +9,35 @@ apontiq status 42 --json              # for scripts and agents
 ```
 
 ```
-# Achados do PR #1: Add invoice export
+# Findings on PR #1: Add invoice export
 
-https://github.com/dono/nome/pull/1 · aberto · de ana
+https://github.com/dono/nome/pull/1 · open · by ana
 
-7 achados em 9 threads: 4 pendentes (2 graves) · 3 decididos (1 recusado, 1 resolvido sem registro, 1 alterado sem registro) · 2 grupos de duplicatas
+7 findings in 9 threads: 4 pending (2 severe) · 3 decided (1 refused, 1 resolved without a record, 1 changed without a record) · 2 duplicate groups
 
-Temas por claude-code:haiku.
+Themes by claude-code:haiku.
 
-## Pendentes (4)
+## Pending (4)
 
-- **GRAVE** · `autorizacao-tenant` · `app/graphql/mutations/export_invoices.rb:7` · bruno (colega) · [a-94181a2](https://github.com/dono/nome/pull/1#discussion_r1)
-  `Company.find(company_id)` não verifica se o usuário atual pertence a essa empresa: qualquer usuário exporta faturas de…
-- **GRAVE** · `quebra-de-contrato` · severidade alta (Major) · `app/graphql/mutations/export_invoices.rb:12` · coderabbitai (bot) · [a-b252de6](https://github.com/dono/nome/pull/1#discussion_r2)
+- **SEVERE** · `autorizacao-tenant` · `app/graphql/mutations/export_invoices.rb:7` · bruno (peer) · [a-94181a2](https://github.com/dono/nome/pull/1#discussion_r1)
+  `Company.find(company_id)` does not check whether the current user belongs to that company: any user can export the invoi…
+- **SEVERE** · `quebra-de-contrato` · severity high (Major) · `app/graphql/mutations/export_invoices.rb:12` · coderabbitai (bot) · [a-b252de6](https://github.com/dono/nome/pull/1#discussion_r2)
   The export result cannot reach GraphQL clients.
-- `sem-teto` · severidade alta (Major) · `app/graphql/mutations/export_invoices.rb:6` (desatualizada) · bruno (colega) · corrigido · [a-1f2dc84](https://github.com/dono/nome/pull/1#discussion_r3)
-  `limit` é ignorado: a exportação não tem teto e pode carregar todas as faturas da empresa.
-  - duplicata: `app/graphql/mutations/export_invoices.rb:8` · coderabbitai (bot) · pendente · [a-c0af099](https://github.com/dono/nome/pull/1#discussion_r4)
-- `n-mais-1` · `app/graphql/mutations/export_invoices.rb:10` · bruno (colega) · [a-4bbae1d](https://github.com/dono/nome/pull/1#discussion_r5)
-  `invoice.total` e `invoice.items.count` disparam uma query por fatura (N+1). Use `includes(:items)` ou agregue com `gro…
-  - duplicata: `app/graphql/mutations/export_invoices.rb:9` · bruno (colega) · pendente · [a-9858060](https://github.com/dono/nome/pull/1#discussion_r6)
+- `sem-teto` · severity high (Major) · `app/graphql/mutations/export_invoices.rb:6` (outdated) · bruno (peer) · fixed · [a-1f2dc84](https://github.com/dono/nome/pull/1#discussion_r3)
+  `limit` is ignored: the export has no cap and may load every invoice of the company.
+  - duplicate: `app/graphql/mutations/export_invoices.rb:8` · coderabbitai (bot) · pending · [a-c0af099](https://github.com/dono/nome/pull/1#discussion_r4)
+- `n-mais-1` · `app/graphql/mutations/export_invoices.rb:10` · bruno (peer) · [a-4bbae1d](https://github.com/dono/nome/pull/1#discussion_r5)
+  `invoice.total` and `invoice.items.count` fire one query per invoice (N+1). Use `includes(:items)` or aggregate with `gro…
+  - duplicate: `app/graphql/mutations/export_invoices.rb:9` · bruno (peer) · pending · [a-9858060](https://github.com/dono/nome/pull/1#discussion_r6)
 
-## Decididos (3)
+## Decided (3)
 
-- recusado · `nomeacao-estilo` · `app/graphql/mutations/export_invoices.rb:12` · bruno (colega) · [a-23615b6](https://github.com/dono/nome/pull/1#discussion_r7)
-- resolvido sem registro · `migration-schema` · `db/migrate/20261207000000_add_status_to_invoices.rb:3` · bruno (colega) · [a-e395b30](https://github.com/dono/nome/pull/1#discussion_r8)
-- alterado sem registro · `query-incorreta` · `app/graphql/mutations/export_invoices.rb:8` (desatualizada) · bruno (colega) · [a-4cd4cb4](https://github.com/dono/nome/pull/1#discussion_r9)
+- refused · `nomeacao-estilo` · `app/graphql/mutations/export_invoices.rb:12` · bruno (peer) · [a-23615b6](https://github.com/dono/nome/pull/1#discussion_r7)
+- resolved without a record · `migration-schema` · `db/migrate/20261207000000_add_status_to_invoices.rb:3` · bruno (peer) · [a-e395b30](https://github.com/dono/nome/pull/1#discussion_r8)
+- changed without a record · `query-incorreta` · `app/graphql/mutations/export_invoices.rb:8` (outdated) · bruno (peer) · [a-4cd4cb4](https://github.com/dono/nome/pull/1#discussion_r9)
 ```
+
+The comment under each pending finding is the reviewer's text, in whatever language the reviewer wrote it. The theme slugs (`autorizacao-tenant`) are identifiers and stay in Portuguese, as in `--json`.
 
 ## Options {#options}
 
@@ -69,25 +71,37 @@ Any other batch error keeps the behavior described in [Commit status](#post): th
 
 ## How status decides
 
-Closure follows the same rules as the scan ([ADR-0005](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0005-fechamento-mecanico-primeiro.md)), with one difference: on a PR that is not merged yet, a finding without a decision is **pending** (`pendente`), not ignored (`ignorado`). A finding is severe when its theme is a severe theme of the taxonomy or one of the `graveThemes` in `.apontiq.json`, or when a bot wrote the highest severity in its own comment (see [Severity written by the bot](#severity-written-by-the-bot)). Theme and verdict use the same cache as the scan, so only new threads, or threads with new replies, call the classifier: a refusal recorded with `apontiq reply --refuse` on an already classified thread shows up in the next `status`.
+Closure follows the same rules as the scan ([ADR-0005](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0005-fechamento-mecanico-primeiro.md)), with one difference: on a PR that is not merged yet, a finding without a decision is **pending** (`pendente` in `--json`), not ignored (`ignorado`). A finding is severe when its theme is a severe theme of the taxonomy or one of the `graveThemes` in `.apontiq.json`, or when a bot wrote the highest severity in its own comment (see [Severity written by the bot](#severity-written-by-the-bot)). Theme and verdict use the same cache as the scan, so only new threads, or threads with new replies, call the classifier: a refusal recorded with `apontiq reply --refuse` on an already classified thread shows up in the next `status`.
 
 ### Counts
 
-The unit is the finding: a duplicate group is a single finding, in the group's state, and only the thread count counts each thread. A **decided** finding (`decidido`) is any finding that no longer needs a decision: `corrigido` (fixed), `recusado` (refused), `resolvido sem registro` (resolved without a record) or `alterado sem registro` (changed without a record). Pending plus decided gives the total number of findings. The header, the sections (`Pendentes` and `Decididos`), the `summary` of the `--json` and the `--post` description all come from the same count, so the numbers match each other.
+The unit is the finding: a duplicate group is a single finding, in the group's state, and only the thread count counts each thread. A **decided** finding is any finding that no longer needs a decision: fixed, refused, resolved without a record or changed without a record (`corrigido`, `recusado`, `resolvido_sem_registro` and `alterado_sem_registro` in `--json`). Pending plus decided gives the total number of findings. The header, the sections (`Pending` and `Decided`), the `summary` of the `--json` and the `--post` description all come from the same count, so the numbers match each other.
 
 ### Severity written by the bot
 
-Review bots state the severity in their own comment, and `status` and `resolve` show that value ("severidade máxima (P0)", "severidade alta (Major)": highest and high severity). Known formats: Codex's P0 to P3 badges and CodeRabbit's Critical, Major, Minor and Trivial lines (the new format and the old one, `_⚠️ Potential issue_ | _🟠 Major_`). Only the thread's opening comment counts, and only when its author is a bot: a person can paste a badge. Only the highest level (P0, Critical) makes the finding severe, even on a theme that is not severe; P1/Major and below are shown but do not change whether the finding is severe. In a duplicate group, the highest severity among the threads applies. This reading does not depend on the classifier, so it also works with `--no-classify`. The decision is in [ADR-0007](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0007-severidade-do-bot-como-sinal-de-grave.md).
+Review bots state the severity in their own comment, and `status` and `resolve` show that value ("severity highest (P0)", "severity high (Major)"). Known formats: Codex's P0 to P3 badges and CodeRabbit's Critical, Major, Minor and Trivial lines (the new format and the old one, `_⚠️ Potential issue_ | _🟠 Major_`). Only the thread's opening comment counts, and only when its author is a bot: a person can paste a badge. Only the highest level (P0, Critical) makes the finding severe, even on a theme that is not severe; P1/Major and below are shown but do not change whether the finding is severe. In a duplicate group, the highest severity among the threads applies. This reading does not depend on the classifier, so it also works with `--no-classify`. The decision is in [ADR-0007](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0007-severidade-do-bot-como-sinal-de-grave.md).
 
 ### Duplicates
 
-**Duplicates** are findings on the same PR with the same theme, in the same file, with lines at most 10 apart (chained: 1–10 and 10–19 form a single group). The oldest one leads the group. A finding without a theme is never a duplicate. An outdated thread (`desatualizada`) uses the line it was opened on (`originalLine`). The group's line shows the group's state: a single member without a decision is enough to keep the group under Pending. Each member's state is on its own line; the leader's state appears before the link when it differs from the group's state (in the example, `a-1f2dc84` is fixed, but the duplicate `a-c0af099` keeps the group pending).
+**Duplicates** are findings on the same PR with the same theme, in the same file, with lines at most 10 apart (chained: 1–10 and 10–19 form a single group). The oldest one leads the group. A finding without a theme is never a duplicate. An outdated thread (`(outdated)`) uses the line it was opened on (`originalLine`). The group's line shows the group's state: a single member without a decision is enough to keep the group under Pending. Each member's state is on its own line; the leader's state appears before the link when it differs from the group's state (in the example, `a-1f2dc84` is fixed, but the duplicate `a-c0af099` keeps the group pending).
 
 ### `--json` output {#json}
 
 `--json` returns `schemaVersion: 2`, the `pullRequest` (number, title, url, state, author, `headSha`), the `summary` and the `findings` list, one entry per thread, in the same order as the markdown. The `summary` carries `threads`, `findings` (findings, with a duplicate group counted once), `classified` (threads with a theme), `byState` (findings by group state, across the six states, adding up to `findings`), `pending`, `decided`, `gravePending` (pending findings with a severe thread) and `duplicateGroups`. Each entry carries `id` (`a-` plus 7 hex characters derived from the thread's node id, stable across runs), `threadId` (the thread's node id on GitHub), `url`, `path`, `line`, `originalLine`, `reviewer`, `reviewerKind`, `state`, `theme`, `newLabel`, `verdict`, `grave`, `severity` (the severity the bot wrote, `{ "level": "maxima" | "alta" | "media" | "baixa", "label": "máxima (P0)" }`, or `null`), `summary`, `replies`, `createdAt`, `duplicateOf` (the `id` of the group's leader, or `null`) and `groupState` (the state of the duplicate group the finding belongs to, the same for the leader and its duplicates, by the same rule as the markdown and `--post`: the first state in the order of the six, so a member without a decision keeps the group pending; a finding on its own has its own state). New fields may appear; existing ones are not renamed or removed within the same `schemaVersion`.
 
 `schemaVersion` went from 1 to 2 in two ways: the `id` gained the `a-` prefix, so it is not mistaken for a commit SHA, and the `summary` started counting findings (in version 1, `findings` and `byState` counted threads; `threads`, `pending` and `decided` are new).
+
+## Language {#language}
+
+The markdown, the progress lines, the errors, the `--post` confirmation and the commit status description follow the CLI's [language](/commands/#language): English, or Brazilian Portuguese with a `pt*` locale or `APONTIQ_LANG=pt-BR`. What other tools read stays the same: `--json` is byte for byte the same in both languages (keys, states such as `pendente`, theme slugs, `schemaVersion: 2`), and so are the commit status context, `apontiq/fechamento`, and its state.
+
+```
+$ APONTIQ_LANG=pt-BR apontiq status 42 --post --dry-run
+…
+Status que seria publicado (--dry-run) em a1b2c3d: apontiq/fechamento · failure · 2 graves pendentes · 4 pendentes · 3 decididos
+```
+
+The description on GitHub is the one from the last run, so on a team where people use different locales it changes language with whoever posted last. The [GitHub Action](/github-action#language) has its own `language` input, English by default.
 
 ## Commit status: `--post` {#post}
 
@@ -96,21 +110,23 @@ Publishes the PR's closure as a commit status, so the team can see it (or requir
 ```
 $ apontiq status 42 --post
 …
-Status publicado em a1b2c3d: apontiq/fechamento · failure · 2 graves pendentes · 4 pendentes · 3 decididos
+Status published on a1b2c3d: apontiq/fechamento · failure · 2 severe pending · 4 pending · 3 decided
 
 $ apontiq status 42 --post --dry-run
 …
-Status que seria publicado (--dry-run) em a1b2c3d: apontiq/fechamento · failure · 2 graves pendentes · 4 pendentes · 3 decididos
+Status that would be published (--dry-run) on a1b2c3d: apontiq/fechamento · failure · 2 severe pending · 4 pending · 3 decided
 ```
 
-The state is `failure` when there is at least one pending severe finding, and `success` otherwise. Duplicates count once. The description carries the counts, and the status link opens the PR.
+The state is `failure` when there is at least one pending severe finding, and `success` otherwise. Duplicates count once. The description carries the counts, in the CLI's [language](#language), and the status link opens the PR. The context, `apontiq/fechamento`, is the same in every language.
 
-When in doubt, the status fails closed. If the classifier ran and a thread was left without a theme (a batch that failed, an id the model skipped), there is no way to know whether it is severe: the state is `failure`, the description starts with how many threads were left without a theme (`sem tema`), and the command exits with code 1, also with `--dry-run`. Run it again: only the missing threads go to the classifier.
+When in doubt, the status fails closed. If the classifier ran and a thread was left without a theme (a batch that failed, an id the model skipped), there is no way to know whether it is severe: the state is `failure`, the description starts with how many threads were left without a theme, and the command exits with code 1, also with `--dry-run`. Run it again: only the missing threads go to the classifier.
 
 ```
-Status publicado em a1b2c3d: apontiq/fechamento · failure · 1 thread sem tema · 4 pendentes · 3 decididos
-1 thread ficou sem tema, então o status é failure: sem tema não se sabe se há grave. Rode de novo para classificar só o que faltou.
+Status published on a1b2c3d: apontiq/fechamento · failure · 1 thread without a theme · 4 pending · 3 decided
+1 thread was left without a theme, so the status is failure: without a theme there is no knowing whether it is severe. Run it again to classify only what is missing.
 ```
+
+GitHub accepts at most 140 characters in the description. The cause of a failure comes first, so a cut would never drop it, and the four counts fit with room to spare in both languages.
 
 - Open PRs only: a merged or closed PR has nothing left to protect, and the command refuses with a message.
 - `--dry-run` shows the state and the description without calling the API.

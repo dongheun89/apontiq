@@ -7,7 +7,7 @@ apontiq --version
 ```
 
 ::: info
-Part of the CLI output is still in Brazilian Portuguese: most messages and the `status` output. The help, the argument parsing errors, the `scan` progress and report, `init`, and the `preflight` and `resolve` briefs with their `--run` messages already follow the [language](#language) of your environment. The output samples in these docs are shown exactly as printed. The [glossary below](#output-glossary) maps the terms you will see.
+The CLI output follows the [language](#language) of your environment. Identifiers, such as the states and theme slugs in `--json`, stay in Portuguese in both languages. The output samples in these docs are shown exactly as printed. The [glossary below](#output-glossary) maps the Portuguese terms you will see.
 :::
 
 | Command | When to use | What it does | Talks to |
@@ -54,7 +54,7 @@ $ apontiq scan --since yesterday
 apontiq: Invalid --since: "yesterday". Use 90d, 6w, 6m, 1y or YYYY-MM-DD.
 ```
 
-For now, these follow the language:
+These follow the language:
 
 - the general help and each command's `--help`;
 - the argument parsing errors (an unknown command or option, an option missing its value or given one it does not take, and an unexpected argument) and the checks on values (such as `--max-prs 0` or `--since yesterday`);
@@ -63,9 +63,11 @@ For now, these follow the language:
 - the progress lines and report of `scan`;
 - [`init`](/commands/init#language), which writes its output, the skill and the AGENTS.md block in the language;
 - the `preflight` and `resolve` briefs, with their errors and the `--run` messages and next steps;
-- [`reply`](/commands/reply#language-of-the-reply): the reply it posts on GitHub, its warnings and its errors.
+- [`reply`](/commands/reply#language-of-the-reply): the reply it posts on GitHub, its warnings and its errors;
+- [`status`](/commands/status#language): the report, the progress lines it shares with `resolve`, the errors and the `--post` commit status description;
+- the [GitHub Action](/github-action#language) log and status description, in the language of its `language` input, English by default.
 
-The progress lines `resolve` shares with `status` and the rest of the output are still in Portuguese. Identifiers stay the same in both languages: the states and theme slugs in `--json`, the `apontiq/fechamento` commit status and the keys and values of `.apontiq.json`.
+Identifiers stay the same in both languages: the states and theme slugs in `--json`, the `apontiq/fechamento` commit status and the keys and values of `.apontiq.json`.
 
 ## Output glossary {#output-glossary}
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { runAction, type ActionDeps } from "../src/action/run.ts";
 import { GitHubError } from "../src/github/graphql.ts";
@@ -35,7 +36,7 @@ function harness(event: unknown = SAME_REPO_EVENT, baseConfig: string | null = n
   return { calls, logs, deps, written, requests };
 }
 
-const BASE_ENV = { GITHUB_REPOSITORY: "acme/api", GITHUB_EVENT_PATH: "/event.json", INPUT_MODEL: "haiku", INPUT_PULL_REQUEST: "7", RUNNER_TEMP: "/tmp/runner" };
+const BASE_ENV = { GITHUB_REPOSITORY: "acme/api", GITHUB_EVENT_PATH: "/event.json", INPUT_MODEL: "haiku", INPUT_PULL_REQUEST: "7", RUNNER_TEMP: "/tmp/runner", APONTIQ_LANG: "pt-BR" };
 
 describe("runAction", () => {
   it("classifies with the subscription token and posts the status", async () => {
@@ -192,6 +193,83 @@ describe("runAction", () => {
       const { deps, requests } = harness({});
       await runAction({ ...BASE_ENV, GITHUB_EVENT_PATH: undefined }, deps);
       assert.deepEqual(requests, ["/repos/acme/api/pulls/7", "/repos/acme/api/contents/.apontiq.json?ref=f3tch3d0000"]);
+    });
+  });
+
+  describe("language", () => {
+    const ACTION = readFileSync(new URL("../action.yml", import.meta.url), "utf8");
+    const ENGLISH_ENV = { ...BASE_ENV, APONTIQ_LANG: "en" };
+
+    it("declares the language input with English as the default and hands it to the CLI as APONTIQ_LANG", () => {
+      const input = /\n  language:\n((?: {4}.*\n)+)/.exec(ACTION)?.[1] ?? "";
+      assert.match(input, /^ {4}default: en$/m, "language input with default en");
+      assert.match(input, /^ {4}required: false$/m);
+      const publish = ACTION.slice(ACTION.indexOf("- name: Publicar apontiq/fechamento"));
+      assert.match(publish.slice(0, publish.indexOf("run:")), /\n {8}APONTIQ_LANG: \$\{\{ inputs\.language \}\}\n/);
+    });
+
+    it("logs in English with the default input or with no language variable, and in pt-BR with language pt-BR", async () => {
+      for (const env of [ENGLISH_ENV, { ...BASE_ENV, APONTIQ_LANG: undefined }]) {
+        const { calls, logs, deps } = harness();
+        assert.equal(await runAction({ ...env, GITHUB_ACTION_PATH: "/actions/apontiq/v9.9.9" }, deps), 0);
+        assert.deepEqual(logs, [
+          "Apontiq 9.9.9, running the source in /actions/apontiq/v9.9.9.",
+          "Configuration: no .apontiq.json on the base branch (b45e5ha); using the defaults.",
+          "No anthropic-api-key or claude-code-oauth-token: running with --no-classify. Severe findings are not detected without classification, except by the severity a bot wrote; the status carries only the counts of the mechanical closure.",
+        ]);
+        assert.equal(calls.length, 1);
+      }
+
+      const { logs, deps } = harness();
+      await runAction({ ...BASE_ENV, GITHUB_ACTION_PATH: "/actions/apontiq/v9.9.9" }, deps);
+      assert.equal(logs[0], "Apontiq 9.9.9, rodando a fonte em /actions/apontiq/v9.9.9.");
+      assert.match(logs[1]!, /^Configuração: sem \.apontiq\.json na branch base/);
+    });
+
+    it("says in English which credential classifies, and that a fork PR does not post", async () => {
+      const key = harness();
+      await runAction({ ...ENGLISH_ENV, ANTHROPIC_API_KEY: "sk-ant-api03-x", CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-x" }, key.deps);
+      assert.equal(key.logs.at(-1), "Classifying with the API key (anthropic-api-key); the claude-code-oauth-token goes unused.");
+
+      const cloud = harness();
+      await runAction({ ...ENGLISH_ENV, ANTHROPIC_API_KEY: "sk-ant-api03-x", CLAUDE_CODE_USE_BEDROCK: "1" }, cloud.deps);
+      assert.equal(cloud.logs.at(-1), "Classifying on the CLAUDE_CODE_USE_BEDROCK cloud account, which Claude Code puts ahead of the anthropic-api-key.");
+
+      const fork = harness(FORK_EVENT);
+      await runAction({ ...ENGLISH_ENV }, fork.deps);
+      assert.equal(fork.logs.at(-1), "PR from a fork: without secrets and with a read-only token, apontiq/fechamento is not published. The closure shows up only in this log.");
+
+      const config = harness(SAME_REPO_EVENT, "{}");
+      await runAction({ ...ENGLISH_ENV }, config.deps);
+      assert.equal(config.logs[1], "Configuration: .apontiq.json read from the base branch (b45e5ha) through the GitHub API, not from the PR's code.");
+    });
+
+    it("fails with English errors, including the ones thrown outside the Action", async () => {
+      const noRepo = harness();
+      assert.equal(await runAction({ ...ENGLISH_ENV, GITHUB_REPOSITORY: undefined }, noRepo.deps), 1);
+      assert.equal(noRepo.logs.at(-1), "apontiq: GITHUB_REPOSITORY is missing: the Action has to run inside a GitHub workflow.");
+
+      const badRepo = harness();
+      assert.equal(await runAction({ ...ENGLISH_ENV, GITHUB_REPOSITORY: "nope" }, badRepo.deps), 1);
+      assert.equal(badRepo.logs.at(-1), 'apontiq: Invalid repository: "nope". Use owner/name.');
+
+      const noPr = harness({});
+      assert.equal(await runAction({ ...ENGLISH_ENV, INPUT_PULL_REQUEST: "" }, noPr.deps), 1);
+      assert.equal(noPr.logs.at(-1), "apontiq: Could not find the PR number. Use the pull_request, pull_request_review or pull_request_review_comment triggers, or pass `pull-request`.");
+
+      const badConfig = harness(SAME_REPO_EVENT, JSON.stringify({ graveThemes: ["tema-que-nao-existe"] }));
+      assert.equal(await runAction({ ...ENGLISH_ENV }, badConfig.deps), 1);
+      assert.equal(badConfig.logs.at(-1), 'apontiq: base branch configuration: Invalid .apontiq.json: unknown theme in "graveThemes": "tema-que-nao-existe".');
+
+      const notAFile = harness();
+      notAFile.deps.rest = (async () => []) as ActionDeps["rest"];
+      assert.equal(await runAction({ ...ENGLISH_ENV }, notAFile.deps), 1);
+      assert.equal(notAFile.logs.at(-1), "apontiq: base branch configuration: .apontiq.json on the base branch is not a file the API can read (too large or not a file).");
+
+      const noBase = harness({});
+      noBase.deps.rest = (async () => ({})) as ActionDeps["rest"];
+      assert.equal(await runAction({ ...ENGLISH_ENV, GITHUB_EVENT_PATH: undefined }, noBase.deps), 1);
+      assert.equal(noBase.logs.at(-1), "apontiq: base branch configuration: could not find the commit of the base branch of PR #7.");
     });
   });
 });

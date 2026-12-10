@@ -50,7 +50,7 @@ $ apontiq scan --since ontem
 apontiq: --since inválido: "ontem". Use 90d, 6w, 6m, 1y ou AAAA-MM-DD.
 ```
 
-Por enquanto, seguem o idioma:
+Seguem o idioma:
 
 - o help geral e o `--help` de cada comando;
 - os erros de leitura dos argumentos (comando ou opção desconhecidos, opção sem valor ou com valor que ela não recebe e argumento inesperado) e a validação dos valores (como `--max-prs 0` ou `--since ontem`);
@@ -59,6 +59,8 @@ Por enquanto, seguem o idioma:
 - as linhas de progresso e o relatório do `scan`;
 - o [`init`](/pt-BR/comandos/init#idioma), que escreve no idioma a saída, a skill e o bloco do AGENTS.md;
 - os briefs do `preflight` e do `resolve`, com os erros deles e as mensagens e os próximos passos do `--run`;
-- o [`reply`](/pt-BR/comandos/reply#idioma-da-resposta): a resposta que ele publica no GitHub, os avisos e os erros dele.
+- o [`reply`](/pt-BR/comandos/reply#idioma-da-resposta): a resposta que ele publica no GitHub, os avisos e os erros dele;
+- o [`status`](/pt-BR/comandos/status#idioma): o relatório, as linhas de progresso que ele divide com o `resolve`, os erros e a descrição do commit status do `--post`;
+- o log e a descrição do status da [GitHub Action](/pt-BR/github-action#idioma), no idioma da entrada `language`, com inglês por padrão.
 
-As linhas de progresso que o `resolve` divide com o `status` e o resto da saída continuam em pt-BR. Os identificadores são os mesmos nos dois idiomas: os estados e os slugs de tema no `--json`, o commit status `apontiq/fechamento` e as chaves e valores do `.apontiq.json`.
+Os identificadores são os mesmos nos dois idiomas: os estados e os slugs de tema no `--json`, o commit status `apontiq/fechamento` e as chaves e valores do `.apontiq.json`.

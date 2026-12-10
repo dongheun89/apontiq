@@ -37,10 +37,10 @@ For a team repository, the Claude API key in `anthropic-api-key` is the better c
 
 ## Pin the version
 
-The Action does not download Apontiq from npm: it runs the source at its own ref. With `@v0.1.2`, it runs the 0.1.2 code, because the release workflow only publishes a tag that matches the version in `package.json`. Version tags (`vX.Y.Z`) do not move: the repository blocks deleting or moving them. From 0.1.2 on, the log starts with the version that ran:
+The Action does not download Apontiq from npm: it runs the source at its own ref. With `@v0.1.2`, it runs the 0.1.2 code, because the release workflow only publishes a tag that matches the version in `package.json`. Version tags (`vX.Y.Z`) do not move: the repository blocks deleting or moving them. From 0.1.2 on, the log starts with the version that ran (0.1.2 itself writes it in Portuguese; see [Language](#language)):
 
 ```text
-Apontiq 0.1.2, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.1.2.
+Apontiq 0.1.2, running the source in /home/runner/work/_actions/douglaskurotaki/apontiq/v0.1.2.
 ```
 
 To pin to a commit, use the full SHA instead of the tag and keep the version in a comment:
@@ -78,8 +78,26 @@ From 1.0 on, the `v1` tag will follow the latest 1.x.y version: with `@v1`, the 
 | `anthropic-api-key` | — | Claude API key, for a team repository, from the first version after 0.1.2 on. With it, new threads are classified by `claude -p` with `--classifier-auth api-key`, billed to the key's account, unless the job env turns on `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` or `CLAUDE_CODE_USE_FOUNDRY`, which Claude Code puts ahead of the key (the log names the variable). It wins over `claude-code-oauth-token` |
 | `claude-code-oauth-token` | — | Claude Code subscription token, for a personal repository. With it, new threads are classified by `claude -p` on that subscription. Without it or the key, the Action runs with `--no-classify` |
 | `model` | `haiku` | Model used for classification |
+| `language` | `en` | Language of the commit status description and of the job log: `en` or `pt-BR`, from the first version after 0.1.2 on (see [Language](#language)) |
 | `github-token` | <code v-pre>${{ github.token }}</code> | Token that posts the status |
 | `pull-request` | PR number from the event | Only change it to call the Action outside PR events |
+
+## Language {#language}
+
+The `language` input sets the language of the commit status description and of the job log: `en` (the default) or `pt-BR`. The default does not follow the runner's locale, which is not your team's. The Action hands the input to the CLI as `APONTIQ_LANG`, so `status` prints in the same [language](/commands/#language).
+
+```yaml
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          language: pt-BR
+```
+
+```text
+apontiq/fechamento · failure · 1 severe pending · 3 pending · 2 decided      # language: en (default)
+apontiq/fechamento · failure · 1 grave pendente · 3 pendentes · 2 decididos  # language: pt-BR
+```
+
+Up to 0.1.2, the Action always wrote in Portuguese. From the first version after 0.1.2 on, it writes in English unless you pass `language: pt-BR`, so updating changes the description your team sees on each PR. Only the description changes: the context, `apontiq/fechamento`, and the state (`success` or `failure`) are the same in both languages, so a branch protection rule that requires the status keeps working.
 
 ## Permissions
 
@@ -97,7 +115,7 @@ The Action classifies with `claude -p` and takes one of two credentials. As in A
 The subscription token is tied to the subscription of whoever ran `claude setup-token`: in a team repository, every PR uses up that person's limit, and classification stops when the token expires or the person leaves. With the key, the Action runs `status --classifier-auth api-key` ([ADR-0010](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0010-chave-de-api-por-opcao.md)): only the classifier's `claude -p` gets the key. With both inputs, the key wins, as in Claude Code itself, and the log says so:
 
 ```text
-Classificação pela chave de API (anthropic-api-key); o claude-code-oauth-token fica sem uso.
+Classifying with the API key (anthropic-api-key); the claude-code-oauth-token goes unused.
 ```
 
 The mode comes from the inputs, not from `classifier.auth` in `.apontiq.json`: only the workflow knows which secret it passed. Either way the default `model` is `haiku`, the cheapest.
@@ -128,7 +146,7 @@ The Action works the same way, with `--no-classify`: the status only has the mec
 
 ## Team configuration
 
-The Action runs without a checkout, so it reads `.apontiq.json` from the PR's base branch through the GitHub API (`GET /contents/.apontiq.json?ref=<base SHA>`), never from the PR's code: the PR author cannot remove severe themes or break the file. The log says where it came from: `Configuração: .apontiq.json lido da branch base (abc1234) pela API do GitHub, não do código do PR.` Without the file on the base branch, the log warns you and the defaults apply. An invalid file on the base branch (broken JSON, unknown theme) or an API error other than 404 fails the job with the cause in the log, without posting the status. A change to `.apontiq.json` in a PR only takes effect after the merge. Internally, the Action writes the file to `$RUNNER_TEMP/apontiq-config.json` and calls `apontiq status --config-file <caminho>`, an internal flag that ignores the local `.apontiq.json` and is not meant for manual use. Outside the Action, the command still reads the file at the repository root.
+The Action runs without a checkout, so it reads `.apontiq.json` from the PR's base branch through the GitHub API (`GET /contents/.apontiq.json?ref=<base SHA>`), never from the PR's code: the PR author cannot remove severe themes or break the file. The log says where it came from: `Configuration: .apontiq.json read from the base branch (abc1234) through the GitHub API, not from the PR's code.` Without the file on the base branch, the log warns you and the defaults apply. An invalid file on the base branch (broken JSON, unknown theme) or an API error other than 404 fails the job with the cause in the log, without posting the status. A change to `.apontiq.json` in a PR only takes effect after the merge. Internally, the Action writes the file to `$RUNNER_TEMP/apontiq-config.json` and calls `apontiq status --config-file <caminho>`, an internal flag that ignores the local `.apontiq.json` and is not meant for manual use. Outside the Action, the command still reads the file at the repository root.
 
 ## Claude Code version
 

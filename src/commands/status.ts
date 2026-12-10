@@ -7,7 +7,7 @@ import type { GraphQL } from "../github/graphql.ts";
 import { fetchPullRequest } from "../github/pull-requests.ts";
 import { formatRepo } from "../github/repo.ts";
 import type { Rest } from "../github/rest.ts";
-import type { Language } from "../i18n/language.ts";
+import { messagesFor, type Language } from "../i18n/language.ts";
 import { commitStatusPayload, STATUS_CONTEXT, type CommitStatusPayload } from "../report/commit-status.ts";
 import { renderStatusMarkdown } from "../report/status-markdown.ts";
 import { buildStatusReport, type StatusReport } from "../report/status.ts";
@@ -23,7 +23,7 @@ export interface StatusOptions {
   graveThemes?: readonly string[];
   /** Fail before classifying when the PR is merged or closed (`--post` has nothing to protect). */
   requireOpen?: boolean;
-  /** Of the classifier's progress lines. */
+  /** Of the progress lines, including the classifier's, and of the errors. */
   language: Language;
 }
 
@@ -35,21 +35,14 @@ export interface StatusDeps {
   log: (message: string) => void;
 }
 
-const STATE_NOTE = {
-  MERGED: "está mergeado: achados sem decisão aparecem como ignorados.",
-  CLOSED: "está fechado sem merge.",
-} as const;
-
 /** The report plus the PR it was built from, for commands (`resolve`) that need the comment text too. */
 export async function loadStatus(options: StatusOptions, deps: StatusDeps): Promise<{ report: StatusReport; pr: PullRequest }> {
+  const t = messagesFor(options.language).status;
   const repo = formatRepo(options.repo);
-  deps.log(`Buscando o PR #${options.number} de ${repo}…`);
+  deps.log(t.fetching(options.number, repo));
   const pr = await fetchPullRequest(deps.graphql, options.repo, options.number);
-  if (options.requireOpen && pr.state !== "OPEN") {
-    const state = pr.state === "MERGED" ? "mergeado" : "fechado sem merge";
-    throw new Error(`O PR #${pr.number} está ${state}: não há o que proteger, então o status ${STATUS_CONTEXT} não foi publicado.`);
-  }
-  if (pr.state !== "OPEN") deps.log(`PR #${pr.number} ${STATE_NOTE[pr.state]}`);
+  if (options.requireOpen && pr.state !== "OPEN") throw new Error(t.nothingToProtect(pr.number, pr.state, STATUS_CONTEXT));
+  if (pr.state !== "OPEN") deps.log(pr.state === "MERGED" ? t.merged(pr.number) : t.closed(pr.number));
 
   const { classifications, classifiers } = await classifyWithCache([pr], {
     classifier: deps.classifier,
@@ -87,24 +80,28 @@ export interface PostedStatus extends CommitStatusPayload {
 export async function postClosureStatus(
   report: StatusReport,
   deps: { rest: Rest },
-  options: { dryRun: boolean; classifierRan: boolean },
+  options: { dryRun: boolean; classifierRan: boolean; language: Language },
 ): Promise<PostedStatus> {
   const unthemed = options.classifierRan ? report.summary.threads - report.summary.classified : 0;
-  const { state, description } = commitStatusPayload(report.summary, { unthemed });
+  const { state, description } = commitStatusPayload(report.summary, options.language, { unthemed });
   const { headSha: sha, url } = report.pullRequest;
   const body = { state, context: STATUS_CONTEXT, description, target_url: url };
   if (!options.dryRun) await deps.rest("POST", `/repos/${report.repo}/statuses/${sha}`, body);
   return { ...body, sha, posted: !options.dryRun, unthemed };
 }
 
-function describePosted(posted: PostedStatus): string {
-  const head = posted.posted ? "Status publicado" : "Status que seria publicado (--dry-run)";
-  return `${head} em ${posted.sha.slice(0, 7)}: ${posted.context} · ${posted.state} · ${posted.description}`;
+function describePosted(posted: PostedStatus, language: Language): string {
+  const t = messagesFor(language).status;
+  const payload = `${posted.context} · ${posted.state} · ${posted.description}`;
+  const sha = posted.sha.slice(0, 7);
+  return posted.posted ? t.posted(sha, payload) : t.wouldPost(sha, payload);
 }
 
-const failingRest: Rest = async () => {
-  throw new Error("--dry-run não publica nada.");
-};
+function failingRest(language: Language): Rest {
+  return async () => {
+    throw new Error(messagesFor(language).status.dryRunPostsNothing);
+  };
+}
 
 export const statusCommand: Command = {
   name: "status",
@@ -126,8 +123,9 @@ export const statusCommand: Command = {
         "config-file": { type: "string" },
       },
     });
-    if (positionals.length > 1) throw new Error("Passe no máximo um número de PR.");
-    if (values["dry-run"] && !values.post) throw new Error("--dry-run só vale junto com --post.");
+    const t = messagesFor(context.language).status;
+    if (positionals.length > 1) throw new Error(t.onePrAtMost);
+    if (values["dry-run"] && !values.post) throw new Error(t.dryRunNeedsPost);
 
     const repo = await resolveRepo(values.repo, context);
     const config = values["config-file"] ? parseConfigText(await readFile(values["config-file"], "utf8")) : await resolveConfig(context);
@@ -138,19 +136,22 @@ export const statusCommand: Command = {
       { repo, number, batchSize: 30, concurrency: 2, graveThemes: config.graveThemes, requireOpen: values.post, language: context.language },
       { graphql: await context.graphql(), classifier, cache: createCache(cacheDir(repo, context.env)), log: context.log },
     );
-    context.stdout(values.json ? `${JSON.stringify(report, null, 2)}\n` : renderStatusMarkdown(report));
+    context.stdout(values.json ? `${JSON.stringify(report, null, 2)}\n` : renderStatusMarkdown(report, context.language));
 
     if (values.post) {
       const unclassified = report.summary.threads - report.summary.classified;
-      if (!classifier && unclassified > 0) context.log(`${unclassified} threads sem tema: o status pode subestimar os graves.`);
+      if (!classifier && unclassified > 0) context.log(t.mayUnderestimate(unclassified));
       const dryRun = values["dry-run"];
-      const posted = await postClosureStatus(report, { rest: dryRun ? failingRest : await context.rest() }, { dryRun, classifierRan: classifier !== null });
+      const posted = await postClosureStatus(
+        report,
+        { rest: dryRun ? failingRest(context.language) : await context.rest() },
+        { dryRun, classifierRan: classifier !== null, language: context.language },
+      );
       // stdout carries the JSON report with --json, so the confirmation goes to stderr then.
-      if (values.json) context.log(describePosted(posted));
-      else context.stdout(`\n${describePosted(posted)}\n`);
+      if (values.json) context.log(describePosted(posted, context.language));
+      else context.stdout(`\n${describePosted(posted, context.language)}\n`);
       if (posted.unthemed > 0) {
-        const left = posted.unthemed === 1 ? "1 thread ficou" : `${posted.unthemed} threads ficaram`;
-        context.log(`${left} sem tema, então o status é failure: sem tema não se sabe se há grave. Rode de novo para classificar só o que faltou.`);
+        context.log(t.unthemedFailure(posted.unthemed));
         return 1;
       }
     }

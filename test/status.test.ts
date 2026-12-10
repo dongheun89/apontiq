@@ -11,6 +11,7 @@ import type { GraphQL } from "../src/github/graphql.ts";
 import { createRest, type Rest } from "../src/github/rest.ts";
 import { commitStatusPayload } from "../src/report/commit-status.ts";
 import type { PullRequestNode } from "../src/github/pull-requests.ts";
+import { messagesFor, type Language } from "../src/i18n/language.ts";
 import { main } from "../src/main.ts";
 import { renderStatusMarkdown } from "../src/report/status-markdown.ts";
 import { createCache } from "../src/store/cache.ts";
@@ -180,7 +181,7 @@ describe("renderStatusMarkdown", () => {
   it("opens with the counts, then pending graves with links, duplicates nested, decided ones compact", async () => {
     await withCacheDir(async (dir) => {
       const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(openPr()), classifier: fakeClassifier([]), cache: createCache(dir), log: () => {} });
-      const markdown = renderStatusMarkdown(report);
+      const markdown = renderStatusMarkdown(report, "pt-BR");
       const lines = markdown.split("\n");
 
       assert.equal(lines[0], "# Achados do PR #7: PR 7");
@@ -216,7 +217,7 @@ describe("renderStatusMarkdown", () => {
         mergedAt: null,
       };
       const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(node), classifier: fakeClassifier([]), cache: createCache(dir), log: () => {} });
-      const lines = renderStatusMarkdown(report).split("\n");
+      const lines = renderStatusMarkdown(report, "pt-BR").split("\n");
 
       const head = lines.findIndex((line) => line.includes(`[${findingShortId("T_BOT_FIXED")}]`));
       assert.ok(head > lines.indexOf("## Pendentes (1)"), "a group with a pending member is pending");
@@ -267,7 +268,7 @@ describe("renderStatusMarkdown", () => {
         duplicateGroups: 0,
       },
       findings: [],
-    });
+    }, "pt-BR");
     assert.match(empty, /Nenhum achado neste PR\./);
   });
 });
@@ -337,29 +338,29 @@ describe("apontiq status (CLI)", () => {
 
 describe("commitStatusPayload", () => {
   it("fails with a pending grave and counts it in the pt-BR description", () => {
-    assert.deepEqual(commitStatusPayload({ gravePending: 2, pending: 5, decided: 8 }), {
+    assert.deepEqual(commitStatusPayload({ gravePending: 2, pending: 5, decided: 8 }, "pt-BR"), {
       state: "failure",
       description: "2 graves pendentes · 5 pendentes · 8 decididos",
     });
-    assert.equal(commitStatusPayload({ gravePending: 1, pending: 1, decided: 1 }).description, "1 grave pendente · 1 pendente · 1 decidido");
+    assert.equal(commitStatusPayload({ gravePending: 1, pending: 1, decided: 1 }, "pt-BR").description, "1 grave pendente · 1 pendente · 1 decidido");
   });
 
   it("succeeds without pending graves, even with other findings pending", () => {
-    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 3, decided: 0 }), { state: "success", description: "3 pendentes · 0 decididos" });
+    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 3, decided: 0 }, "pt-BR"), { state: "success", description: "3 pendentes · 0 decididos" });
   });
 
   it("never exceeds the 140 characters the API accepts", () => {
-    const big = commitStatusPayload({ gravePending: 10 ** 150, pending: 1, decided: 1 });
+    const big = commitStatusPayload({ gravePending: 10 ** 150, pending: 1, decided: 1 }, "pt-BR");
     assert.ok(big.description.length <= 140);
   });
 
   it("fails closed with threads left without a theme, saying how many first", () => {
-    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 3, decided: 2 }, { unthemed: 2 }), {
+    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 3, decided: 2 }, "pt-BR", { unthemed: 2 }), {
       state: "failure",
       description: "2 threads sem tema · 3 pendentes · 2 decididos",
     });
-    assert.equal(commitStatusPayload({ gravePending: 1, pending: 1, decided: 0 }, { unthemed: 1 }).description, "1 thread sem tema · 1 grave pendente · 1 pendente · 0 decididos");
-    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 1, decided: 0 }, { unthemed: 0 }).state, "success");
+    assert.equal(commitStatusPayload({ gravePending: 1, pending: 1, decided: 0 }, "pt-BR", { unthemed: 1 }).description, "1 thread sem tema · 1 grave pendente · 1 pendente · 0 decididos");
+    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 1, decided: 0 }, "pt-BR", { unthemed: 0 }).state, "success");
   });
 });
 
@@ -383,7 +384,7 @@ describe("postClosureStatus", () => {
 
       const calls: unknown[] = [];
       const rest = (async (_method: string, _path: string, body?: unknown) => void calls.push(body)) as Rest;
-      const posted = await postClosureStatus(report, { rest }, { dryRun: false, classifierRan: true });
+      const posted = await postClosureStatus(report, { rest }, { dryRun: false, classifierRan: true, language: "pt-BR" });
       assert.equal(posted.state, "failure");
       assert.equal(posted.unthemed, 1);
       assert.match(posted.description, /^1 thread sem tema · /);
@@ -394,7 +395,7 @@ describe("postClosureStatus", () => {
   it("keeps the counts alone without a classifier (--no-classify)", async () => {
     await withCacheDir(async (dir) => {
       const report = await runStatus(OPTIONS, { graphql: fakeGraphQL(openPr()), classifier: null, cache: createCache(dir), log: () => {} });
-      const posted = await postClosureStatus(report, { rest: (async () => ({})) as Rest }, { dryRun: true, classifierRan: false });
+      const posted = await postClosureStatus(report, { rest: (async () => ({})) as Rest }, { dryRun: true, classifierRan: false, language: "pt-BR" });
       assert.equal(posted.state, "success");
       assert.equal(posted.unthemed, 0);
       assert.doesNotMatch(posted.description, /sem tema/);
@@ -499,6 +500,197 @@ describe("apontiq status --post", () => {
         assert.match(ctx.logs.join("\n"), /não há o que proteger/);
         assert.deepEqual(calls, []);
       }
+    });
+  });
+});
+
+describe("status in English", () => {
+  function englishContext(dir: string, node: PullRequestNode, language: Language = "en") {
+    return fakeContext({
+      language,
+      env: { APONTIQ_CACHE_DIR: dir },
+      git: async (args: string[]) => {
+        if (args.includes("--show-toplevel")) throw new Error("not a repo");
+        return "";
+      },
+      graphql: async () => fakeGraphQL(node),
+      rest: async () => (async () => ({})) as Rest,
+    });
+  }
+
+  async function cacheThemes(dir: string): Promise<void> {
+    await createCache(join(dir, "acme", "api")).saveClassifications(
+      Object.fromEntries(Object.entries(THEMES).map(([id, c]) => [id, { ...c, classifier: "fake:model", taxonomyVersion: TAXONOMY_VERSION, classifiedAt: "2026-12-01T00:00:00Z" }])),
+    );
+  }
+
+  it("renders the findings, states, labels and sections in English", async () => {
+    await withCacheDir(async (dir) => {
+      const report = await runStatus({ ...OPTIONS, language: "en" }, { graphql: fakeGraphQL(openPr()), classifier: fakeClassifier([]), cache: createCache(dir), log: () => {} });
+      const markdown = renderStatusMarkdown(report, "en");
+      const lines = markdown.split("\n");
+
+      assert.equal(lines[0], "# Findings on PR #7: PR 7");
+      assert.equal(lines[2], "https://github.com/acme/api/pull/7 · open · by ana");
+      assert.equal(lines[4], "5 findings in 7 threads: 3 pending (2 severe) · 2 decided (1 fixed, 1 resolved without a record) · 1 duplicate group");
+      assert.equal(lines[6], "Themes by fake:model.");
+      assert.ok(markdown.indexOf("## Pending (3)") > 0 && markdown.indexOf("## Decided (2)") > markdown.indexOf("## Pending (3)"));
+
+      const tenantLine = lines.findIndex((line) => line.includes(`[${findingShortId("T_TENANT_DUP")}]`));
+      assert.match(lines[tenantLine]!, /^- \*\*SEVERE\*\* · `autorizacao-tenant` · `app\/c\.rb:46` · bruno \(peer\) · \[/);
+      assert.match(lines[tenantLine + 2]!, /^  - duplicate: `app\/c\.rb:40` · coderabbitai \(bot\) · pending · \[/);
+      assert.match(lines[tenantLine + 3]!, /^  - duplicate: `app\/c\.rb:44` \(outdated\) · bruno \(peer\) · changed without a record · \[/);
+      assert.match(markdown, /\n- fixed · `n-mais-1` · `app\/a\.rb:5` · coderabbitai \(bot\) · \[/);
+      assert.doesNotMatch(markdown, /Achados|pendente|colega|GRAVE|duplicata|desatualizada/);
+    });
+  });
+
+  it("writes the bot severity, a missing theme, a merged PR and an empty PR in English", async () => {
+    await withCacheDir(async (dir) => {
+      const node = {
+        ...prNode(7, "2026-12-01T00:00:00Z", [
+          at(threadNode("T_BOT_FIXED", [["coderabbitai", CODERABBIT_BODY, "Bot"]]), "app/x.rb", 12, "2026-12-01T01:00:00Z"),
+          at(threadNode("T_NEW", [["bruno", "nome ruim"]]), "app/y.rb", 3, "2026-12-01T02:00:00Z"),
+        ]),
+        state: "MERGED" as const,
+      };
+      const logs: string[] = [];
+      const report = await runStatus({ ...OPTIONS, language: "en" }, { graphql: fakeGraphQL(node), classifier: null, cache: createCache(dir), log: (line) => logs.push(line) });
+      assert.deepEqual(logs, ["Fetching PR #7 of acme/api…", "PR #7 is merged: findings without a decision show as ignored."]);
+
+      const markdown = renderStatusMarkdown(report, "en");
+      assert.match(markdown, /· merged · by ana/);
+      assert.match(markdown, /\n2 findings in 2 threads: 2 ignored\n/);
+      assert.match(markdown, /\n_2 threads without a theme: without a classification there is no severe mark and no duplicate\._\n/);
+      assert.match(markdown, /\n## Ignored at merge \(2\)\n/);
+      assert.match(markdown, /- _no theme_ · severity high \(Major\) · `app\/x\.rb:12` · coderabbitai \(bot\) · \[/);
+
+      const empty = renderStatusMarkdown({ ...report, summary: { ...report.summary, threads: 0, findings: 0 }, findings: [] }, "en");
+      assert.match(empty, /\nNo findings on this PR\.\n/);
+    });
+  });
+
+  it("builds the commit status description in English, the failure cause first", () => {
+    assert.deepEqual(commitStatusPayload({ gravePending: 2, pending: 5, decided: 8 }, "en"), { state: "failure", description: "2 severe pending · 5 pending · 8 decided" });
+    assert.deepEqual(commitStatusPayload({ gravePending: 0, pending: 1, decided: 1 }, "en"), { state: "success", description: "1 pending · 1 decided" });
+    assert.deepEqual(commitStatusPayload({ gravePending: 1, pending: 1, decided: 0 }, "en", { unthemed: 1 }), {
+      state: "failure",
+      description: "1 thread without a theme · 1 severe pending · 1 pending · 0 decided",
+    });
+    assert.equal(commitStatusPayload({ gravePending: 0, pending: 3, decided: 2 }, "en", { unthemed: 2 }).description, "2 threads without a theme · 3 pending · 2 decided");
+  });
+
+  it("fits the longest description in 140 characters in both languages, keeping every count and the cause first", () => {
+    const most = Number.MAX_SAFE_INTEGER;
+    for (const [language, cause] of [["en", "threads without a theme"], ["pt-BR", "threads sem tema"]] as const) {
+      const { state, description } = commitStatusPayload({ gravePending: most, pending: most, decided: most }, language, { unthemed: most });
+      assert.equal(state, "failure");
+      assert.ok(description.length <= 140, `${language}: ${description.length} characters`);
+      assert.ok(description.startsWith(`${most} ${cause} · `), description);
+      assert.equal(description.split(" · ").length, 4, `${language}: no count was cut: ${description}`);
+    }
+  });
+
+  it("posts the English description and confirms in English, under the same context and state", async () => {
+    await withCacheDir(async (dir) => {
+      await cacheThemes(dir);
+      const calls: unknown[] = [];
+      const ctx = englishContext(dir, openPr());
+      ctx.rest = async () => (async (_method: string, _path: string, body?: unknown) => void calls.push(body)) as Rest;
+      assert.equal(await main(["status", "7", "--repo", "acme/api", "--no-classify", "--post"], ctx), 0, ctx.logs.join("\n"));
+      assert.deepEqual(calls, [
+        { state: "failure", context: "apontiq/fechamento", description: "1 severe pending · 3 pending · 2 decided", target_url: "https://github.com/acme/api/pull/7" },
+      ]);
+      assert.match(ctx.out.join(""), /\nStatus published on a1b2c3d: apontiq\/fechamento · failure · 1 severe pending · 3 pending · 2 decided\n/);
+
+      const dryRun = englishContext(dir, openPr());
+      assert.equal(await main(["status", "7", "--repo", "acme/api", "--no-classify", "--post", "--dry-run"], dryRun), 0);
+      assert.match(dryRun.out.join(""), /Status that would be published \(--dry-run\) on a1b2c3d: apontiq\/fechamento · failure · 1 severe pending/);
+    });
+  });
+
+  it("warns in English about threads without a theme, and fails closed when the classifier left one", async () => {
+    await withCacheDir(async (dir) => {
+      const unclassified = englishContext(dir, openPr());
+      assert.equal(await main(["status", "7", "--repo", "acme/api", "--no-classify", "--post", "--dry-run"], unclassified), 0);
+      assert.ok(unclassified.logs.includes("7 threads without a theme: the status may underestimate the severe findings."), unclassified.logs.join("\n"));
+
+      const report = await runStatus(
+        { ...OPTIONS, language: "en", batchSize: 1, concurrency: 1 },
+        {
+          graphql: fakeGraphQL(openPr()),
+          classifier: {
+            name: "fake:model",
+            async classify(batch) {
+              if (batch.some((item) => item.thread.id === "T_STYLE")) throw new Error("timeout");
+              return new Map(batch.map((item) => [item.thread.id, THEMES[item.thread.id]!]));
+            },
+          },
+          cache: createCache(join(dir, "other")),
+          log: () => {},
+        },
+      );
+      const posted = await postClosureStatus(report, { rest: (async () => ({})) as Rest }, { dryRun: true, classifierRan: true, language: "en" });
+      assert.equal(posted.state, "failure");
+      assert.equal(posted.context, "apontiq/fechamento");
+      assert.match(posted.description, /^1 thread without a theme · /);
+    });
+  });
+
+  it("explains the failure for threads left without a theme in each language", () => {
+    assert.equal(
+      messagesFor("en").status.unthemedFailure(1),
+      "1 thread was left without a theme, so the status is failure: without a theme there is no knowing whether it is severe. Run it again to classify only what is missing.",
+    );
+    assert.match(messagesFor("en").status.unthemedFailure(2), /^2 threads were left without a theme, so the status is failure/);
+    assert.equal(
+      messagesFor("pt-BR").status.unthemedFailure(1),
+      "1 thread ficou sem tema, então o status é failure: sem tema não se sabe se há grave. Rode de novo para classificar só o que faltou.",
+    );
+    assert.match(messagesFor("pt-BR").status.unthemedFailure(2), /^2 threads ficaram sem tema/);
+  });
+
+  it("errors in English", async () => {
+    await withCacheDir(async (dir) => {
+      const dryRunAlone = englishContext(dir, openPr());
+      assert.equal(await main(["status", "7", "--repo", "acme/api", "--dry-run"], dryRunAlone), 1);
+      assert.equal(dryRunAlone.logs.at(-1), "apontiq: --dry-run only works with --post.");
+
+      const twoPrs = englishContext(dir, openPr());
+      assert.equal(await main(["status", "7", "8", "--repo", "acme/api"], twoPrs), 1);
+      assert.equal(twoPrs.logs.at(-1), "apontiq: Pass at most one PR number.");
+
+      for (const [state, text] of [["MERGED", "merged"], ["CLOSED", "closed without merge"]] as const) {
+        const ctx = englishContext(dir, { ...openPr(), state, mergedAt: state === "MERGED" ? "2026-12-02T00:00:00Z" : null });
+        assert.equal(await main(["status", "7", "--repo", "acme/api", "--no-classify", "--post"], ctx), 1);
+        assert.equal(ctx.logs.at(-1), `apontiq: PR #7 is ${text}: there is nothing to protect, so the apontiq/fechamento status was not published.`);
+      }
+    });
+  });
+
+  it("keeps --json byte-identical across languages, while the --post confirmation follows the language", async () => {
+    await withCacheDir(async (dir) => {
+      await cacheThemes(dir);
+      const runs = new Map<Language, ReturnType<typeof englishContext>>();
+      for (const language of ["en", "pt-BR"] as const) {
+        const ctx = englishContext(dir, openPr(), language);
+        assert.equal(await main(["status", "7", "--repo", "acme/api", "--no-classify", "--json", "--post", "--dry-run"], ctx), 0, ctx.logs.join("\n"));
+        runs.set(language, ctx);
+      }
+      const en = runs.get("en")!;
+      const ptBR = runs.get("pt-BR")!;
+      assert.equal(en.out.join(""), ptBR.out.join(""));
+      assert.equal(JSON.parse(en.out.join("")).schemaVersion, 2);
+      assert.match(en.logs.at(-1)!, /^Status that would be published \(--dry-run\) on a1b2c3d: apontiq\/fechamento · failure · 1 severe pending/);
+      assert.match(ptBR.logs.at(-1)!, /^Status que seria publicado \(--dry-run\) em a1b2c3d: apontiq\/fechamento · failure · 1 grave pendente/);
+    });
+  });
+
+  it("logs the PR fetch of resolve in English too", async () => {
+    await withCacheDir(async (dir) => {
+      const ctx = englishContext(dir, { ...openPr(), state: "CLOSED" });
+      assert.equal(await main(["resolve", "7", "--repo", "acme/api", "--no-classify"], ctx), 0, ctx.logs.join("\n"));
+      assert.deepEqual(ctx.logs.slice(0, 2), ["Fetching PR #7 of acme/api…", "PR #7 is closed without merge."]);
     });
   });
 });

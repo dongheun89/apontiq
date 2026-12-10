@@ -77,7 +77,7 @@ describe("bot severity in status", () => {
       assert.equal(report.summary.gravePending, 2);
       assert.equal(report.schemaVersion, 2);
 
-      const markdown = renderStatusMarkdown(report);
+      const markdown = renderStatusMarkdown(report, "pt-BR");
       assert.match(markdown, /- \*\*GRAVE\*\* · `sem-teto` · severidade máxima \(P0\) · `app\/a\.rb:5`/);
       assert.match(markdown, /- `logica-incorreta` · severidade alta \(Major\) · `app\/c\.rb:12`/);
       assert.doesNotMatch(markdown, /nomeacao-estilo` · severidade/);

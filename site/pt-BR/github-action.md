@@ -37,7 +37,7 @@ Num repositório de time, a chave da Claude API no `anthropic-api-key` é a melh
 
 ## Fixar a versão
 
-A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.1.2`, roda o código da 0.1.2, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) não se movem: o repositório bloqueia apagar ou mover uma delas. A partir da 0.1.2, o log começa com a versão que rodou:
+A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.1.2`, roda o código da 0.1.2, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) não se movem: o repositório bloqueia apagar ou mover uma delas. A partir da 0.1.2, o log começa com a versão que rodou (os exemplos de log desta página estão em pt-BR; veja [Idioma](#idioma)):
 
 ```text
 Apontiq 0.1.2, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.1.2.
@@ -78,8 +78,26 @@ A partir da 1.0, a tag `v1` vai acompanhar a última versão 1.x.y: com `@v1`, o
 | `anthropic-api-key` | — | Chave da Claude API, para repositório de time, a partir da primeira versão depois da 0.1.2. Com ela, as threads novas são classificadas pelo `claude -p` com `--classifier-auth api-key`, cobradas na conta da chave, a não ser que o ambiente do job ligue o `CLAUDE_CODE_USE_BEDROCK`, o `CLAUDE_CODE_USE_VERTEX` ou o `CLAUDE_CODE_USE_FOUNDRY`, que o Claude Code põe na frente da chave (o log diz qual). Vence o `claude-code-oauth-token` |
 | `claude-code-oauth-token` | — | Token da assinatura do Claude Code, para repositório pessoal. Com ele, as threads novas são classificadas pelo `claude -p` nessa assinatura. Sem ele nem a chave, a Action roda com `--no-classify` |
 | `model` | `haiku` | Modelo usado na classificação |
+| `language` | `en` | Idioma da descrição do commit status e do log do job: `en` ou `pt-BR`, a partir da primeira versão depois da 0.1.2 (veja [Idioma](#idioma)) |
 | `github-token` | <code v-pre>${{ github.token }}</code> | Token que publica o status |
 | `pull-request` | número do PR do evento | Só mude para chamar a Action fora dos eventos de PR |
+
+## Idioma {#idioma}
+
+A entrada `language` define o idioma da descrição do commit status e do log do job: `en` (o padrão) ou `pt-BR`. O padrão não segue o locale do runner, que não é o do time. A Action passa a entrada à CLI como `APONTIQ_LANG`, então o `status` imprime no mesmo [idioma](/pt-BR/comandos/#idioma).
+
+```yaml
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          language: pt-BR
+```
+
+```text
+apontiq/fechamento · failure · 1 severe pending · 3 pending · 2 decided      # language: en (padrão)
+apontiq/fechamento · failure · 1 grave pendente · 3 pendentes · 2 decididos  # language: pt-BR
+```
+
+Até a 0.1.2, a Action escrevia sempre em pt-BR. A partir da primeira versão depois da 0.1.2, ela escreve em inglês, a não ser com `language: pt-BR`, então atualizar muda a descrição que o time vê em cada PR. Só a descrição muda: o contexto, `apontiq/fechamento`, e o estado (`success` ou `failure`) são os mesmos nos dois idiomas, então a regra de proteção de branch que exige o status continua valendo. Os exemplos de log desta página saem assim com `language: pt-BR`.
 
 ## Permissões
 

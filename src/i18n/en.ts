@@ -2,7 +2,8 @@ import type { RunAgent } from "../agent/run.ts";
 import type { ModelCli } from "../child-env.ts";
 import type { ClassifierAuth } from "../classify/factory.ts";
 import { severityMarker, type BotSeverity, type SeverityLevel } from "../domain/bot-severity.ts";
-import type { Closure, ReviewerKind } from "../domain/types.ts";
+import type { FindingState } from "../domain/finding.ts";
+import type { Closure, PullRequestState, ReviewerKind } from "../domain/types.ts";
 import type { RunModeCommand } from "../report/run-mode.ts";
 import { formatTime } from "./format.ts";
 import { plural } from "./plural.ts";
@@ -11,6 +12,19 @@ import { THEME_DESCRIPTIONS_EN } from "./theme-descriptions.ts";
 const SEVERITY_LEVEL_EN: Record<SeverityLevel, string> = { maxima: "highest", alta: "high", media: "medium", baixa: "low" };
 
 const GIVE_UP = "or use `--no-classify` to continue with the mechanical closure only.";
+
+const FINDING_STATE_EN: Record<FindingState, string> = {
+  pendente: "pending",
+  ignorado: "ignored",
+  corrigido: "fixed",
+  recusado: "refused",
+  resolvido_sem_registro: "resolved without a record",
+  alterado_sem_registro: "changed without a record",
+};
+
+const PR_STATE_EN: Record<PullRequestState, string> = { OPEN: "open", CLOSED: "closed without merge", MERGED: "merged" };
+
+const TOKEN_UNUSED = "; the claude-code-oauth-token goes unused";
 
 /**
  * English messages. Their shape is the type of every table (`Messages`), so a
@@ -207,6 +221,75 @@ Language: English, or pt-BR with a pt* locale (APONTIQ_LANG, LC_ALL, LC_MESSAGES
       noText: "_no text_",
       duplicateOf: (id: string) => ` · duplicate of ${id}`,
     },
+  },
+  /** `context` is the commit status context, `apontiq/fechamento`: an identifier, the same in every language. */
+  status: {
+    fetching: (number: number, repo: string) => `Fetching PR #${number} of ${repo}…`,
+    merged: (number: number) => `PR #${number} is merged: findings without a decision show as ignored.`,
+    closed: (number: number) => `PR #${number} is closed without merge.`,
+    nothingToProtect: (number: number, state: Exclude<PullRequestState, "OPEN">, context: string) =>
+      `PR #${number} is ${PR_STATE_EN[state]}: there is nothing to protect, so the ${context} status was not published.`,
+    onePrAtMost: "Pass at most one PR number.",
+    dryRunNeedsPost: "--dry-run only works with --post.",
+    dryRunPostsNothing: "--dry-run publishes nothing.",
+    mayUnderestimate: (threads: number) => `${plural(threads, "thread", "threads")} without a theme: the status may underestimate the severe findings.`,
+    /** `payload` is `<context> · <state> · <description>`. */
+    posted: (sha: string, payload: string) => `Status published on ${sha}: ${payload}`,
+    wouldPost: (sha: string, payload: string) => `Status that would be published (--dry-run) on ${sha}: ${payload}`,
+    unthemedFailure: (threads: number) =>
+      `${threads === 1 ? "1 thread was" : `${threads} threads were`} left without a theme, so the status is failure: ` +
+      `without a theme there is no knowing whether ${threads === 1 ? "it is" : "one is"} severe. Run it again to classify only what is missing.`,
+    /** The parts of the commit status description, which GitHub cuts at 140 characters. */
+    commitStatus: {
+      unthemed: (threads: number) => plural(threads, "thread without a theme", "threads without a theme"),
+      gravePending: (findings: number) => `${findings} severe pending`,
+      pending: (findings: number) => `${findings} pending`,
+      decided: (findings: number) => `${findings} decided`,
+    },
+    report: {
+      title: (number: number, title: string) => `# Findings on PR #${number}: ${title}`,
+      byline: (url: string, state: PullRequestState, author: string) => `${url} · ${PR_STATE_EN[state]} · by ${author}`,
+      noFindings: "No findings on this PR.",
+      /** `parts` are the pending, decided and duplicate counts, already joined. */
+      counts: (findings: number, threads: number, parts: string) =>
+        `${plural(findings, "finding", "findings")} in ${plural(threads, "thread", "threads")}: ${parts}`,
+      stateCount: (count: number, state: FindingState) => `${count} ${FINDING_STATE_EN[state]}`,
+      graves: (count: number) => `${count} severe`,
+      decided: (count: number, breakdown: string) => `${count} decided (${breakdown})`,
+      duplicateGroups: (count: number) => plural(count, "duplicate group", "duplicate groups"),
+      classifiers: (names: string) => `Themes by ${names}.`,
+      unthemed: (threads: number) =>
+        `_${plural(threads, "thread", "threads")} without a theme: without a classification there is no severe mark and no duplicate._`,
+      pendingHeading: (count: number) => `## Pending (${count})`,
+      ignoredAtMergeHeading: (count: number) => `## Ignored at merge (${count})`,
+      decidedHeading: (count: number) => `## Decided (${count})`,
+      grave: "**SEVERE**",
+      state: FINDING_STATE_EN,
+      noTheme: "_no theme_",
+      severity: (severity: BotSeverity) => `severity ${SEVERITY_LEVEL_EN[severity.level]} (${severityMarker(severity)})`,
+      outdated: "(outdated)",
+      duplicate: "duplicate",
+      kind: { bot: "bot", peer: "peer", self: "PR author" } satisfies Record<ReviewerKind, string>,
+    },
+  },
+  /** Input names (`anthropic-api-key`, `pull-request`) and variables are identifiers, the same in every language. */
+  action: {
+    started: (version: string, source: string | undefined) => `Apontiq ${version}${source ? `, running the source in ${source}` : ""}.`,
+    noRepository: "GITHUB_REPOSITORY is missing: the Action has to run inside a GitHub workflow.",
+    noPullRequest:
+      "Could not find the PR number. Use the pull_request, pull_request_review or pull_request_review_comment triggers, or pass `pull-request`.",
+    noBaseSha: (number: string) => `could not find the commit of the base branch of PR #${number}.`,
+    configUnreadable: (file: string) => `${file} on the base branch is not a file the API can read (too large or not a file).`,
+    configDefaults: (file: string, sha: string) => `Configuration: no ${file} on the base branch (${sha}); using the defaults.`,
+    configRead: (file: string, sha: string) => `Configuration: ${file} read from the base branch (${sha}) through the GitHub API, not from the PR's code.`,
+    configFailed: (error: string) => `base branch configuration: ${error}`,
+    fork: (context: string) => `PR from a fork: without secrets and with a read-only token, ${context} is not published. The closure shows up only in this log.`,
+    cloudAccount: (cloud: string, tokenUnused: boolean) =>
+      `Classifying on the ${cloud} cloud account, which Claude Code puts ahead of the anthropic-api-key${tokenUnused ? TOKEN_UNUSED : ""}.`,
+    apiKey: (tokenUnused: boolean) => `Classifying with the API key (anthropic-api-key)${tokenUnused ? TOKEN_UNUSED : ""}.`,
+    noCredential:
+      "No anthropic-api-key or claude-code-oauth-token: running with --no-classify. Severe findings are not detected without classification, " +
+      "except by the severity a bot wrote; the status carries only the counts of the mechanical closure.",
   },
   run: {
     invalidAgent: (agents: readonly string[], value: string) => `--run must be ${agents.join(" or ")}, got "${value}".`,

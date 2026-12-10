@@ -25,6 +25,12 @@ inputs:
     description: Modelo do Claude Code usado na classificação.
     required: false
     default: haiku
+  language:
+    description: >-
+      Idioma da descrição do commit status e do log da Action, en (padrão) ou pt-BR. O padrão não segue o locale do
+      runner, que não é o do time. O contexto apontiq/fechamento é o mesmo nos dois idiomas.
+    required: false
+    default: en
   github-token:
     description: Token que publica o status (precisa de statuses com escrita e pull-requests com leitura).
     required: false
@@ -68,6 +74,7 @@ runs:
         CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude-code-oauth-token }}
         INPUT_PULL_REQUEST: ${{ inputs.pull-request }}
         INPUT_MODEL: ${{ inputs.model }}
+        APONTIQ_LANG: ${{ inputs.language }}
         APONTIQ_CACHE_DIR: ${{ runner.temp }}/apontiq-cache
       run: node --disable-warning=ExperimentalWarning "$GITHUB_ACTION_PATH/src/action/main.ts"
 
