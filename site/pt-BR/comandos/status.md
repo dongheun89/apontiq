@@ -50,6 +50,15 @@ Temas por claude-code:haiku.
 | `--post` | — | Publica o commit status `apontiq/fechamento` no head do PR (veja [Commit status](#post)) |
 | `--dry-run` | — | Com `--post`, mostra o que seria publicado, sem publicar |
 
+Se o `claude -p` ou o `codex exec` falha por autenticação (sem login, login não lido, sessão expirada, chave de API pedida), o `status` para no primeiro lote que falha assim, com a causa e o próximo passo. Ele sai com código 1 e não publica nenhum commit status, nem com `--post`:
+
+```
+$ apontiq status 42 --post
+apontiq: O classificador não conseguiu entrar: claude -p sem login válido (Not logged in · Please run /login). Rode `claude` para entrar com a sua assinatura, ou use `--no-classify` para seguir só com o fechamento mecânico.
+```
+
+No Codex, o próximo passo é `codex login`. Qualquer outro erro de lote segue como descrito em [Commit status](#post): a thread fica sem tema e o status falha fechado.
+
 ## Como o status decide
 
 O fechamento segue as mesmas regras do scan ([ADR-0005](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0005-fechamento-mecanico-primeiro.md)), com uma diferença: num PR que ainda não foi mergeado, o achado sem decisão é **pendente**, não ignorado. Grave é um tema grave da taxonomia, um dos `graveThemes` do `.apontiq.json` ou a severidade mais alta que um bot escreveu no próprio comentário (veja [Severidade escrita pelo bot](#severidade-escrita-pelo-bot)). Tema e veredito usam o mesmo cache do scan, então só threads novas ou com respostas novas chamam o classificador: uma recusa registrada com `apontiq reply --refuse` numa thread já classificada aparece no `status` seguinte.

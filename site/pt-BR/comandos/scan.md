@@ -52,6 +52,18 @@ Depois do fechamento vêm os achados graves ignorados, os temas, o review previs
 
 Para referência de tempo: 80 PRs de um repositório público grande deram 289 threads, classificadas em cerca de 1 minuto. Dentro de um clone, a primeira execução também liga as Regras do time a temas (veja [Regras do time](#regras-do-time)), e essa parte é a mais lenta: algumas centenas de regras levam alguns minutos, com o progresso no log (`Regras: 40/180`). O resultado fica no cache, então as execuções seguintes pulam essa etapa.
 
+### Quando o classificador não está logado {#login-do-classificador}
+
+Se o `claude -p` ou o `codex exec` falha por autenticação (sem login, login não lido, sessão expirada, chave de API pedida), o scan para no primeiro lote que falha assim, com a causa e o próximo passo, em vez de tentar todos os lotes para falhar do mesmo jeito:
+
+```
+$ apontiq scan
+Classificando 289 threads em 10 lote(s) com claude-code:sonnet…
+apontiq: O classificador não conseguiu entrar: claude -p sem login válido (Not logged in · Please run /login). Rode `claude` para entrar com a sua assinatura, ou use `--no-classify` para seguir só com o fechamento mecânico.
+```
+
+No Codex, o próximo passo é `codex login`. O comando sai com código 1. O que os lotes anteriores já classificaram fica no cache. Qualquer outro erro de lote segue como sempre: um lote posterior que falha é pulado, o log diz qual, e a próxima execução tenta de novo.
+
 ## O que o relatório mostra
 
 ### Fechamento

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { childEnv } from "../child-env.ts";
 import { runCommand, type RunCommand, type RunResult } from "./claude-code.ts";
+import { authFailure } from "./auth-error.ts";
 import { ClassifierError, parseItems, type Classifier } from "./classifier.ts";
 import { buildBatchPrompt, OUTPUT_SCHEMA, SYSTEM_PROMPT } from "./prompt.ts";
 import { buildRulePrompt, parseRuleItems, RULE_OUTPUT_SCHEMA, RULE_SYSTEM_PROMPT, type RuleClassifier } from "./rules.ts";
@@ -56,7 +57,9 @@ function structuredCall(options: CodexOptions): (instructions: string, schema: u
       }
 
       const detail = (result.stderr || result.stdout).trim().slice(0, 500);
-      if (result.code !== 0) throw new ClassifierError(`codex exec terminou com código ${result.code}: ${detail || "sem saída"}`);
+      if (result.code !== 0) {
+        throw authFailure("codex", result.stderr, result.stdout) ?? new ClassifierError(`codex exec terminou com código ${result.code}: ${detail || "sem saída"}`);
+      }
 
       let parsed: { itens?: unknown };
       try {

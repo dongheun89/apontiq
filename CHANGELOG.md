@@ -13,6 +13,7 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - GIF de demonstração no README, gravado com o VHS a partir de `.github/assets/demo.tape`, com dados inventados e sem rede.
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`, formulários de issue (bug e sugestão) e template de PR.
 - O log da GitHub Action começa com a versão do Apontiq que rodou e o caminho da fonte.
+- Quando o `claude -p` ou o `codex exec` falha por autenticação (sem login, login não lido, sessão expirada, chave de API pedida), o `scan` e o `status` param no primeiro lote com uma mensagem que diz a causa e o próximo passo (`claude` ou `codex login`, ou `--no-classify`). Os outros erros de lote seguem como antes.
 
 ### Mudado
 

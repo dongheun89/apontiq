@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { Classifier } from "../src/classify/classifier.ts";
+import { createClaudeCodeClassifier } from "../src/classify/claude-code.ts";
 import { runScan } from "../src/commands/scan.ts";
 import type { Classification } from "../src/domain/types.ts";
 import { createGraphQL, resolveGitHubToken, type GraphQL } from "../src/github/graphql.ts";
@@ -185,6 +186,36 @@ describe("runScan", () => {
       assert.match(renderMarkdown(single), /1 PR tinha mais threads, comentários ou commits do que o scan lê/);
       const none = await runScan(options, { graphql: fakeGraphQL([[whole]]), classifier: null, cache: createCache(dir), log: () => {} });
       assert.doesNotMatch(renderMarkdown(none), /do que o scan lê/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("stops at the first batch with the login message and caches nothing when claude is not logged in", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-scan-"));
+    try {
+      const graphql = fakeGraphQL([[prNode(2, "2026-11-20T00:00:00Z", [threadNode("T1", [["bruno", "renomeie"]]), threadNode("T2", [["bruno", "vaza dado"]])])]]);
+      let calls = 0;
+      const classifier = createClaudeCodeClassifier({
+        model: "haiku",
+        run: async () => {
+          calls += 1;
+          return { code: 1, stdout: JSON.stringify({ is_error: true, result: "Not logged in · Please run /login" }), stderr: "" };
+        },
+      });
+      const options = {
+        repo: { owner: "acme", name: "api" },
+        since: new Date("2026-06-01T00:00:00Z"),
+        until: new Date("2026-12-06T00:00:00Z"),
+        batchSize: 1,
+        concurrency: 2,
+        reclassify: false,
+      };
+      await assert.rejects(
+        runScan(options, { graphql, classifier, cache: createCache(dir), log: () => {} }),
+        /Rode `claude` para entrar com a sua assinatura, ou use `--no-classify`/,
+      );
+      assert.equal(calls, 1);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { ClassifierAuthError } from "../src/classify/auth-error.ts";
 import type { Classifier } from "../src/classify/classifier.ts";
 import { createClaudeCodeRuleClassifier, type RunCommand } from "../src/classify/claude-code.ts";
 import { createCodexRuleClassifier } from "../src/classify/codex.ts";
@@ -535,6 +536,40 @@ diff --git a/AGENTS.md b/AGENTS.md
       assert.equal(report.teamRules.rules.length, 4);
       assert.equal(report.teamRules.unclassifiedInWindow, 0, "rules outside the window are not counted as missing a theme");
       assert.equal(report.teamRules.rules.filter((rule) => !rule.classified).length, 2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("stops on an authentication failure instead of logging a failed batch", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "apontiq-rules-"));
+    try {
+      const lines: string[] = [];
+      const rules = extractRules(`commit 4040404aaaaaaabbbbbbbcccccccdddddddeeee 2026-06-01T00:00:00Z
+
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1,3 @@
++- Regra numero 1 sobre o estilo do código.
++- Regra numero 2 sobre o estilo do código.
++- Regra numero 3 sobre o estilo do código.
+`);
+      let calls = 0;
+      const loggedOut: RuleClassifier = {
+        name: "fake",
+        async classifyRules() {
+          calls += 1;
+          throw new ClassifierAuthError("sem login");
+        },
+      };
+      await assert.rejects(
+        classifyRulesWithCache(rules, { classifier: loggedOut, cache: createCache(dir), reclassify: false, log: (line) => lines.push(line), batchSize: 1 }),
+        /sem login/,
+      );
+      assert.equal(calls, 1);
+      assert.equal(lines.some((line) => line.includes("falhou")), false);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

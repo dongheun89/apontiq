@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { parseItems } from "../src/classify/classifier.ts";
+import { ClassifierAuthError } from "../src/classify/auth-error.ts";
+import { ClassifierError, parseItems } from "../src/classify/classifier.ts";
 import { createClaudeCodeClassifier, type RunCommand } from "../src/classify/claude-code.ts";
 import { createCodexClassifier } from "../src/classify/codex.ts";
 import { createClassifier } from "../src/classify/factory.ts";
@@ -165,6 +166,35 @@ describe("claude-code classifier", () => {
     await assert.rejects(createClaudeCodeClassifier({ model: "sonnet", run: missing }).classify(batch()), /Não achei o `claude`/);
   });
 
+  it("stops with the cause and the next step when claude is not logged in", async () => {
+    const notLoggedIn: RunCommand = async () => ({
+      code: 1,
+      stdout: JSON.stringify({ is_error: true, subtype: "success", result: "Not logged in · Please run /login" }),
+      stderr: "",
+    });
+    await assert.rejects(createClaudeCodeClassifier({ model: "sonnet", run: notLoggedIn }).classify(batch()), (error: Error) => {
+      assert.ok(error instanceof ClassifierAuthError);
+      assert.match(error.message, /sem login válido \(Not logged in · Please run \/login\)/);
+      assert.match(error.message, /Rode `claude` para entrar com a sua assinatura, ou use `--no-classify`/);
+      return true;
+    });
+
+    const invalidKey: RunCommand = async () => ({ code: 1, stdout: JSON.stringify({ is_error: true, result: "Invalid API key · Please run /login" }), stderr: "" });
+    await assert.rejects(createClaudeCodeClassifier({ model: "sonnet", run: invalidKey }).classify(batch()), ClassifierAuthError);
+
+    const plainText: RunCommand = async () => ({ code: 1, stdout: "", stderr: "Not logged in · Please run /login" });
+    await assert.rejects(createClaudeCodeClassifier({ model: "sonnet", run: plainText }).classify(batch()), ClassifierAuthError);
+  });
+
+  it("keeps any other claude failure a plain batch error", async () => {
+    const overloaded: RunCommand = async () => ({ code: 1, stdout: JSON.stringify({ is_error: true, subtype: "error_during_execution", result: "API Error: 529 overloaded" }), stderr: "" });
+    await assert.rejects(createClaudeCodeClassifier({ model: "sonnet", run: overloaded }).classify(batch()), (error: Error) => {
+      assert.ok(error instanceof ClassifierError && !(error instanceof ClassifierAuthError));
+      assert.match(error.message, /529 overloaded/);
+      return true;
+    });
+  });
+
   it("keeps the GitHub tokens out of the env and the subscription login in", async () => {
     let env: NodeJS.ProcessEnv = {};
     const run: RunCommand = async (_bin, _args, _input, options) => {
@@ -217,6 +247,26 @@ describe("runBatches", () => {
       runBatches(broken, items, { batchSize: 2, concurrency: 2, onBatch: async () => {}, onBatchError: () => {} }),
       /not logged in/,
     );
+  });
+
+  it("stops at the first authentication failure, even in a later batch", async () => {
+    const items = Array.from({ length: 10 }, () => batch()[1]!);
+    let calls = 0;
+    const loggedOut = {
+      name: "fake",
+      async classify() {
+        calls += 1;
+        if (calls === 2) throw new ClassifierAuthError("sem login");
+        return new Map();
+      },
+    };
+    const errors: string[] = [];
+    await assert.rejects(
+      runBatches(loggedOut, items, { batchSize: 1, concurrency: 1, onBatch: async () => {}, onBatchError: (error) => errors.push(error.message) }),
+      /sem login/,
+    );
+    assert.equal(calls, 2, "no batch starts after the failure");
+    assert.deepEqual(errors, []);
   });
 });
 
@@ -280,8 +330,8 @@ describe("codex classifier", () => {
   });
 
   it("surfaces codex errors", async () => {
-    const notLoggedIn = fakeCodex(null, { code: 1, stderr: "Not logged in. Run codex login" });
-    await assert.rejects(createCodexClassifier({ run: notLoggedIn.run, env: {} }).classify(batch()), /código 1: Not logged in/);
+    const notLoggedIn = fakeCodex(null, { code: 1, stderr: "stream disconnected" });
+    await assert.rejects(createCodexClassifier({ run: notLoggedIn.run, env: {} }).classify(batch()), /código 1: stream disconnected/);
     assert.equal(existsSync(notLoggedIn.calls[0]!.schemaFile), false);
 
     const garbage = fakeCodex("isto não é JSON");
@@ -294,6 +344,26 @@ describe("codex classifier", () => {
       throw Object.assign(new Error("spawn codex ENOENT"), { code: "ENOENT" });
     };
     await assert.rejects(createCodexClassifier({ run: missing, env: {} }).classify(batch()), /Não achei o `codex`/);
+  });
+
+  it("stops with the cause and the next step when codex is not logged in", async () => {
+    for (const stderr of ["Not logged in. Run codex login", "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header", "Your access token could not be refreshed. Please log out and sign in again."]) {
+      const { run } = fakeCodex(null, { code: 1, stderr: `OpenAI Codex v0.174\n--------\n${stderr}\n` });
+      await assert.rejects(createCodexClassifier({ run, env: {} }).classify(batch()), (error: Error) => {
+        assert.ok(error instanceof ClassifierAuthError, stderr);
+        assert.ok(error.message.includes(stderr), error.message);
+        assert.match(error.message, /Rode `codex login` para entrar com a sua conta do ChatGPT, ou use `--no-classify`/);
+        return true;
+      });
+    }
+  });
+
+  it("keeps any other codex failure a plain batch error", async () => {
+    const { run } = fakeCodex(null, { code: 1, stderr: "stream error: connection reset" });
+    await assert.rejects(createCodexClassifier({ run, env: {} }).classify(batch()), (error: Error) => {
+      assert.ok(error instanceof ClassifierError && !(error instanceof ClassifierAuthError));
+      return true;
+    });
   });
 
   it("is picked by the factory next to claude", () => {

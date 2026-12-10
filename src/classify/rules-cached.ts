@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { ClassifiedTeamRule, TeamRule } from "../domain/team-rules.ts";
 import { TAXONOMY_VERSION } from "../domain/taxonomy.ts";
 import type { Cache } from "../store/cache.ts";
+import { ClassifierAuthError } from "./auth-error.ts";
 import { chunk } from "./run-batches.ts";
 import type { RuleClassifier, RuleToClassify } from "./rules.ts";
 
@@ -25,7 +26,8 @@ export interface CachedRuleClassifyOptions {
 
 /**
  * Maps rules to themes, sending only the texts the cache lacks. A failed batch
- * leaves its rules unclassified for the next run instead of failing the scan.
+ * leaves its rules unclassified for the next run instead of failing the scan,
+ * except an authentication failure, which stops the run.
  */
 export async function classifyRulesWithCache(rules: readonly TeamRule[], options: CachedRuleClassifyOptions): Promise<ClassifiedTeamRule[]> {
   const cache = await options.cache.loadRuleClassifications();
@@ -49,6 +51,7 @@ export async function classifyRulesWithCache(rules: readonly TeamRule[], options
         }
         await options.cache.saveRuleClassifications(cache);
       } catch (error) {
+        if (error instanceof ClassifierAuthError) throw error;
         options.log(`  lote de regras falhou e fica para a próxima execução: ${error instanceof Error ? error.message : String(error)}`);
       }
       done += batch.length;

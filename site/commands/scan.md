@@ -52,6 +52,18 @@ After the closure come the ignored severe findings, the themes, the predicted re
 
 For a sense of timing: 80 PRs from a large public repository gave 289 threads, classified in about 1 minute. Inside a clone, the first run also links the team rules to themes (see [Team rules](#team-rules)), and that part is the slowest: a few hundred rules take a few minutes, with progress in the log (`Regras: 40/180`). The result stays in the cache, so later runs skip this step.
 
+### When the classifier is not logged in {#classifier-login}
+
+If `claude -p` or `codex exec` fails because of authentication (not logged in, login not read, session expired, API key requested), the scan stops at the first batch that fails that way, with the cause and the next step, instead of trying every batch to fail the same way:
+
+```
+$ apontiq scan
+Classificando 289 threads em 10 lote(s) com claude-code:sonnet…
+apontiq: O classificador não conseguiu entrar: claude -p sem login válido (Not logged in · Please run /login). Rode `claude` para entrar com a sua assinatura, ou use `--no-classify` para seguir só com o fechamento mecânico.
+```
+
+With Codex the next step is `codex login`. The command exits with code 1. What earlier batches already classified stays in the cache. Any other batch error keeps the usual behavior: a later batch that fails is skipped, the log says which one, and the next run tries it again.
+
 ## What the report shows
 
 ### Closure

@@ -50,6 +50,15 @@ Temas por claude-code:haiku.
 | `--post` | — | Publishes the `apontiq/fechamento` (closure) commit status on the PR's head (see [Commit status](#post)) |
 | `--dry-run` | — | With `--post`, shows what would be published, without publishing |
 
+If `claude -p` or `codex exec` fails because of authentication (not logged in, login not read, session expired, API key requested), `status` stops at the first batch that fails that way, with the cause and the next step. It exits with code 1 and publishes no commit status, even with `--post`:
+
+```
+$ apontiq status 42 --post
+apontiq: O classificador não conseguiu entrar: claude -p sem login válido (Not logged in · Please run /login). Rode `claude` para entrar com a sua assinatura, ou use `--no-classify` para seguir só com o fechamento mecânico.
+```
+
+With Codex the next step is `codex login`. Any other batch error keeps the behavior described in [Commit status](#post): the thread is left without a theme and the status fails closed.
+
 ## How status decides
 
 Closure follows the same rules as the scan ([ADR-0005](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0005-fechamento-mecanico-primeiro.md)), with one difference: on a PR that is not merged yet, a finding without a decision is **pending** (`pendente`), not ignored (`ignorado`). A finding is severe when its theme is a severe theme of the taxonomy or one of the `graveThemes` in `.apontiq.json`, or when a bot wrote the highest severity in its own comment (see [Severity written by the bot](#severity-written-by-the-bot)). Theme and verdict use the same cache as the scan, so only new threads, or threads with new replies, call the classifier: a refusal recorded with `apontiq reply --refuse` on an already classified thread shows up in the next `status`.

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { childEnv } from "../child-env.ts";
+import { authFailure } from "./auth-error.ts";
 import { ClassifierError, parseItems, type Classifier } from "./classifier.ts";
 import { buildBatchPrompt, OUTPUT_SCHEMA, SYSTEM_PROMPT } from "./prompt.ts";
 import { buildRulePrompt, parseRuleItems, RULE_OUTPUT_SCHEMA, RULE_SYSTEM_PROMPT, type RuleClassifier } from "./rules.ts";
@@ -89,10 +90,10 @@ function structuredCall(options: ClaudeCodeOptions): (systemPrompt: string, sche
       parsed = JSON.parse(result.stdout) as ClaudeResult;
     } catch {
       const detail = (result.stderr || result.stdout).trim().slice(0, 500);
-      throw new ClassifierError(`claude -p terminou com código ${result.code}: ${detail || "sem saída"}`);
+      throw authFailure("claude", result.stderr, result.stdout) ?? new ClassifierError(`claude -p terminou com código ${result.code}: ${detail || "sem saída"}`);
     }
     if (parsed.is_error || !parsed.structured_output) {
-      throw new ClassifierError(`claude -p falhou (${parsed.subtype ?? "erro"}): ${(parsed.result ?? "").slice(0, 500)}`);
+      throw authFailure("claude", parsed.result, result.stderr) ?? new ClassifierError(`claude -p falhou (${parsed.subtype ?? "erro"}): ${(parsed.result ?? "").slice(0, 500)}`);
     }
     return parsed.structured_output.itens;
   };
