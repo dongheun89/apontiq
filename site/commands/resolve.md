@@ -4,7 +4,7 @@ Writes a brief for the developer's agent (Claude Code, Codex) with every finding
 
 ```bash
 apontiq resolve                       # open PR of the current branch
-apontiq resolve 42 --repo dono/nome --model haiku
+apontiq resolve 42 --repo owner/name --model haiku
 apontiq resolve 42 --json             # for scripts and agents
 apontiq resolve --run                 # hands the brief to the agent (see --run)
 ```
@@ -12,7 +12,7 @@ apontiq resolve --run                 # hands the brief to the agent (see --run)
 ```markdown
 # Resolve PR #1: Add invoice export
 
-https://github.com/dono/nome/pull/1 · dono/nome · by ana
+https://github.com/owner/name/pull/1 · owner/name · by ana
 
 Apontiq brief for the agent that will handle this PR's pending findings: 4 items in 1 file, 2 severe. Severe ones come first.
 
@@ -24,7 +24,7 @@ Apontiq brief for the agent that will handle this PR's pending findings: 4 items
 
 Id: `a-94181a2`
 
-- [a-94181a2](https://github.com/dono/nome/pull/1#discussion_r1) · `app/graphql/mutations/export_invoices.rb:7` · bruno (peer)
+- [a-94181a2](https://github.com/owner/name/pull/1#discussion_r1) · `app/graphql/mutations/export_invoices.rb:7` · bruno (peer)
 
   > `Company.find(company_id)` does not check that the current user belongs to that company: any user exports another company's invoices. Use `current_user.companies.find(company_id)`.
 
@@ -35,18 +35,18 @@ Id: `a-94181a2`
 Ids: `a-4bbae1d`, `a-9858060`
 Duplicate: the 2 threads below point out the same problem. Decide once and record each id.
 
-- [a-4bbae1d](https://github.com/dono/nome/pull/1#discussion_r5) · `app/graphql/mutations/export_invoices.rb:10` · bruno (peer)
+- [a-4bbae1d](https://github.com/owner/name/pull/1#discussion_r5) · `app/graphql/mutations/export_invoices.rb:10` · bruno (peer)
 
   > `invoice.total` and `invoice.items.count` fire one query per invoice (N+1). Use `includes(:items)` or aggregate with `group`/`sum`.
 
-- [a-9858060](https://github.com/dono/nome/pull/1#discussion_r6) · `app/graphql/mutations/export_invoices.rb:9` · bruno (peer) · duplicate of a-4bbae1d
+- [a-9858060](https://github.com/owner/name/pull/1#discussion_r6) · `app/graphql/mutations/export_invoices.rb:9` · bruno (peer) · duplicate of a-4bbae1d
 
   > The `map` over `invoices` queries once per item inside the loop; with many invoices that becomes N+1.
 ```
 
 Duplicates become a single item, with every thread in the group; items are grouped by file, severe ones first. Each item has its short id(s), theme, severe mark, `file:line` (the original line when the thread is outdated), the thread link and the comment text, quoted with `>` (with the [comment text cleanup](/guide/how-it-works#comment-text), cut at 1200 characters; ` ```suggestion ` blocks stay, including the code of the committable suggestion that CodeRabbit keeps in a `<details>`, but the prompt for agents does not). A duplicate thread carries "duplicate of" and the id of the thread that leads the group in `status`. On a merged or closed PR, the brief says there is nothing to resolve.
 
-The brief follows the CLI [language](/commands/#language): English, or Brazilian Portuguese with a `pt*` locale. That includes the section `--run` adds for the agent, so an English user hands the agent an English brief. The comment text is quoted as the reviewer wrote it, in whatever language that was: it is never translated. The `--json` is the same in both languages. The progress lines `resolve` shares with `status` (fetching the PR, classifying) are still in Portuguese.
+The brief follows the CLI [language](/commands/#language): English, or Brazilian Portuguese with a `pt*` locale. That includes the section `--run` adds for the agent, so an English user hands the agent an English brief. The comment text is quoted as the reviewer wrote it, in whatever language that was: it is never translated. The progress lines (fetching the PR, classifying) and the errors follow the language too, and the `--json` is the same in both languages.
 
 ## Options
 

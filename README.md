@@ -34,7 +34,7 @@ Apontiq is a CLI that reads the code review history of your GitHub repository, p
 <p align="center">
   <img alt="Terminal running Apontiq on a sample PR: preflight predicts the diff's themes, status lists the findings with one severe finding pending, reply records the fix, and status --post shows the commit status it would publish." src="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/demo.gif" width="100%">
 </p>
-<p align="center"><sub>Made-up data (<code>acme/api</code>). The recording is generated from <a href="https://github.com/douglaskurotaki/apontiq/blob/main/.github/assets/demo.tape"><code>.github/assets/demo.tape</code></a> with <a href="https://github.com/charmbracelet/vhs">VHS</a>. The CLI speaks Brazilian Portuguese for now; the <a href="https://apontiq.com/commands/#output-glossary">output glossary</a> maps the terms.</sub></p>
+<p align="center"><sub>Made-up data (<code>acme/api</code>). The recording is generated from <a href="https://github.com/douglaskurotaki/apontiq/blob/main/.github/assets/demo.tape"><code>.github/assets/demo.tape</code></a> with <a href="https://github.com/charmbracelet/vhs">VHS</a>, and shows the output in Brazilian Portuguese; the CLI speaks English unless your locale is <code>pt*</code> (<a href="https://apontiq.com/commands/#language">Language</a>).</sub></p>
 <p align="center"><sub>Real data: on this repository, 44 CodeRabbit threads across 9 PRs, 93% fixed and 6.8% refused with a reason, none ignored (<a href="https://apontiq.com/guide/how-it-works#on-apontiq-itself">details</a>).</sub></p>
 
 ## Why
@@ -87,8 +87,8 @@ npm ci && npm run build && npm link
 ## Quick start
 
 ```bash
-cd ~/codigo/meu-repo
-apontiq scan --model haiku --out diagnostico.md   # 1. diagnosis of the last 6 months
+cd ~/code/my-repo
+apontiq scan --model haiku --out diagnosis.md     # 1. diagnosis of the last 6 months
 apontiq init                                       # 2. .apontiq.json, Claude Code skill and AGENTS.md block
 
 apontiq preflight                                  # 3. before the PR: the predicted review for the diff
@@ -110,14 +110,16 @@ With the skill from `init`, Claude Code runs `preflight`, `resolve` and `reply` 
 | [`resolve`](#resolve) | A brief with every pending finding, for the dev's agent |
 | [`reply`](#reply) | Records the decision (SHA or refusal) in a finding's thread |
 
-`apontiq <comando> --help` shows every option. The full reference, with output samples, is in the [documentation](https://apontiq.com/commands/).
+`apontiq <command> --help` shows every option. The full reference, with output samples, is in the [documentation](https://apontiq.com/commands/).
+
+The CLI speaks English, or Brazilian Portuguese with a `pt*` locale: `APONTIQ_LANG` decides first, then `LC_ALL`, `LC_MESSAGES` and `LANG` (`APONTIQ_LANG=pt-BR apontiq status`). Identifiers are the same in both languages: the states and theme slugs in `--json` (`corrigido`, `autorizacao-tenant`), the `apontiq/fechamento` commit status and `.apontiq.json`. The details are in [Language](https://apontiq.com/commands/#language).
 
 ### `scan`
 
 Measures the review of merged PRs: how much of it closes, how much each reviewer (each bot, peers, the PR author) is listened to, what it is about, where each theme shows up, the team rules (CLAUDE.md, AGENTS.md, skills) and their effect.
 
 ```bash
-apontiq scan --since 90d --out diagnostico.md
+apontiq scan --since 90d --out diagnosis.md
 apontiq scan --classifier codex      # classifies with Codex
 apontiq scan --no-classify           # closure only, without calling a model
 ```
@@ -176,14 +178,14 @@ Replies in the thread with your account, in the format `status` recognizes. It n
 
 ```bash
 apontiq reply a-94181a2 --sha 3f9c2ab
-apontiq reply a-94181a2 --refuse "fora do escopo"
+apontiq reply a-94181a2 --refuse "out of scope"
 ```
 
 [`reply` reference](https://apontiq.com/commands/reply)
 
 ### GitHub Action
 
-Publishes `apontiq/fechamento` on every PR, with nothing installed on the team's machines, using `uses: douglaskurotaki/apontiq@v0.1.2` and, in an optional secret, the subscription token; from the first version after 0.1.2 on, a Claude API key too, the better choice for a team repository. The full workflow is in [GitHub Action](https://apontiq.com/github-action).
+Publishes `apontiq/fechamento` on every PR, with nothing installed on the team's machines, using `uses: douglaskurotaki/apontiq@v0.1.2` and, in an optional secret, the subscription token; from the first version after 0.1.2 on, a Claude API key too, the better choice for a team repository. From that version on, the `language` input sets the language of the status description and of the log: `en` by default, or `pt-BR`. The full workflow is in [GitHub Action](https://apontiq.com/github-action).
 
 This repository uses Apontiq itself: the [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) workflow publishes `apontiq/fechamento` on every PR opened from a branch in this repository, as in [#108](https://github.com/douglaskurotaki/apontiq/pull/108). On a PR from a fork, the closure shows up only in the job log, because the workflow token is read-only.
 

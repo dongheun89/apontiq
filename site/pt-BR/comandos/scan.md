@@ -155,7 +155,7 @@ O tema de cada achado vem de uma taxonomia de 26 temas (`src/domain/taxonomy.ts`
 
 ### PRs grandes
 
-O `scan` lê, de cada PR, as primeiras 100 threads, os primeiros 20 comentários de cada thread e os últimos 100 commits. Quando um PR tem mais que isso, o relatório avisa logo abaixo do resumo: "N PRs tinham mais threads, comentários ou commits do que o scan lê". Nesses PRs, um "Corrigido em `<sha>`" além do corte não é visto. O `status`, o `resolve` e o `reply` leem o PR inteiro.
+O `scan` lê, de cada PR, as primeiras 100 threads, os primeiros 20 comentários de cada thread e os últimos 100 commits. Quando um PR tem mais que isso, o relatório avisa logo abaixo do resumo: "N PRs tinham mais threads, comentários ou commits do que o scan lê". Nesses PRs, um "Corrigido em `<sha>`" ou "Fixed in `<sha>`" além do corte não é visto. O `status`, o `resolve` e o `reply` leem o PR inteiro.
 
 ### Review previsto por caminho
 

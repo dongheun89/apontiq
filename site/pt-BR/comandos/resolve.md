@@ -46,7 +46,7 @@ Duplicata: as 2 threads abaixo apontam o mesmo problema. Decida uma vez e regist
 
 Duplicatas viram um item só, com todas as threads do grupo; os itens vêm agrupados por arquivo, graves primeiro. Cada item traz id(s) curto(s), tema, marca de grave, `arquivo:linha` (a linha original quando a thread está desatualizada), o link da thread e o texto do comentário, citado com `>` (com a [limpeza do texto dos comentários](/pt-BR/guia/como-funciona#texto-dos-comentarios), cortado em 1200 caracteres; blocos ` ```suggestion ` ficam, inclusive o código da sugestão commitável que o CodeRabbit guarda num `<details>`, mas o prompt para agentes não). A thread duplicata leva "duplicata de" e o id de quem lidera o grupo no `status`. Num PR mergeado ou fechado, o brief diz que não há o que resolver.
 
-O brief segue o [idioma](/pt-BR/comandos/#idioma) da CLI: pt-BR com locale `pt*`, inglês nos outros. Isso vale também para a seção que o `--run` acrescenta para o agente, então quem usa a CLI em inglês entrega ao agente um brief em inglês. O texto do comentário vai citado como o revisor escreveu, no idioma que for: nunca é traduzido. O `--json` é o mesmo nos dois idiomas. As linhas de progresso que o `resolve` divide com o `status` (a busca do PR, a classificação) continuam em pt-BR.
+O brief segue o [idioma](/pt-BR/comandos/#idioma) da CLI: pt-BR com locale `pt*`, inglês nos outros. Isso vale também para a seção que o `--run` acrescenta para o agente, então quem usa a CLI em inglês entrega ao agente um brief em inglês. O texto do comentário vai citado como o revisor escreveu, no idioma que for: nunca é traduzido. As linhas de progresso (a busca do PR, a classificação) e os erros também seguem o idioma, e o `--json` é o mesmo nos dois idiomas.
 
 ## Opções
 

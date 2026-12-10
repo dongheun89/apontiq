@@ -7,7 +7,7 @@ apontiq --version
 ```
 
 ::: info
-The CLI output follows the [language](#language) of your environment. Identifiers, such as the states and theme slugs in `--json`, stay in Portuguese in both languages. The output samples in these docs are shown exactly as printed. The [glossary below](#output-glossary) maps the Portuguese terms you will see.
+The CLI speaks English, or Brazilian Portuguese with a `pt*` locale (see [Language](#language)). The output samples in these docs are in English, except the ones that set the language to pt-BR. Identifiers, such as the states and theme slugs in `--json`, stay in Portuguese in both languages: the [glossary below](#output-glossary) translates them.
 :::
 
 | Command | When to use | What it does | Talks to |
@@ -25,10 +25,10 @@ The CLI output follows the [language](#language) of your environment. Identifier
 
 | Option | Commands | What it does |
 |---|---|---|
-| `--repo <dono/nome>` | all but `init` | Repository; defaults to the `origin` remote of the current directory |
-| `--classifier <nome>` | `scan`, `status`, `resolve` | `claude` (`claude -p`) or `codex` (`codex exec`) |
-| `--model <modelo>` | `scan`, `status`, `resolve` | Classifier model (`haiku`, `sonnet`, `opus`… for Claude) |
-| `--classifier-auth <modo>` | `scan`, `status`, `resolve` | `subscription` (default) or `api-key`, which bills the [API key in the environment](/guide/privacy#api-key-mode) |
+| `--repo <owner/name>` | all but `init` | Repository; defaults to the `origin` remote of the current directory |
+| `--classifier <name>` | `scan`, `status`, `resolve` | `claude` (`claude -p`) or `codex` (`codex exec`) |
+| `--model <model>` | `scan`, `status`, `resolve` | Classifier model (`haiku`, `sonnet`, `opus`… for Claude) |
+| `--classifier-auth <mode>` | `scan`, `status`, `resolve` | `subscription` (default) or `api-key`, which bills the [API key in the environment](/guide/privacy#api-key-mode) |
 | `--no-classify` | `scan`, `status`, `resolve` | Does not call the classifier; uses only the mechanical closure and the cache |
 | `--json` | `scan`, `preflight`, `status`, `resolve` | JSON output. The `status` and `resolve` outputs have `schemaVersion` |
 | `--dry-run` | `init`, `status --post`, `reply` | Shows what it would do, without writing or publishing |
@@ -71,42 +71,16 @@ Identifiers stay the same in both languages: the states and theme slugs in `--js
 
 ## Output glossary {#output-glossary}
 
-The terms below appear in the CLI output in Portuguese. JSON keys are in English, but state values stay in Portuguese (`corrigido`, `resolvido_sem_registro`).
+These values are identifiers, so they stay in Portuguese in both languages: a script that reads `--json`, a branch rule that requires the commit status and a shared `.apontiq.json` keep working whatever the language of whoever runs the CLI. Only the text around them follows the language.
 
-| Output | In English | Where |
+| Value | In English | Where |
 |---|---|---|
-| `pendente`, `Pendentes` | pending: no decision yet, on a PR that is not merged | `status`, `resolve`, commit status |
-| `corrigido`, `Corrigido` | fixed | `scan`, `status` |
-| `recusado`, `Recusado` | refused: a reply refuses or postpones, with a reason | `scan`, `status` |
-| `resolvido sem registro` | resolved without a record: the thread was resolved, but no reply records a decision | `scan`, `status` |
-| `alterado sem registro` | changed without a record: the code on the line changed (outdated thread), but no reply records a decision | `scan`, `status` |
-| `ignorado`, `Ignoradas` | ignored: no decision at merge | `scan`, `status` of a merged PR |
-| `decidido`, `Decididos` | decided: fixed, refused, resolved without a record or changed without a record | `status`, commit status |
-| `grave`, `graves`, `GRAVE` | severe | `scan`, `status`, `resolve`, commit status |
-| `achado`, `achados` | finding, findings | `status`, `resolve` |
-| `sem tema`, `thread sem tema` | without a theme, thread without a theme | `status`, commit status |
-| `duplicata`, `duplicata de`, `grupo de duplicatas` | duplicate, duplicate of, duplicate group | `status`, `resolve` |
-| `(desatualizada)` | outdated: the commented line changed after the thread was opened | `status`, `resolve` |
-| `bot`, `colega`, `autor do PR` (`Autor do PR (self-review)` in `scan`) | bot, peer, PR author: the kind of reviewer | `scan`, `status`, `resolve` |
-| `severidade máxima`, `alta`, `média`, `baixa` | highest, high, medium, low severity, as a bot wrote it | `status`, `resolve` |
-| `aberto`, `mergeado`, `fechado sem merge` | open, merged, closed without merge: the PR state | `status` |
-| `apontiq/fechamento` | the closure commit status | `status --post`, GitHub Action |
+| `pendente`, `corrigido`, `recusado`, `resolvido_sem_registro`, `alterado_sem_registro`, `ignorado` | pending, fixed, refused, resolved without a record, changed without a record, ignored: the [states of a finding](/guide/how-it-works#finding-and-closure) | the `--json` of `status` (`state`, `groupState`, `byState`) and of `scan` (the counts per state) |
+| `autorizacao-tenant`, `n-mais-1`, `migration-schema`… | the theme slugs of the [taxonomy](/guide/how-it-works#themes-and-severe-findings), such as tenant authorization and N+1 | every report, the `--json` and `graveThemes` in `.apontiq.json` |
+| `outro` | other: a finding or rule outside the taxonomy, with a suggested new label: `newLabel` in each `status` finding and each `scan` team rule, and `newLabels` (`label`, `threads`) for the `scan` threads | the `--json` of `scan` and `status` |
+| `grave` | severe, in keys such as `grave`, `gravePending` and `graveIgnored` | the `--json`, and `graveThemes` in `.apontiq.json` |
+| `aceite`, `recusa`, `ambigua`, `sem_resposta` | accepted, refused, ambiguous, no reply: the classifier's verdict on the replies | `verdict` in the `status` `--json` |
+| `maxima`, `alta`, `media`, `baixa`, and the `label` (`máxima (P0)`) | highest, high, medium, low: the severity a bot wrote | `severity` in the `--json` of `status` and `resolve` |
+| `description` of a prediction | the theme's description in the taxonomy | the `preflight` `--json` |
+| `apontiq/fechamento` | closure: the commit status context | `status --post`, GitHub Action |
 | `aviso`, `bloqueio` | warning, blocking: the values of `check.mode` | `.apontiq.json` |
-| `outro`, `nenhum` | other (outside the taxonomy, with a suggested new label), none (a rule with no theme) | `scan` |
-| `Diagnóstico de review` | review diagnosis: the title of the `scan` report | `scan` |
-| `Fechamento`, `Revisor`, `Classificadas` | closure, reviewer, classified | `scan` |
-| `Achados graves ignorados` | ignored severe findings | `scan` |
-| `Placar dos revisores`, `Achados`, `Colegas` | reviewer scorecard, findings, peers | `scan` |
-| `Resolvido, linha alterada`, `Resolvido, sem mudança`, `Mudou o código` | resolved with the line changed (a likely fix), resolved with the line unchanged (a likely dismissal), changed the code (fixed, resolved with the line changed, and changed without a record) | `scan` (reviewer scorecard) |
-| `Tema grave`, `Graves ignorados` | severe theme, ignored severe findings: shares per reviewer | `scan` (reviewer scorecard) |
-| `Temas`, `Tema`, `Rótulos novos sugeridos` | themes, theme, suggested new labels | `scan` |
-| `Review previsto por caminho`, `Caminho`, `% no caminho` | predicted review by path, path, % on the path | `scan` |
-| `Regras do time` | team rules | `scan`, `preflight` |
-| `Previstos que caíram`, `Com preflight`, `Sem preflight (linha de base)`, `poucos dados` | predicted themes that came up anyway, with preflight, without preflight (baseline), not enough data | `scan` (preflight measurement) |
-| `Achados do PR` | findings of the PR | `status` |
-| `Review previsto`, `Histórico usado`, `Probabilidade histórica`, `O que verificar`, `Arquivos do diff`, `Comentários passados nesse caminho` | predicted review, history used, historical probability, what to check, files in the diff, past comments on this path | `preflight` |
-| `Regras do time que citam este diff` | team rules that cite this diff | `preflight` |
-| `Resolver o PR`, `Id`, `Ids` | resolve the PR, id, ids | `resolve` |
-| `Próximos passos`, `caminhos sensíveis` | next steps, sensitive paths | `--run` |
-| `corrigir`, `recusar` | fix, refuse: the agent's decision for each id | `--run` |
-| `<comando>`, `[opções]`, `<dono/nome>`, `<nome>`, `<modelo>`, `<janela>`, `<arquivo>`, `<motivo>`, `AAAA-MM-DD` | command, options, owner/name, name, model, window, file, reason, YYYY-MM-DD | the options tables, and `--help` in Portuguese |

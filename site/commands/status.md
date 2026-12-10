@@ -4,14 +4,14 @@ Shows what is left to decide on a PR, usually an open one: each finding with its
 
 ```bash
 apontiq status                        # open PR of the current branch
-apontiq status 42 --repo dono/nome --model haiku
+apontiq status 42 --repo owner/name --model haiku
 apontiq status 42 --json              # for scripts and agents
 ```
 
 ```
 # Findings on PR #1: Add invoice export
 
-https://github.com/dono/nome/pull/1 · open · by ana
+https://github.com/owner/name/pull/1 · open · by ana
 
 7 findings in 9 threads: 4 pending (2 severe) · 3 decided (1 refused, 1 resolved without a record, 1 changed without a record) · 2 duplicate groups
 
@@ -19,22 +19,22 @@ Themes by claude-code:haiku.
 
 ## Pending (4)
 
-- **SEVERE** · `autorizacao-tenant` · `app/graphql/mutations/export_invoices.rb:7` · bruno (peer) · [a-94181a2](https://github.com/dono/nome/pull/1#discussion_r1)
+- **SEVERE** · `autorizacao-tenant` · `app/graphql/mutations/export_invoices.rb:7` · bruno (peer) · [a-94181a2](https://github.com/owner/name/pull/1#discussion_r1)
   `Company.find(company_id)` does not check whether the current user belongs to that company: any user can export the invoi…
-- **SEVERE** · `quebra-de-contrato` · severity high (Major) · `app/graphql/mutations/export_invoices.rb:12` · coderabbitai (bot) · [a-b252de6](https://github.com/dono/nome/pull/1#discussion_r2)
+- **SEVERE** · `quebra-de-contrato` · severity high (Major) · `app/graphql/mutations/export_invoices.rb:12` · coderabbitai (bot) · [a-b252de6](https://github.com/owner/name/pull/1#discussion_r2)
   The export result cannot reach GraphQL clients.
-- `sem-teto` · severity high (Major) · `app/graphql/mutations/export_invoices.rb:6` (outdated) · bruno (peer) · fixed · [a-1f2dc84](https://github.com/dono/nome/pull/1#discussion_r3)
+- `sem-teto` · severity high (Major) · `app/graphql/mutations/export_invoices.rb:6` (outdated) · bruno (peer) · fixed · [a-1f2dc84](https://github.com/owner/name/pull/1#discussion_r3)
   `limit` is ignored: the export has no cap and may load every invoice of the company.
-  - duplicate: `app/graphql/mutations/export_invoices.rb:8` · coderabbitai (bot) · pending · [a-c0af099](https://github.com/dono/nome/pull/1#discussion_r4)
-- `n-mais-1` · `app/graphql/mutations/export_invoices.rb:10` · bruno (peer) · [a-4bbae1d](https://github.com/dono/nome/pull/1#discussion_r5)
+  - duplicate: `app/graphql/mutations/export_invoices.rb:8` · coderabbitai (bot) · pending · [a-c0af099](https://github.com/owner/name/pull/1#discussion_r4)
+- `n-mais-1` · `app/graphql/mutations/export_invoices.rb:10` · bruno (peer) · [a-4bbae1d](https://github.com/owner/name/pull/1#discussion_r5)
   `invoice.total` and `invoice.items.count` fire one query per invoice (N+1). Use `includes(:items)` or aggregate with `gro…
-  - duplicate: `app/graphql/mutations/export_invoices.rb:9` · bruno (peer) · pending · [a-9858060](https://github.com/dono/nome/pull/1#discussion_r6)
+  - duplicate: `app/graphql/mutations/export_invoices.rb:9` · bruno (peer) · pending · [a-9858060](https://github.com/owner/name/pull/1#discussion_r6)
 
 ## Decided (3)
 
-- refused · `nomeacao-estilo` · `app/graphql/mutations/export_invoices.rb:12` · bruno (peer) · [a-23615b6](https://github.com/dono/nome/pull/1#discussion_r7)
-- resolved without a record · `migration-schema` · `db/migrate/20261207000000_add_status_to_invoices.rb:3` · bruno (peer) · [a-e395b30](https://github.com/dono/nome/pull/1#discussion_r8)
-- changed without a record · `query-incorreta` · `app/graphql/mutations/export_invoices.rb:8` (outdated) · bruno (peer) · [a-4cd4cb4](https://github.com/dono/nome/pull/1#discussion_r9)
+- refused · `nomeacao-estilo` · `app/graphql/mutations/export_invoices.rb:12` · bruno (peer) · [a-23615b6](https://github.com/owner/name/pull/1#discussion_r7)
+- resolved without a record · `migration-schema` · `db/migrate/20261207000000_add_status_to_invoices.rb:3` · bruno (peer) · [a-e395b30](https://github.com/owner/name/pull/1#discussion_r8)
+- changed without a record · `query-incorreta` · `app/graphql/mutations/export_invoices.rb:8` (outdated) · bruno (peer) · [a-4cd4cb4](https://github.com/owner/name/pull/1#discussion_r9)
 ```
 
 The comment under each pending finding is the reviewer's text, in whatever language the reviewer wrote it. The theme slugs (`autorizacao-tenant`) are identifiers and stay in Portuguese, as in `--json`.
@@ -44,10 +44,10 @@ The comment under each pending finding is the reviewer's text, in whatever langu
 | Option | Default | What it does |
 |---|---|---|
 | `[PR]` | Open PR of the current branch | PR number, in any state |
-| `--repo <dono/nome>` | `origin` remote | Repository |
-| `--classifier <nome>` | `claude` | `claude` or `codex` |
-| `--model <modelo>` | same as `scan` | Classifier model |
-| `--classifier-auth <modo>` | `subscription` | `subscription` or `api-key`, as in [`scan`](/commands/scan#options) |
+| `--repo <owner/name>` | `origin` remote | Repository |
+| `--classifier <name>` | `claude` | `claude` or `codex` |
+| `--model <model>` | same as `scan` | Classifier model |
+| `--classifier-auth <mode>` | `subscription` | `subscription` or `api-key`, as in [`scan`](/commands/scan#options) |
 | `--no-classify` | — | Only the mechanical closure and what is already in the cache |
 | `--json` | — | JSON output, stable format |
 | `--post` | — | Publishes the `apontiq/fechamento` (closure) commit status on the PR's head (see [Commit status](#post)) |

@@ -1,6 +1,6 @@
 # Contributing to Apontiq
 
-Thanks for your interest. Apontiq is a CLI in Node 24 + TypeScript with no runtime dependencies. The CLI speaks English, or Brazilian Portuguese with a `pt*` locale ([ADR-0011](docs/adr/0011-idioma-da-cli.md)); part of its output is still being moved to English. The documentation is in English, with a pt-BR version of the README and of the site. Identifiers in the code are in English.
+Thanks for your interest. Apontiq is a CLI in Node 24 + TypeScript with no runtime dependencies. The CLI speaks English, or Brazilian Portuguese with a `pt*` locale ([ADR-0011](docs/adr/0011-idioma-da-cli.md)). The documentation is in English, with a pt-BR version of the README and of the site. Identifiers in the code are in English.
 
 You can write issues and pull requests in English or Portuguese.
 

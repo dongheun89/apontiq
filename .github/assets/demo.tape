@@ -23,7 +23,8 @@ Set Theme { "name": "Apontiq", "background": "#0B1020", "foreground": "#E8E6FF",
 
 Hide
 # /opt/homebrew/bin first: on some Macs the node of nvm is a broken stub in non-interactive shells.
-Type `export PATH="/opt/homebrew/bin:$PATH" DEMO="$PWD/.github/assets/demo" BASH_SILENCE_DEPRECATION_WARNING=1`
+# APONTIQ_LANG pins the language of the GIF, whatever the recorder's locale: it shows the pt-BR output.
+Type `export PATH="/opt/homebrew/bin:$PATH" DEMO="$PWD/.github/assets/demo" BASH_SILENCE_DEPRECATION_WARNING=1 APONTIQ_LANG=pt-BR`
 Enter
 Type `apontiq() { node --disable-warning=ExperimentalWarning "$DEMO/apontiq.ts" "$@"; }`
 Enter

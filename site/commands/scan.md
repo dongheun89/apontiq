@@ -3,10 +3,10 @@
 Measures a repository's review from its merged PRs: how much of it gets closed, what it is about and where each theme shows up.
 
 ```bash
-cd ~/codigo/meu-repo
+cd ~/code/my-repo
 apontiq scan                          # last 6 months of the origin remote
-apontiq scan --since 90d --out diagnostico.md
-apontiq scan --repo dono/nome --max-prs 100 --model haiku
+apontiq scan --since 90d --out diagnosis.md
+apontiq scan --repo owner/name --max-prs 100 --model haiku
 apontiq scan --classifier codex       # classifies with Codex instead of Claude
 apontiq scan --classifier-auth api-key   # bills the API key in the environment, not the subscription
 apontiq scan --no-classify            # closure only, without calling the classifier
@@ -14,7 +14,7 @@ apontiq scan --refresh                # ignores the cached PRs and reads the win
 ```
 
 ```
-# Review diagnosis: dono/nome
+# Review diagnosis: owner/name
 
 Merged PRs created from Jun 7, 2026 to Dec 7, 2026.
 
@@ -40,19 +40,19 @@ After the closure come the ignored severe findings, the reviewer scorecard, the 
 
 | Option | Default | What it does |
 |---|---|---|
-| `--repo <dono/nome>` | `origin` remote | Repository to analyze |
-| `--since <janela>` | `6m` | `90d`, `6w`, `6m`, `1y` or `AAAA-MM-DD` |
+| `--repo <owner/name>` | `origin` remote | Repository to analyze |
+| `--since <window>` | `6m` | `90d`, `6w`, `6m`, `1y` or `YYYY-MM-DD` |
 | `--max-prs <n>` | all | Uses only the n newest PRs of the window |
 | `--refresh` | — | Ignores the cached PRs and reads the window again from GitHub (see [Cache and resuming](#cache-and-resuming)) |
-| `--classifier <nome>` | `claude` | `claude` (`claude -p`) or `codex` (`codex exec`) |
-| `--model <modelo>` | `sonnet` with claude; Codex's own default with codex | Classifier model (`haiku`, `sonnet`, `opus`… for Claude) |
-| `--classifier-auth <modo>` | `subscription` | `subscription` or `api-key`: with `api-key`, the classifier uses the API key or cloud account in the environment (see [Classifying with an API key](/guide/privacy#api-key-mode)) |
+| `--classifier <name>` | `claude` | `claude` (`claude -p`) or `codex` (`codex exec`) |
+| `--model <model>` | `sonnet` with claude; Codex's own default with codex | Classifier model (`haiku`, `sonnet`, `opus`… for Claude) |
+| `--classifier-auth <mode>` | `subscription` | `subscription` or `api-key`: with `api-key`, the classifier uses the API key or cloud account in the environment (see [Classifying with an API key](/guide/privacy#api-key-mode)) |
 | `--batch-size <n>` | `30` | Threads per classifier call |
 | `--concurrency <n>` | `2` | Calls in parallel |
 | `--reclassify` | — | Classifies again what is already in the cache |
 | `--no-classify` | — | Does not call the classifier; uses only the themes already in the cache |
 | `--json` | — | Report in JSON |
-| `--out <arquivo>` | stdout | Writes the report to a file |
+| `--out <file>` | stdout | Writes the report to a file |
 
 For a sense of timing: 80 PRs from a large public repository gave 289 threads, classified in about 1 minute. Inside a clone, the first run also links the team rules to themes (see [Team rules](#team-rules)), and that part is the slowest: a few hundred rules take a few minutes, with progress in the log (`Rules: 40/180`). The result stays in the cache, so later runs skip this step.
 
@@ -77,23 +77,23 @@ With Codex the next step is `codex login`. With `--classifier-auth api-key`, the
 - **What the cache does not see.** Each PR stays as it was read. A late reply or a thread resolved after the merge only comes in if GitHub moved the PR's update date. `--refresh` ignores the cached PRs and reads the whole window again; the classifications stay in the cache.
 
 ```bash
-apontiq scan --repo dono/nome --since 60d --no-classify
+apontiq scan --repo owner/name --since 60d --no-classify
 ```
 
 Here the rate limit stops the scan after 340 PRs:
 
 ```
-Fetching merged PRs of dono/nome created since 2026-10-11…
+Fetching merged PRs of owner/name created since 2026-10-11…
   20 PRs read (oldest: 2026-12-04)
   …
   340 PRs read (oldest: 2026-11-02)
-apontiq: GitHub refused the request for the API rate limit. 340 PRs of dono/nome are already in the cache. The limit resets at 03:42 PM. After that, run the same command again: the scan continues where it stopped.
+apontiq: GitHub refused the request for the API rate limit. 340 PRs of owner/name are already in the cache. The limit resets at 03:42 PM. After that, run the same command again: the scan continues where it stopped.
 ```
 
 The same command, after 03:42 PM:
 
 ```
-Fetching merged PRs of dono/nome created since 2026-10-11…
+Fetching merged PRs of owner/name created since 2026-10-11…
   340 PRs of the window are already in the cache; the scan only fetches what changed or is missing.
   3 PRs read (merged or updated since the last scan)
   23 PRs read (oldest: 2026-10-30)
@@ -110,11 +110,11 @@ This is the state of each finding (review thread) at merge, by kind of reviewer:
 
 | State | How it is detected |
 |---|---|
-| `corrigido` (fixed) | The PR author or the commit author replies citing a commit from the PR (SHA or link), or the classifier reads in a reply that the fix was made |
-| `recusado` (refused) | The reply refuses or postpones, with a reason |
-| `resolvido sem registro` (resolved without a record) | Thread resolved with no reply that records a decision |
-| `alterado sem registro` (changed without a record) | The code on the line changed (outdated thread) with no reply that records a decision |
-| `ignorado` (ignored) | None of the above: no decision, not resolved and the code untouched |
+| Fixed (`corrigido`) | The PR author or the commit author replies citing a commit from the PR (SHA or link), or the classifier reads in a reply that the fix was made |
+| Refused (`recusado`) | The reply refuses or postpones, with a reason |
+| Resolved without a record (`resolvido_sem_registro`) | Thread resolved with no reply that records a decision |
+| Changed without a record (`alterado_sem_registro`) | The code on the line changed (outdated thread) with no reply that records a decision |
+| Ignored (`ignorado`) | None of the above: no decision, not resolved and the code untouched |
 
 A SHA closes the finding only when it comes from someone who can vouch for the fix ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)): the PR author or the author of the cited commit (the GitHub account linked to the commit's email). A reviewer writing "still breaks in abc1234", a bot (even a bot that authored the PR, such as Dependabot) or anyone else citing a commit closes nothing: the reply counts as a reply without a SHA, and the classifier decides. When the commit's email is not linked to any GitHub account, or is linked to an account GitHub can no longer return (suspended or deleted), only the PR author closes the finding with that SHA. The same goes for PRs read from a cache written before this rule.
 
@@ -143,7 +143,7 @@ How much each reviewer is listened to. Each bot gets a row, by login; people are
 
 - **Findings and PRs.** `Findings` counts the threads the reviewer opened, and `PRs` the merged PRs where they opened at least one.
 - **Closure shares.** They add up to 100% per row: `Fixed`, `Refused`, the two halves of resolved without a record, `Changed without a record` and `Ignored`. `Changed the code` adds up fixed, resolved with the line changed and changed without a record. It is a signal, not proof: the line may have changed for another reason.
-- **Resolved, split in two.** `Resolved, line changed` is a resolved thread that is also outdated: a likely fix. `Resolved, unchanged` is a resolved thread whose line was left as it was: a likely dismissal. It is the strongest mechanical sign of a noisy bot. When a person replied, a cited commit and then the classifier's verdict decide first, so an `aceite` or `recusa` moves the thread to `Fixed` or `Refused`.
+- **Resolved, split in two.** `Resolved, line changed` is a resolved thread that is also outdated: a likely fix. `Resolved, unchanged` is a resolved thread whose line was left as it was: a likely dismissal. It is the strongest mechanical sign of a noisy bot. When a person replied, a cited commit and then the classifier's verdict decide first, so a verdict of `aceite` (accepted) or `recusa` (refused) moves the thread to `Fixed` or `Refused`.
 - **Bot replies do not count.** A reply written by a bot, the reviewer itself or another one, is nobody's answer: a thread that only bots replied to is decided by the resolved and outdated flags. The verdict the scorecard reads also leaves bots out: the classifier gives a second verdict, over people's replies alone, so a person's "I'll check" followed by a bot's "Fixed." is not a fix. That is why a bot's shares can differ from the `Bot` row of the closure table, which still reads bot replies through the verdict over every reply. A thread that both bots and people replied to, classified before this second verdict existed, is classified again once on the next run; with `--no-classify`, the flags decide it.
 - **With the classifier.** `Severe theme` is the share of the reviewer's classified findings that fall in a severe theme, and `Severe ignored` is the share of those that reached the merge with no decision. `--no-classify` does not call the classifier but still reads the themes an earlier run left in the cache, so the two columns show up whenever some finding has a theme. With no finding classified, they are left out, and a line under the table says they depend on the classifier.
 
@@ -155,7 +155,7 @@ Each finding's theme comes from a taxonomy of 26 themes (`src/domain/taxonomy.ts
 
 ### Large PRs
 
-From each PR, `scan` reads the first 100 threads, the first 20 comments of each thread and the last 100 commits. When a PR has more than that, the report says so right below the summary: "N PRs had more threads, comments or commits than the scan reads". In those PRs, a "Corrigido em `<sha>`" (fixed in) reply past the cut is not seen. `status`, `resolve` and `reply` read the whole PR.
+From each PR, `scan` reads the first 100 threads, the first 20 comments of each thread and the last 100 commits. When a PR has more than that, the report says so right below the summary: "N PRs had more threads, comments or commits than the scan reads". In those PRs, a "Fixed in `<sha>`" or "Corrigido em `<sha>`" reply past the cut is not seen. `status`, `resolve` and `reply` read the whole PR.
 
 ### Predicted review by path
 
@@ -163,7 +163,7 @@ Lists the themes that appear at least 2× more in a directory than in the whole 
 
 ## Team rules
 
-This section shows the rules the team wrote for its agents and how often their theme came up in review afterward. It comes after the predicted review, and it is complete only when the scan runs inside a local clone of the analyzed repository (the `origin` remote must match `--repo`). Outside the clone, the section says it needs one, and the rest of the report comes out the same. In the `--json`, `teamRules` is then `{ "available": false, "reason": "no-local-clone", "repo": "dono/nome" }`; when git cannot read the history, `reason` is `git-history-unreadable`, with `root` and `error`.
+This section shows the rules the team wrote for its agents and how often their theme came up in review afterward. It comes after the predicted review, and it is complete only when the scan runs inside a local clone of the analyzed repository (the `origin` remote must match `--repo`). Outside the clone, the section says it needs one, and the rest of the report comes out the same. In the `--json`, `teamRules` is then `{ "available": false, "reason": "no-local-clone", "repo": "owner/name" }`; when git cannot read the history, `reason` is `git-history-unreadable`, with `root` and `error`.
 
 The same rule written in two files (AGENTS.md and CLAUDE.md) counts as two rules, each with its own added and removed dates: deleting it from one file does not remove it from the other. The history is read with fixed `a/` and `b/` prefixes, so a `diff.noprefix` in your git config does not get in the way.
 
@@ -190,7 +190,7 @@ The last section measures `apontiq preflight`: do the predicted themes still com
 ```
 ## Preflight
 
-7 of 120 merged PRs went through preflight: [#812](https://github.com/dono/nome/pull/812), [#809](https://github.com/dono/nome/pull/809), …
+7 of 120 merged PRs went through preflight: [#812](https://github.com/owner/name/pull/812), [#809](https://github.com/owner/name/pull/809), …
 
 **Predicted themes that came up:** 3 of 11 predicted themes (27%) showed up in review anyway.
 

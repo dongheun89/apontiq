@@ -48,9 +48,9 @@ The brief follows the CLI [language](/commands/#language): English, or Brazilian
 
 | Option | Default | What it does |
 |---|---|---|
-| `--repo <dono/nome>` | `origin` remote | Repository whose cache is used |
+| `--repo <owner/name>` | `origin` remote | Repository whose cache is used |
 | `--base <ref>` | origin's default branch (`origin/HEAD`), or `origin/main` | Base of the diff: it counts from the merge-base with it |
-| `--window <janela>` | `90d` | History considered: `90d`, `6w`, `6m`, `1y` or `YYYY-MM-DD` |
+| `--window <window>` | `90d` | History considered: `90d`, `6w`, `6m`, `1y` or `YYYY-MM-DD` |
 | `--json` | — | Brief in JSON |
 | `--run [claude\|codex]` | `run.agent` | Hands the brief to the agent, which only edits files (see [`--run`](/commands/run)) |
 

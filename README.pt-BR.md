@@ -112,6 +112,8 @@ Com a skill do `init`, o Claude Code roda o `preflight`, o `resolve` e o `reply`
 
 `apontiq <comando> --help` mostra todas as opções. A referência completa, com exemplos de saída, está na [documentação](https://apontiq.com/pt-BR/comandos/).
 
+A CLI fala inglês, ou pt-BR com locale `pt*`: decide primeiro o `APONTIQ_LANG`, depois `LC_ALL`, `LC_MESSAGES` e `LANG` (`APONTIQ_LANG=pt-BR apontiq status`). Com o sistema em pt-BR, nada muda. Os identificadores são os mesmos nos dois idiomas: os estados e os slugs de tema no `--json` (`corrigido`, `autorizacao-tenant`), o commit status `apontiq/fechamento` e o `.apontiq.json`. O detalhe está em [Idioma](https://apontiq.com/pt-BR/comandos/#idioma).
+
 ### `scan`
 
 Mede o review dos PRs mergeados: quanto fecha, o quanto cada revisor (cada bot, os colegas, o autor do PR) é ouvido, sobre o que é, onde cada tema aparece, as Regras do time (CLAUDE.md, AGENTS.md, skills) e o efeito delas.
@@ -183,7 +185,7 @@ apontiq reply a-94181a2 --refuse "fora do escopo"
 
 ### GitHub Action
 
-Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@v0.1.2` e, num secret opcional, o token da assinatura; a partir da primeira versão depois da 0.1.2, também uma chave da Claude API, a melhor escolha para repositório de time. O workflow completo está em [GitHub Action](https://apontiq.com/pt-BR/github-action).
+Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@v0.1.2` e, num secret opcional, o token da assinatura; a partir da primeira versão depois da 0.1.2, também uma chave da Claude API, a melhor escolha para repositório de time. A partir dessa versão, a entrada `language` define o idioma da descrição do status e do log: `en` por padrão, ou `pt-BR`. O workflow completo está em [GitHub Action](https://apontiq.com/pt-BR/github-action).
 
 Este repositório usa o próprio Apontiq: o workflow [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) publica o `apontiq/fechamento` em cada PR aberto de uma branch daqui, como no [#108](https://github.com/douglaskurotaki/apontiq/pull/108). Num PR de fork, o fechamento aparece só no log do job, porque o token do workflow é somente leitura.
 

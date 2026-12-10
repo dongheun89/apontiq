@@ -34,18 +34,18 @@ npm run build
 npm link            # makes the `apontiq` command available
 ```
 
-Without a build, straight from the source: `npm run dev -- scan --repo dono/nome`.
+Without a build, straight from the source: `npm run dev -- scan --repo owner/name`.
 
 ## Get started in 5 minutes
 
 **1. See your repository's diagnosis.** It reads the PRs merged in the last 6 months and classifies the review threads with your subscription.
 
 ```bash
-cd ~/codigo/meu-repo
-apontiq scan --model haiku --out diagnostico.md
+cd ~/code/my-repo
+apontiq scan --model haiku --out diagnosis.md
 ```
 
-With Codex instead of Claude Code, switch the classifier and drop `--model haiku`, which is a Claude model: `apontiq scan --classifier codex --out diagnostico.md`.
+With Codex instead of Claude Code, switch the classifier and drop `--model haiku`, which is a Claude model: `apontiq scan --classifier codex --out diagnosis.md`.
 
 The report follows the CLI [language](/commands/#language): English, or Brazilian Portuguese with a `pt*` locale.
 
@@ -56,7 +56,7 @@ apontiq init --dry-run      # shows what it will create
 apontiq init
 # with Codex: set "classifier": { "provider": "codex" } in .apontiq.json now
 git add .apontiq.json .claude/skills/apontiq AGENTS.md
-git commit -m "Prepara o repositório para o Apontiq"
+git commit -m "Prepare the repository for Apontiq"
 ```
 
 With Codex, edit `.apontiq.json` before `git add`, as the comment says, so the setting goes into the commit for every clone. `--classifier` only applies to the command it is passed to; without it, `status` and `resolve` use the provider in `.apontiq.json`, which is Claude Code unless the file says otherwise ([Configuration](/guide/configuration)).
@@ -70,7 +70,7 @@ apontiq status                        # findings of the current branch's PR, pen
 apontiq resolve                       # brief with the pending findings, for your agent
 # fix, commit and push
 apontiq reply a-94181a2 --sha 3f9c2ab                   # records the fix in the thread
-apontiq reply a-b252de6 --refuse "fora do escopo"       # or the refusal, with a reason
+apontiq reply a-b252de6 --refuse "out of scope"         # or the refusal, with a reason
 apontiq status --post                 # publishes the apontiq/fechamento (closure) commit status
 ```
 

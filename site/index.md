@@ -44,10 +44,12 @@ features:
 
 ```bash
 npm install -g apontiq
-cd ~/codigo/meu-repo
-apontiq scan --out diagnostico.md
+cd ~/code/my-repo
+apontiq scan --out diagnosis.md
 ```
 
 You need Node 24, `gh` logged in, and Claude Code (or Codex) logged in with your subscription. The step-by-step guide is in [Getting started](/guide/getting-started).
 
 ![Apontiq demo in the terminal: preflight, status, reply and status --post on a sample PR with made-up data](https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/demo.gif)
+
+The recording shows the output in Brazilian Portuguese; the CLI speaks English unless your locale is `pt*` (see [Language](/commands/#language)).
