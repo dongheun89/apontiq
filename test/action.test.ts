@@ -15,6 +15,7 @@ function harness(event: unknown = SAME_REPO_EVENT, baseConfig: string | null = n
   const written = new Map<string, string>();
   const requests: string[] = [];
   const deps: ActionDeps = {
+    version: "9.9.9",
     run: async (argv) => {
       calls.push(argv);
       return 0;
@@ -51,6 +52,18 @@ describe("runAction", () => {
       assert.deepEqual(calls, [["status", "7", "--repo", "acme/api", "--config-file", CONFIG_PATH, "--post", "--no-classify"]]);
       assert.match(logs.join("\n"), /graves não são detectados sem classificação/);
     }
+  });
+
+  it("starts the log with the Apontiq version and the source the workflow resolved", async () => {
+    const { logs, deps } = harness();
+    await runAction({ ...BASE_ENV, GITHUB_ACTION_PATH: "/home/runner/work/_actions/douglaskurotaki/apontiq/v9.9.9" }, deps);
+    assert.equal(logs[0], "Apontiq 9.9.9, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v9.9.9.");
+  });
+
+  it("logs the version even when it stops before running status", async () => {
+    const { logs, deps } = harness();
+    assert.equal(await runAction({ ...BASE_ENV, GITHUB_REPOSITORY: undefined }, deps), 1);
+    assert.equal(logs[0], "Apontiq 9.9.9.");
   });
 
   it("does not require ANTHROPIC_API_KEY", async () => {

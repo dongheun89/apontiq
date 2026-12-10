@@ -14,7 +14,8 @@ Quem publica é o `.github/workflows/release.yml`, a partir de uma tag `vX.Y.Z`.
 2. **Preparar.** Numa branch `chore/release-X.Y.Z`:
    - Rode `npm version X.Y.Z --no-git-tag-version`, que atualiza o `package.json` e o lockfile.
    - No CHANGELOG, mova o conteúdo de `[Não lançado]` para `## [X.Y.Z] - AAAA-MM-DD` e deixe `[Não lançado]` vazia.
-   - Pronto quando `node scripts/release-notes.ts X.Y.Z` imprimir a seção nova.
+   - Troque a tag dos exemplos da Action (`douglaskurotaki/apontiq@vX.Y.Z`) no `README.md` e em `site/github-action.md`.
+   - Pronto quando `node scripts/release-notes.ts X.Y.Z` imprimir a seção nova e o `test/action-docs.test.ts` passar.
 3. **Verificar.** Rode `npm run typecheck`, `npm test` e `npm run smoke`.
 4. **PR.** Título `chore: release X.Y.Z`, com a seção do CHANGELOG no corpo. Espere o merge.
 5. **Tag.** Marque o commit do merge do PR de release, não a ponta da `main`. Um PR que entrou depois iria para o npm com as notas fora da release.
@@ -26,3 +27,5 @@ Quem publica é o `.github/workflows/release.yml`, a partir de uma tag `vX.Y.Z`.
    - Para instalar a versão nova logo depois, use `npm install -g apontiq --prefer-online`. Sem a flag, o cache de metadados pode trazer a anterior.
    - Se a release do GitHub não ficar como "Latest", corrija com `gh release edit vX.Y.Z --latest`.
    - Pronto quando `npm view apontiq@X.Y.Z version` responder `X.Y.Z` e a release `vX.Y.Z` existir no GitHub.
+7. **SHA do exemplo.** Numa branch `docs/release-X.Y.Z-sha`, troque o SHA do exemplo "fixar pelo commit" de `site/github-action.md` por `git rev-parse 'vX.Y.Z^{commit}'`, com `# vX.Y.Z` no comentário, e abra o PR.
+8. **Tag maior.** Só a partir da 1.0.0. Com a versão 1.x.y publicada, mova a `v1` para o mesmo commit, com o ok do dono: `git tag -f v1 'vX.Y.Z^{commit}' && git push --force origin refs/tags/v1`. Uma versão 2.0.0 cria a `v2` e deixa a `v1` na última 1.x. O passo a passo está na seção Release do `CONTRIBUTING.md`.

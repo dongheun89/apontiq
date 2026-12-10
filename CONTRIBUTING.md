@@ -95,7 +95,21 @@ Uma versão sai de uma tag. O workflow `.github/workflows/release.yml` roda type
 
 1. Ajuste `version` no `package.json` (por exemplo `0.2.0`).
 2. No `CHANGELOG.md`, mova o que está em `[Não lançado]` para uma seção `## [0.2.0] - AAAA-MM-DD`. Sem essa seção o workflow falha.
-3. Faça o commit, abra o PR e, depois do merge, marque a tag: `git tag v0.2.0 && git push origin v0.2.0`. A tag precisa ser `v` mais a versão do `package.json`, senão o workflow falha.
+3. Troque a tag dos exemplos da Action (`douglaskurotaki/apontiq@v…`) no `README.md` e em `site/github-action.md` pela versão nova. O `test/action-docs.test.ts` falha enquanto ela não bater com o `package.json`.
+4. Faça o commit, abra o PR e, depois do merge, marque a tag: `git tag v0.2.0 && git push origin v0.2.0`. A tag precisa ser `v` mais a versão do `package.json`, senão o workflow falha.
+5. Num PR de docs, troque o SHA do exemplo "fixar pelo commit" de `site/github-action.md` pelo commit da tag nova (`git rev-parse 'v0.2.0^{commit}'`) e o comentário pela versão nova.
+
+As tags `vX.Y.Z` não se movem nem se apagam: um ruleset do repositório bloqueia, e as releases são imutáveis. Uma versão errada se corrige com outra.
+
+**Tag maior `v1`.** Existe só a partir da 1.0.0, para quem usa `douglaskurotaki/apontiq` com `@v1` receber as versões compatíveis sem trocar a referência. Na 0.x não há tag maior, porque uma minor ainda pode mudar o comportamento. Depois que o workflow de cada versão 1.x.y terminar verde, mova a `v1` para o mesmo commit:
+
+```bash
+git fetch origin --tags
+git tag -f v1 'v1.2.3^{commit}'
+git push --force origin refs/tags/v1
+```
+
+A `v1` não dispara o `release.yml`, cujo gatilho é `v*.*.*`, e fica fora do ruleset das tags de versão, por isso pode andar. Ela não tem Release própria. Uma versão incompatível (2.0.0) cria a `v2`, e a `v1` para na última 1.x.
 
 **Publicação sem token.** O npm aceita o `release.yml` deste repositório pelo OIDC do GitHub (trusted publishing): nenhum token fica guardado em secret, e cada versão publicada sai com atestado de proveniência. A relação de confiança é criada uma vez, por quem mantém o pacote no npm, com 2FA ligado na conta e npm 11.15.0 ou mais novo (o Node 24.0 vem com o 11.3):
 

@@ -28,12 +28,46 @@ jobs:
   fechamento:
     runs-on: ubuntu-latest
     steps:
-      - uses: douglaskurotaki/apontiq@main
+      - uses: douglaskurotaki/apontiq@v0.1.1
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
 
-Troque `@main` por uma tag ou um SHA quando houver uma versão que você queira fixar.
+## Fixar a versão
+
+A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.1.1`, roda o código da 0.1.1, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) não se movem: o repositório bloqueia apagar ou mover uma delas. Nas versões depois da 0.1.1, o log começa com a versão que rodou:
+
+```text
+Apontiq 0.2.0, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.2.0.
+```
+
+Para fixar pelo commit, use o SHA completo no lugar da tag e deixe a versão num comentário:
+
+```yaml
+      - uses: douglaskurotaki/apontiq@1c9bce14697bbf75b89ac1a1bc2bf6734cd36dd2 # v0.1.1
+```
+
+Para achar o SHA de outra versão:
+
+```bash
+git ls-remote https://github.com/douglaskurotaki/apontiq 'refs/tags/v0.1.1' 'refs/tags/v0.1.1^{}'
+```
+
+Uma tag anotada aparece em duas linhas, e o SHA do commit é o da linha terminada em `^{}`: a outra é o objeto da tag. Uma tag leve aparece numa linha só, que já é o commit.
+
+Com o Dependabot para `github-actions` no repositório do time, as atualizações chegam como PR, e ele troca a tag ou o SHA junto com o comentário da versão:
+
+```yaml
+# .github/dependabot.yml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+```
+
+A partir da 1.0, a tag `v1` vai acompanhar a última versão 1.x.y: com `@v1`, o workflow recebe correções e recursos compatíveis sem trocar a referência. Na 0.x não há tag maior, porque uma versão minor ainda pode mudar o comportamento.
 
 ## Entradas
 

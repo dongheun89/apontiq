@@ -5,6 +5,8 @@ import type { Rest } from "../github/rest.ts";
 
 /** Everything `runAction` needs from the outside, so the choices it makes are testable without a runner. */
 export interface ActionDeps {
+  /** Version in the package.json next to the Action's source, which is the ref the workflow used. */
+  version: string;
   /** Runs the CLI with these arguments and returns its exit code. */
   run: (argv: string[]) => Promise<number>;
   /** Parsed JSON of the workflow event (`GITHUB_EVENT_PATH`). */
@@ -74,6 +76,9 @@ async function readBaseConfig(rest: Rest, repo: string, pullRequest: string, eve
  * defaults (an empty config); an unreadable or invalid one fails the run.
  */
 export async function runAction(env: NodeJS.ProcessEnv, deps: ActionDeps): Promise<number> {
+  const source = env.GITHUB_ACTION_PATH?.trim();
+  deps.log(`Apontiq ${deps.version}${source ? `, rodando a fonte em ${source}` : ""}.`);
+
   const repo = env.GITHUB_REPOSITORY?.trim();
   if (!repo) {
     deps.log("apontiq: GITHUB_REPOSITORY ausente: a Action precisa rodar dentro de um workflow do GitHub.");

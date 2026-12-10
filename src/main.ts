@@ -30,7 +30,7 @@ Configuração opcional: .apontiq.json na raiz do repositório.
 `;
 }
 
-function version(): string {
+export function apontiqVersion(): string {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
   return pkg.version;
 }
@@ -61,7 +61,7 @@ export async function main(argv: string[], context: CommandContext = defaultCont
     return 0;
   }
   if (name === "-v" || name === "--version") {
-    context.stdout(`${version()}\n`);
+    context.stdout(`${apontiqVersion()}\n`);
     return 0;
   }
   const command = COMMANDS.find((candidate) => candidate.name === name);

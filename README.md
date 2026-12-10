@@ -179,7 +179,7 @@ apontiq reply a-94181a2 --refuse "fora do escopo"
 
 ### GitHub Action
 
-Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@main` e o token da assinatura num secret opcional. O workflow completo está em [GitHub Action](https://apontiq.com/github-action).
+Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@v0.1.1` e o token da assinatura num secret opcional. O workflow completo está em [GitHub Action](https://apontiq.com/github-action).
 
 ## Configuração
 

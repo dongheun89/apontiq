@@ -10,11 +10,14 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - Site de documentação em <https://apontiq.com/> (VitePress, em `site/`), publicado no GitHub Pages pelo workflow `docs.yml`, com a referência de cada comando, da configuração, da GitHub Action e de dados e privacidade.
 - GIF de demonstração no README, gravado com o VHS a partir de `.github/assets/demo.tape`, com dados inventados e sem rede.
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`, formulários de issue (bug e sugestão) e template de PR.
+- O log da GitHub Action começa com a versão do Apontiq que rodou e o caminho da fonte.
 
 ### Mudado
 
 - README só com o essencial: o que é, como funciona, instalação, começo rápido, comandos, configuração, dados e privacidade e roadmap. A referência completa foi para o site.
 - `package.json`: `description` nova, `homepage` no site de documentação e `author` com URL.
+- Os exemplos da GitHub Action no README e no site usam a tag da versão (`@v0.1.1`) em vez de `@main`. O site mostra como fixar pelo SHA do commit e como vai funcionar a tag `v1`.
+- A GitHub Action fixa pelo SHA completo as actions que usa por dentro (`actions/setup-node` e `actions/cache`).
 
 ### Corrigido
 
