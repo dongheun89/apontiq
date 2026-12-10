@@ -33,6 +33,7 @@ O Apontiq é uma CLI que lê o histórico de code review do seu repositório no 
   <img alt="Terminal com o Apontiq num PR de exemplo: o preflight prevê os temas do diff, o status lista os achados com um grave pendente, o reply registra a correção e o status --post mostra o commit status que seria publicado." src="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/demo.gif" width="100%">
 </p>
 <p align="center"><sub>Dados inventados (<code>acme/api</code>). A gravação sai de <a href="https://github.com/douglaskurotaki/apontiq/blob/main/.github/assets/demo.tape"><code>.github/assets/demo.tape</code></a>, com o <a href="https://github.com/charmbracelet/vhs">VHS</a>.</sub></p>
+<p align="center"><sub>Dados reais: no próprio repositório, 44 threads do CodeRabbit em 9 PRs, 93% corrigidas e 6,8% recusadas com motivo, nenhuma ignorada (<a href="https://apontiq.com/guia/como-funciona#no-proprio-apontiq">detalhes</a>).</sub></p>
 
 ## Por que
 

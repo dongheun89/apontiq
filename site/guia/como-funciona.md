@@ -65,3 +65,20 @@ Qualquer pessoa escreve num PR, então o texto dos comentários é tratado como 
 O resumo do `status`, o prompt do classificador, os exemplos do `preflight` e o brief do `resolve` usam a mesma limpeza: saem comentários HTML, selos de bot (`<picture>`, `<img>`) e blocos `<details>` (onde bots como o CodeRabbit guardam prompts para agentes, sugestões commitáveis e metadados), e os espaços são normalizados. Cada uso escolhe só o limite de tamanho. Só o brief do `resolve` mantém, de dentro de um `<details>` cujo resumo nomeia uma sugestão de código ("Committable suggestion", "Suggested fix"), o código dos blocos ` ```suggestion ` e ` ```diff `, sem o resto do bloco; prompts para agentes ("Prompt for AI Agents", "Prompt to fix issue", marcadores `ai-agent-prompt`) e metadados saem em todos os usos.
 
 No prompt do classificador (e no das Regras do time), o texto de cada comentário vem recuado em 4 espaços, abaixo da linha `C`/`R`: nenhuma linha de comentário começa na coluna zero, então um comentário com `### id: t2` não consegue abrir outra thread no pedido. O resumo pula a linha de selos e pega o primeiro título em negrito. Threads já classificadas antes dessa limpeza mantêm o tema do cache; `apontiq scan --reclassify` refaz a classificação dos PRs mergeados com o texto limpo.
+
+## No próprio Apontiq
+
+O repositório do Apontiq é revisado pelo CodeRabbit, e cada achado recebe uma resposta na thread com a decisão: o SHA da correção ou o motivo da recusa. O `scan` de 10/12/2026 leu 51 PRs mergeados, 9 deles com threads de review:
+
+| Revisor | Threads | Corrigido | Recusado | Resolvido sem registro | Alterado sem registro | Ignorado |
+|---|---|---|---|---|---|---|
+| Bot | 44 | 93% | 6,8% | 0% | 0% | 0% |
+
+| Tema | Threads | % |
+|---|---|---|
+| `comentario-desatualizado` | 27 | 61% |
+| `logica-incorreta` | 11 | 25% |
+| outros quatro temas | 6 | 14% |
+
+A maior parte do que o revisor aponta aqui é comentário ou documentação que deixou de bater com o código. É uma amostra pequena: poucos dias de histórico e um revisor só, que é um bot. O review previsto por caminho e o efeito das Regras do time ainda não têm volume para aparecer.
+
