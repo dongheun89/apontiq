@@ -38,7 +38,7 @@ O cache fica fora do repositório analisado, por repositório:
 
 | Arquivo | Conteúdo |
 |---|---|
-| `pull-requests.json` | PRs mergeados lidos pelo `scan`, com as threads e o texto dos comentários |
+| `pull-requests/` | PRs mergeados lidos pelo `scan`, um arquivo por PR (`<número>.json`) com as threads e o texto dos comentários, e o `progress.json`, de onde o próximo `scan` continua. Substitui o `pull-requests.json` único das versões anteriores |
 | `classifications.json` | Tema e veredito de cada thread, com o classificador, a versão da taxonomia e a impressão das respostas |
 | `rule-classifications.json` | Tema de cada Regra do time, pelo hash do texto |
 | `preflight-runs.json` | Cada execução do `preflight`: branch, head SHA, base, temas previstos e horário |

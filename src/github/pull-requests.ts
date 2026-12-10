@@ -23,7 +23,7 @@ const THREAD_FIELDS = `
  * `fetchPullRequest` reads the rest, the scan only counts the cut.
  */
 const PULL_REQUEST_FIELDS = `
-  number title url state createdAt mergedAt headRefName headRefOid baseRefName
+  number title url state createdAt updatedAt mergedAt headRefName headRefOid baseRefName
   author { login __typename }
   commits(last: 100) {
     pageInfo { hasPreviousPage startCursor }
@@ -35,9 +35,9 @@ const PULL_REQUEST_FIELDS = `
   }`;
 
 export const MERGED_PRS_QUERY = `
-query($owner: String!, $name: String!, $cursor: String, $pageSize: Int!) {
+query($owner: String!, $name: String!, $cursor: String, $pageSize: Int!, $orderField: IssueOrderField!) {
   repository(owner: $owner, name: $name) {
-    pullRequests(first: $pageSize, after: $cursor, states: MERGED, orderBy: {field: CREATED_AT, direction: DESC}) {
+    pullRequests(first: $pageSize, after: $cursor, states: MERGED, orderBy: {field: $orderField, direction: DESC}) {
       pageInfo { hasNextPage endCursor }
       nodes { ${PULL_REQUEST_FIELDS} }
     }
@@ -139,6 +139,7 @@ export interface PullRequestNode {
   url: string;
   state: PullRequestState;
   createdAt: string;
+  updatedAt: string;
   mergedAt: string | null;
   headRefName: string;
   headRefOid: string;
@@ -207,6 +208,7 @@ export function toPullRequest(node: PullRequestNode): PullRequest {
     author: node.author?.login ?? GHOST,
     state: node.state,
     createdAt: node.createdAt,
+    updatedAt: node.updatedAt,
     mergedAt: node.mergedAt,
     headRefName: node.headRefName,
     headSha: node.headRefOid.toLowerCase(),
@@ -232,49 +234,38 @@ function translateNotFound(error: unknown, repo: RepoRef, number?: number): unkn
   return error;
 }
 
-export interface FetchOptions {
-  since: Date;
-  maxPrs?: number;
-  pageSize?: number;
-  onPage?: (fetched: number, oldestCreatedAt: string) => void;
+/** Newest first by creation date (the history walk) or by last update (what changed since the last scan). */
+export type MergedOrder = "CREATED_AT" | "UPDATED_AT";
+
+export interface MergedPage {
+  /** In the order asked for, newest first. */
+  pullRequests: Array<{ pullRequest: PullRequest; updatedAt: string }>;
+  /** Cursor of the next page; null on the last one. */
+  next: string | null;
 }
 
-/** Merged PRs created since `since`, newest first. */
-export async function fetchMergedPullRequests(graphql: GraphQL, repo: RepoRef, options: FetchOptions): Promise<PullRequest[]> {
-  const sinceIso = options.since.toISOString();
-  const result: PullRequest[] = [];
-  let cursor: string | null = null;
-
-  while (true) {
-    const page: MergedPrsPage = await graphql<MergedPrsPage>(MERGED_PRS_QUERY, {
-      owner: repo.owner,
-      name: repo.name,
-      cursor,
-      pageSize: options.pageSize ?? 20,
-    }).catch((error: unknown) => {
-      throw translateNotFound(error, repo);
-    });
-    if (!page.repository) throw notFound(repo);
-
-    const { nodes, pageInfo } = page.repository.pullRequests;
-    let reachedWindowStart = false;
-    for (const node of nodes) {
-      if (node.createdAt < sinceIso) {
-        reachedWindowStart = true;
-        break;
-      }
-      // The scan keeps the first pages of each PR; `truncated` puts the cut in the report.
-      result.push(toPullRequest(node));
-      if (options.maxPrs !== undefined && result.length >= options.maxPrs) {
-        options.onPage?.(result.length, node.createdAt);
-        return result;
-      }
-    }
-    const oldest = nodes.at(-1)?.createdAt;
-    if (oldest) options.onPage?.(result.length, oldest);
-    if (reachedWindowStart || !pageInfo.hasNextPage) return result;
-    cursor = pageInfo.endCursor;
-  }
+/** One page of merged PRs, each with the first pages of its threads, comments and commits. */
+export async function fetchMergedPage(
+  graphql: GraphQL,
+  repo: RepoRef,
+  page: { order: MergedOrder; cursor: string | null; pageSize: number },
+): Promise<MergedPage> {
+  const data = await graphql<MergedPrsPage>(MERGED_PRS_QUERY, {
+    owner: repo.owner,
+    name: repo.name,
+    cursor: page.cursor,
+    pageSize: page.pageSize,
+    orderField: page.order,
+  }).catch((error: unknown) => {
+    throw translateNotFound(error, repo);
+  });
+  if (!data.repository) throw notFound(repo);
+  const { nodes, pageInfo } = data.repository.pullRequests;
+  return {
+    // The scan keeps the first pages of each PR; `truncated` puts the cut in the report.
+    pullRequests: nodes.map((node) => ({ pullRequest: toPullRequest(node), updatedAt: node.updatedAt })),
+    next: pageInfo.hasNextPage ? pageInfo.endCursor : null,
+  };
 }
 
 type PullRequestPage<T> = { repository: { pullRequest: T | null } | null };

@@ -56,6 +56,7 @@ export function prNode(number: number, createdAt: string, threads: PullRequestNo
     url: `https://github.com/acme/api/pull/${number}`,
     state: "MERGED",
     createdAt,
+    updatedAt: createdAt,
     mergedAt: createdAt,
     headRefName: `feature-${number}`,
     headRefOid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",

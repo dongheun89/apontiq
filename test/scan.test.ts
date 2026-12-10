@@ -8,9 +8,10 @@ import { createClaudeCodeClassifier } from "../src/classify/claude-code.ts";
 import { runScan } from "../src/commands/scan.ts";
 import type { Classification } from "../src/domain/types.ts";
 import { createGraphQL, resolveGitHubToken, type GraphQL } from "../src/github/graphql.ts";
-import { fetchMergedPullRequests, fetchPullRequest, type PullRequestNode } from "../src/github/pull-requests.ts";
+import { pullRequestsInWindow, syncMergedHistory } from "../src/github/merged-history.ts";
+import { fetchPullRequest, type PullRequestNode } from "../src/github/pull-requests.ts";
 import { prNode, threadNode } from "./fixtures.ts";
-import { createCache } from "../src/store/cache.ts";
+import { createCache, type PullRequestHistory } from "../src/store/cache.ts";
 import { renderMarkdown } from "../src/report/markdown.ts";
 
 /** Serves pages of PR nodes, newest first, and records the cursors asked for. */
@@ -32,14 +33,21 @@ function fakeGraphQL(pages: PullRequestNode[][]): GraphQL & { cursors: unknown[]
   return graphql;
 }
 
-describe("fetchMergedPullRequests", () => {
+/** Syncs an empty history, as a first scan does, and returns the PRs of the window. */
+async function firstSync(graphql: GraphQL, options: { since: Date; maxPrs?: number; onPage?: (order: string, read: number) => void }) {
+  const history: PullRequestHistory = { pullRequests: new Map(), progress: null };
+  await syncMergedHistory(graphql, { owner: "acme", name: "api" }, history, { ...options, save: async () => {} });
+  return pullRequestsInWindow(history, options.since, options.maxPrs);
+}
+
+describe("syncMergedHistory on a first scan", () => {
   it("pages until the window starts and normalizes nodes", async () => {
     const graphql = fakeGraphQL([
       [prNode(3, "2026-11-20T00:00:00Z", [threadNode("T1", [["coderabbitai", "N+1", "Bot"]]), { ...threadNode("T0", []) }])],
       [prNode(2, "2026-11-10T00:00:00Z"), prNode(1, "2026-01-01T00:00:00Z")],
       [prNode(0, "2025-12-01T00:00:00Z")],
     ]);
-    const prs = await fetchMergedPullRequests(graphql, { owner: "acme", name: "api" }, { since: new Date("2026-06-01T00:00:00Z") });
+    const prs = await firstSync(graphql, { since: new Date("2026-06-01T00:00:00Z") });
     assert.deepEqual(prs.map((pr) => pr.number), [3, 2]);
     assert.deepEqual(graphql.cursors, [null, "1"]);
     assert.equal(prs[0]!.threads.length, 1, "threads without comments are dropped");
@@ -49,21 +57,20 @@ describe("fetchMergedPullRequests", () => {
 
   it("honors maxPrs", async () => {
     const graphql = fakeGraphQL([[prNode(3, "2026-11-20T00:00:00Z"), prNode(2, "2026-11-10T00:00:00Z")]]);
-    const prs = await fetchMergedPullRequests(graphql, { owner: "acme", name: "api" }, { since: new Date("2026-01-01"), maxPrs: 1 });
+    const prs = await firstSync(graphql, { since: new Date("2026-01-01"), maxPrs: 1 });
     assert.deepEqual(prs.map((pr) => pr.number), [3]);
   });
-});
 
-describe("fetchMergedPullRequests progress", () => {
-  it("counts every PR read, including the page that hits maxPrs", async () => {
+  it("counts every PR read and stops at the page that reaches maxPrs", async () => {
     const graphql = fakeGraphQL([
-      [prNode(4, "2026-11-20T00:00:00Z"), prNode(3, "2026-11-19T00:00:00Z")],
+      [prNode(6, "2026-11-21T00:00:00Z"), prNode(5, "2026-11-20T00:00:00Z")],
+      [prNode(4, "2026-11-19T00:00:00Z"), prNode(3, "2026-11-18T00:00:00Z")],
       [prNode(2, "2026-11-10T00:00:00Z"), prNode(1, "2026-11-09T00:00:00Z")],
     ]);
     const seen: number[] = [];
-    const options = { since: new Date("2026-01-01"), maxPrs: 3, onPage: (fetched: number) => void seen.push(fetched) };
-    await fetchMergedPullRequests(graphql, { owner: "acme", name: "api" }, options);
-    assert.deepEqual(seen, [2, 3]);
+    const prs = await firstSync(graphql, { since: new Date("2026-01-01"), maxPrs: 3, onPage: (_order, read) => void seen.push(read) });
+    assert.deepEqual(seen, [2, 4]);
+    assert.deepEqual(prs.map((pr) => pr.number), [6, 5, 4]);
   });
 });
 
@@ -182,9 +189,9 @@ describe("runScan", () => {
       assert.equal(report.truncatedPullRequests, 2);
       assert.match(renderMarkdown(report), /2 PRs tinham mais threads, comentários ou commits do que o scan lê/);
 
-      const single = await runScan(options, { graphql: fakeGraphQL([[manyThreads]]), classifier: null, cache: createCache(dir), log: () => {} });
+      const single = await runScan(options, { graphql: fakeGraphQL([[manyThreads]]), classifier: null, cache: createCache(join(dir, "single")), log: () => {} });
       assert.match(renderMarkdown(single), /1 PR tinha mais threads, comentários ou commits do que o scan lê/);
-      const none = await runScan(options, { graphql: fakeGraphQL([[whole]]), classifier: null, cache: createCache(dir), log: () => {} });
+      const none = await runScan(options, { graphql: fakeGraphQL([[whole]]), classifier: null, cache: createCache(join(dir, "none")), log: () => {} });
       assert.doesNotMatch(renderMarkdown(none), /do que o scan lê/);
     } finally {
       await rm(dir, { recursive: true, force: true });

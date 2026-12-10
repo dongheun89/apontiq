@@ -51,6 +51,8 @@ export interface PullRequest {
   author: string;
   state: PullRequestState;
   createdAt: string;
+  /** GitHub's last update of the PR when it was read. Absent in caches written before it existed. */
+  updatedAt?: string;
   /** null while the PR is open or was closed without merge. */
   mergedAt: string | null;
   headRefName: string;

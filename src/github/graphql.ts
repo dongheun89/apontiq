@@ -14,6 +14,63 @@ export class GitHubError extends Error {
   }
 }
 
+/** Hour and minute in the machine's time zone, without the day: GitHub's limit window is one hour. */
+export function formatResetTime(resetAt: Date | undefined): string {
+  if (!resetAt) return "O limite costuma voltar em até uma hora.";
+  return `O limite volta às ${resetAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`;
+}
+
+/** GitHub refused the request for the rate limit, primary (no requests left) or secondary (retry-after). */
+export class GitHubRateLimitError extends GitHubError {
+  override name = "GitHubRateLimitError";
+  /** When GitHub lifts the limit; undefined when the response did not say. */
+  resetAt?: Date;
+
+  constructor(resetAt: Date | undefined, status?: number) {
+    super(`O GitHub recusou a consulta por limite da API. ${formatResetTime(resetAt)} Rode o comando de novo depois disso.`, status);
+    this.resetAt = resetAt;
+  }
+}
+
+/** `retry-after`: seconds from now. */
+function retryAfterAt(headers: Headers): Date | undefined {
+  const retryAfter = Number(headers.get("retry-after"));
+  return retryAfter > 0 ? new Date(Date.now() + retryAfter * 1000) : undefined;
+}
+
+/** `x-ratelimit-reset` (epoch seconds, the primary window's), else `retry-after`. */
+function resetAtOf(headers: Headers): Date | undefined {
+  const reset = Number(headers.get("x-ratelimit-reset"));
+  if (reset > 0) return new Date(reset * 1000);
+  return retryAfterAt(headers);
+}
+
+/** The primary limit: GitHub answers 403 or 429 with no requests left in the window. */
+export function primaryRateLimit(response: Response): GitHubRateLimitError | undefined {
+  const refused = response.status === 403 || response.status === 429;
+  if (!refused || response.headers.get("x-ratelimit-remaining") !== "0") return undefined;
+  return new GitHubRateLimitError(resetAtOf(response.headers), response.status);
+}
+
+/** The secondary limit: 403 or 429 with `retry-after`. */
+export function secondaryRateLimit(response: Response): GitHubRateLimitError | undefined {
+  const refused = response.status === 403 || response.status === 429;
+  const resetAt = retryAfterAt(response.headers);
+  if (!refused || !resetAt) return undefined;
+  return new GitHubRateLimitError(resetAt, response.status);
+}
+
+/**
+ * The secondary limit GitHub sends with no `retry-after` and requests left in the window:
+ * only its message tells it from a 403 for permissions. `x-ratelimit-reset` is the primary
+ * window's, not this limit's, so the reset time stays unknown.
+ */
+export function secondaryRateLimitByMessage(response: Response, body: string): GitHubRateLimitError | undefined {
+  const refused = response.status === 403 || response.status === 429;
+  if (!refused || !/secondary rate limit/i.test(body)) return undefined;
+  return new GitHubRateLimitError(undefined, response.status);
+}
+
 const execFileAsync = promisify(execFile);
 
 /** GH_TOKEN or GITHUB_TOKEN, else the token of the `gh` CLI login. */
@@ -68,16 +125,23 @@ export function createGraphQL(
         continue;
       }
 
-      const retryAfter = Number(response.headers.get("retry-after"));
-      if (RETRYABLE_STATUS.has(response.status) || (response.status === 403 && retryAfter > 0)) {
-        lastError = new GitHubError(`GitHub respondeu ${response.status}`);
+      const primary = primaryRateLimit(response);
+      if (primary) throw primary;
+      const secondary = secondaryRateLimit(response);
+      if (RETRYABLE_STATUS.has(response.status) || secondary) {
+        lastError = secondary ?? new GitHubError(`GitHub respondeu ${response.status}`);
+        const retryAfter = Number(response.headers.get("retry-after"));
         await sleep(retryAfter > 0 ? retryAfter * 1000 : attempt * 2000);
         continue;
       }
       if (response.status === 401) throw new GitHubError("Token do GitHub inválido ou expirado (401).");
-      if (!response.ok) throw new GitHubError(`GitHub respondeu ${response.status}: ${await response.text()}`);
+      if (!response.ok) {
+        const body = await response.text();
+        throw secondaryRateLimitByMessage(response, body) ?? new GitHubError(`GitHub respondeu ${response.status}: ${body}`);
+      }
 
       const payload = (await response.json()) as GraphQLResponse<T>;
+      if (payload.errors?.some((error) => error.type === "RATE_LIMITED")) throw new GitHubRateLimitError(resetAtOf(response.headers));
       if (payload.errors?.length) {
         throw new GitHubError(payload.errors.map((error) => error.message).join("; "));
       }

@@ -1,4 +1,4 @@
-import { GitHubError } from "./graphql.ts";
+import { GitHubError, primaryRateLimit, secondaryRateLimit, secondaryRateLimitByMessage } from "./graphql.ts";
 
 /** One REST call; resolves with the parsed JSON body. Only what the CLI needs, GraphQL has no equivalent. */
 export type Rest = <T>(method: "GET" | "POST", path: string, body?: unknown) => Promise<T>;
@@ -39,8 +39,13 @@ export function createRest(
         await sleep(attempt * 2000);
         continue;
       }
+      const limited = primaryRateLimit(response) ?? secondaryRateLimit(response);
+      if (limited) throw limited;
       if (response.status === 401) throw new GitHubError("Token do GitHub inválido ou expirado (401).");
-      if (!response.ok) throw new GitHubError(`GitHub respondeu ${response.status}: ${await response.text()}`, response.status);
+      if (!response.ok) {
+        const text = await response.text();
+        throw secondaryRateLimitByMessage(response, text) ?? new GitHubError(`GitHub respondeu ${response.status}: ${text}`, response.status);
+      }
       return (await response.json()) as T;
     }
     throw lastError ?? new GitHubError("Falha ao consultar o GitHub.");

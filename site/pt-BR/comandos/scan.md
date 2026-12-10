@@ -9,6 +9,7 @@ apontiq scan --since 90d --out diagnostico.md
 apontiq scan --repo dono/nome --max-prs 100 --model haiku
 apontiq scan --classifier codex       # classifica pelo Codex em vez do Claude
 apontiq scan --no-classify            # só o fechamento, sem chamar o classificador
+apontiq scan --refresh                # ignora os PRs do cache e lê a janela de novo
 ```
 
 ```
@@ -40,7 +41,8 @@ Depois do fechamento vêm os achados graves ignorados, o Placar dos revisores, o
 |---|---|---|
 | `--repo <dono/nome>` | remote `origin` | Repositório analisado |
 | `--since <janela>` | `6m` | `90d`, `6w`, `6m`, `1y` ou `AAAA-MM-DD` |
-| `--max-prs <n>` | todos | Limita os PRs lidos, dos mais novos para os mais antigos |
+| `--max-prs <n>` | todos | Usa só os n PRs mais novos da janela |
+| `--refresh` | — | Ignora os PRs do cache e lê a janela de novo no GitHub (veja [Cache e retomada](#cache-e-retomada)) |
 | `--classifier <nome>` | `claude` | `claude` (`claude -p`) ou `codex` (`codex exec`) |
 | `--model <modelo>` | `sonnet` no claude; o do próprio codex no codex | Modelo do classificador (`haiku`, `sonnet`, `opus`… no Claude) |
 | `--batch-size <n>` | `30` | Threads por chamada ao classificador |
@@ -63,6 +65,40 @@ apontiq: O classificador não conseguiu entrar: claude -p sem login válido (Not
 ```
 
 No Codex, o próximo passo é `codex login`. O comando sai com código 1. O que os lotes anteriores já classificaram fica no cache. Qualquer outro erro de lote segue como sempre: um lote posterior que falha é pulado, o log diz qual, e a próxima execução tenta de novo.
+
+## Cache e retomada
+
+O `scan` grava no [cache local](/pt-BR/guia/privacidade#o-que-fica-em-cache-local) os PRs mergeados que lê, a cada página de 20, então nunca perde o que já leu.
+
+- **Execuções seguintes.** Um `scan` novo parte do cache e pede ao GitHub só o que falta: os PRs mergeados ou atualizados depois do scan anterior, pela data de atualização, então um PR aberto antes do último scan e mergeado depois também entra; e, quando a janela vai mais para trás que o cache, os PRs mais antigos.
+- **Limite da API.** Quando o GitHub recusa uma consulta por limite de taxa, o `scan` para com código de saída 1, diz quantos PRs já estão no cache e a que horas o limite volta (no horário local), e rodar o mesmo comando de novo continua de onde parou. Ele não espera o limite sozinho.
+- **O que o cache não vê.** Cada PR fica como foi lido. Uma resposta tardia ou uma thread resolvida depois do merge só entra se o GitHub mudar a data de atualização do PR. O `--refresh` ignora os PRs do cache e lê a janela inteira de novo; as classificações continuam no cache.
+
+```bash
+apontiq scan --repo dono/nome --since 60d --no-classify
+```
+
+Aqui o limite da API para o scan depois de 340 PRs:
+
+```
+Buscando PRs mergeados de dono/nome criados desde 2026-10-11…
+  20 PRs lidos (mais antigo: 2026-12-04)
+  …
+  340 PRs lidos (mais antigo: 2026-11-02)
+apontiq: O GitHub recusou a consulta por limite da API. 340 PRs de dono/nome já estão no cache. O limite volta às 15:42. Depois disso, rode o mesmo comando de novo: o scan continua de onde parou.
+```
+
+O mesmo comando, depois das 15:42:
+
+```
+Buscando PRs mergeados de dono/nome criados desde 2026-10-11…
+  340 PRs da janela já estão no cache; o scan busca só o que mudou ou faltou.
+  3 PRs lidos (mergeados ou atualizados desde o último scan)
+  23 PRs lidos (mais antigo: 2026-10-30)
+  …
+```
+
+Se um `scan --refresh` parar no limite, a mensagem diz como retomar. Depois de salvar uma página da nova leitura, rode de novo sem o `--refresh`: com ele, o scan recomeçaria do PR mais novo. Se parou antes de salvar qualquer página, rode de novo com o `--refresh`: sem ele, o scan retomaria do cache antigo e pularia a releitura.
 
 ## O que o relatório mostra
 
