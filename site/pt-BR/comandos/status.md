@@ -115,7 +115,7 @@ Status publicado em a1b2c3d: apontiq/fechamento · failure · 1 thread sem tema 
 - Só PR aberto: num PR mergeado ou fechado não há o que proteger, e o comando recusa com uma mensagem.
 - `--dry-run` mostra o estado e a descrição sem chamar a API.
 - Um novo push muda o head do PR, e o status anterior fica para trás. Rode o comando de novo depois de cada push ou de cada decisão.
-- O PR é lido inteiro (todas as threads, todos os comentários de cada thread e todos os commits), então um "Corrigido em `<sha>`" num comentário tardio ou o SHA de um commit antigo contam.
+- O PR é lido inteiro (todas as threads, todos os comentários de cada thread e todos os commits), então um "Corrigido em `<sha>`" ou "Fixed in `<sha>`" num comentário tardio ou o SHA de um commit antigo contam.
 - Sem tema (`--no-classify` e cache vazio), o grave por tema não é detectado (o grave por severidade do bot continua valendo) e o status pode sair `success`. O comando avisa quando isso acontece.
 
 ### Aviso ou bloqueio

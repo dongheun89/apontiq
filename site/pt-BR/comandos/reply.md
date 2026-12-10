@@ -17,6 +17,19 @@ Corrigido em 3f9c2ab.
 
 No sucesso, sem `--dry-run`, imprime o link da resposta.
 
+## Idioma da resposta
+
+A resposta sai no [idioma](/pt-BR/comandos/#idioma) da CLI, como os avisos e os erros próprios do comando: `Corrigido em <sha>.` e `Não vou aplicar: <motivo>` em pt-BR, `Fixed in <sha>.` e `Won't apply: <reason>` em inglês. O `--message` vem depois dessa frase, do jeito que você escreveu.
+
+```
+$ APONTIQ_LANG=en apontiq reply a-94181a2 --sha 3f9c2ab --dry-run
+Fetching PR #1 of owner/name…
+[dry-run] Would reply to finding a-94181a2 (app/graphql/mutations/export_invoices.rb) on PR #1:
+Fixed in 3f9c2ab.
+```
+
+O `status` reconhece as duas formas, então respostas nos dois idiomas convivem na mesma thread, num time em que cada pessoa roda a CLI no seu idioma. O SHA fecha o achado qualquer que seja a frase em volta dele ([ADR-0011](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0011-idioma-da-cli.md)), e a recusa sem SHA, nas duas línguas, segue pelo veredito do classificador. O SHA vem primeiro: um motivo que cita um commit do PR, escrito pelo autor do PR ou do commit, fecha o achado como corrigido mesmo num `--refuse` ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)).
+
 ## Opções
 
 | Opção | Padrão | O que faz |

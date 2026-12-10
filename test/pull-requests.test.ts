@@ -115,7 +115,7 @@ describe("status and reply over a paged PR", () => {
 
   it("reply accepts the SHA of a commit on the 2nd page", async () => {
     const result = await runReply(
-      { repo: REPO, number: 7, id: findingShortId("T_LAST"), decision: { kind: "fixed", sha: OLD_SHA.slice(0, 7) }, dryRun: true },
+      { repo: REPO, number: 7, id: findingShortId("T_LAST"), decision: { kind: "fixed", sha: OLD_SHA.slice(0, 7) }, dryRun: true, language: "pt-BR" },
       { graphql: pagedGraphQL(), log: () => {} },
     );
     assert.equal(result.body, `Corrigido em ${OLD_SHA.slice(0, 7)}.`);

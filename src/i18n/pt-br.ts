@@ -358,9 +358,11 @@ Não resolve threads. Um PR mergeado não tem o que resolver.
       help: `apontiq reply: registra a decisão sobre um achado na thread do PR
 
 Responde na thread, com a sua conta, de um jeito que o status reconhece:
-com --sha o achado vira corrigido, com --refuse vira recusado. Nunca
-resolve a thread. O SHA só fecha o achado quando a sua conta é a autora
-do PR ou do commit citado; se não for, o comando avisa antes de responder.
+com --sha ("Corrigido em <sha>.") o achado vira corrigido, com --refuse
+("Não vou aplicar: <motivo>") vira recusado. A resposta sai no idioma da
+CLI, e o status a reconhece em pt-BR e em inglês. Nunca resolve a thread.
+O SHA só fecha o achado quando a sua conta é a autora do PR ou do commit
+citado; se não for, o comando avisa antes de responder.
 
   apontiq reply <id> --sha <sha>
   apontiq reply <id> --refuse "<motivo>"
@@ -376,6 +378,29 @@ do PR ou do commit citado; se não for, o comando avisa antes de responder.
                        (sem --force, o comando avisa e para)
   --dry-run            mostra a resposta, o alvo e o aviso, sem publicar
 `,
+      fixedBody: (sha) => `Corrigido em ${sha}.`,
+      refusedBody: (reason) => `Não vou aplicar: ${reason}`,
+      fetching: (number, repo) => `Buscando o PR #${number} de ${repo}…`,
+      missingId: "Passe o id do achado.",
+      seeIds: "Veja os ids com `apontiq status`.",
+      unknownId: (id, number) => `Nenhum achado "${id}" no PR #${number}.`,
+      ambiguousId: (id, number, matches) => `O id "${id}" é ambíguo no PR #${number}: ${matches}. Use o id completo da thread.`,
+      commitNotInPr: (sha, number) => `O commit ${sha} não está no PR #${number}. Se ainda não foi enviado, rode \`git push\` e tente de novo.`,
+      shaOrRefuse: "Passe exatamente um entre --sha <sha> e --refuse <motivo>.",
+      refuseNeedsReason: "--refuse precisa de um motivo.",
+      missingPr: "Passe --pr <número>.",
+      shaDoesNotClose: (sha) =>
+        `A resposta sai pela conta ${sha.login}, que não fecha o achado pelo SHA: só o autor do PR (${sha.prAuthor}) ` +
+        `e o autor do commit ${sha.commit} (${sha.commitAuthor ?? "sem conta do GitHub ligada ao e-mail do commit"}) fecham. ` +
+        "O estado vai depender do classificador ler a resposta como aceite. " +
+        (sha.closers.length > 0 ? `Para fechar pelo SHA, peça para ${sha.closers.join(" ou ")} responder.` : "Neste PR, nenhuma conta fecha o achado por esse SHA."),
+      alreadyFixed: "Esta thread já está corrigida.",
+      alreadyRefused: "Esta thread já está recusada.",
+      wouldNotPost: "Sem --force, o reply não seria publicado.",
+      useForce: "Para responder mesmo assim, use --force.",
+      replyingAnyway: "Respondendo mesmo assim (--force).",
+      dryRun: (findingId, path, number) => `[dry-run] Responderia ao achado ${findingId} (${path}) do PR #${number}:`,
+      noComment: "O GitHub não devolveu o comentário criado.",
     },
     init: {
       summary: "prepara o repositório: .apontiq.json, skill do Claude Code e bloco no AGENTS.md",

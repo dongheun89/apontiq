@@ -384,7 +384,9 @@ PR has nothing to resolve.
       help: `apontiq reply: records the decision on a finding in the PR's thread
 
 Replies on the thread, from your account, in a way status recognizes: with
---sha the finding becomes fixed, with --refuse it becomes refused. It never
+--sha ("Fixed in <sha>.") the finding becomes fixed, with --refuse ("Won't
+apply: <reason>") it becomes refused. The reply is written in the CLI's
+language, and status recognizes it in English and in pt-BR. It never
 resolves the thread. The SHA only closes the finding when your account is
 the author of the PR or of the cited commit; if it is not, the command
 warns you before replying.
@@ -403,6 +405,31 @@ warns you before replying.
                        (without --force, the command warns and stops)
   --dry-run            shows the reply, the target and the warning, without posting
 `,
+      fixedBody: (sha: string) => `Fixed in ${sha}.`,
+      refusedBody: (reason: string) => `Won't apply: ${reason}`,
+      fetching: (number: number, repo: string) => `Fetching PR #${number} of ${repo}…`,
+      missingId: "Pass the finding id.",
+      seeIds: "See the ids with `apontiq status`.",
+      unknownId: (id: string, number: number) => `No finding "${id}" on PR #${number}.`,
+      ambiguousId: (id: string, number: number, matches: string) =>
+        `The id "${id}" is ambiguous on PR #${number}: ${matches}. Use the full thread id.`,
+      commitNotInPr: (sha: string, number: number) =>
+        `Commit ${sha} is not in PR #${number}. If you have not pushed it yet, run \`git push\` and try again.`,
+      shaOrRefuse: "Pass exactly one of --sha <sha> and --refuse <reason>.",
+      refuseNeedsReason: "--refuse needs a reason.",
+      missingPr: "Pass --pr <number>.",
+      shaDoesNotClose: (sha: { login: string; prAuthor: string; commit: string; commitAuthor: string | null; closers: string[] }) =>
+        `The reply goes out as ${sha.login}, which does not close the finding by SHA: only the PR author (${sha.prAuthor}) ` +
+        `and the author of commit ${sha.commit} (${sha.commitAuthor ?? "no GitHub account linked to the commit's email"}) do. ` +
+        "The state will depend on the classifier reading the reply as accepting the finding. " +
+        (sha.closers.length > 0 ? `To close it by SHA, ask ${sha.closers.join(" or ")} to reply.` : "On this PR, no account closes the finding by this SHA."),
+      alreadyFixed: "This thread is already fixed.",
+      alreadyRefused: "This thread is already refused.",
+      wouldNotPost: "Without --force, the reply would not be posted.",
+      useForce: "To reply anyway, use --force.",
+      replyingAnyway: "Replying anyway (--force).",
+      dryRun: (findingId: string, path: string, number: number) => `[dry-run] Would reply to finding ${findingId} (${path}) on PR #${number}:`,
+      noComment: "GitHub did not return the created comment.",
     },
     init: {
       summary: "prepares the repository: .apontiq.json, Claude Code skill and a block in AGENTS.md",

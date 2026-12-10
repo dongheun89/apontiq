@@ -15,13 +15,14 @@ export async function fetchViewerLogin(graphql: GraphQL): Promise<string> {
   return data.viewer.login;
 }
 
-/** Posts a reply on a review thread, as the authenticated account. Never resolves the thread. */
-export async function replyToThread(graphql: GraphQL, threadId: string, body: string): Promise<string> {
+/**
+ * Posts a reply on a review thread, as the authenticated account, and returns
+ * the new comment's URL; null when GitHub returns no comment. Never resolves the thread.
+ */
+export async function replyToThread(graphql: GraphQL, threadId: string, body: string): Promise<string | null> {
   const data = await graphql<{ addPullRequestReviewThreadReply: { comment: { url: string } | null } | null }>(REPLY_MUTATION, {
     threadId,
     body,
   });
-  const url = data.addPullRequestReviewThreadReply?.comment?.url;
-  if (!url) throw new Error("O GitHub não devolveu o comentário criado.");
-  return url;
+  return data.addPullRequestReviewThreadReply?.comment?.url || null;
 }

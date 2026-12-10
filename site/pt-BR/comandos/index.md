@@ -58,6 +58,7 @@ Por enquanto, seguem o idioma:
 - o progresso e os erros do classificador;
 - as linhas de progresso e o relatório do `scan`;
 - o [`init`](/pt-BR/comandos/init#idioma), que escreve no idioma a saída, a skill e o bloco do AGENTS.md;
-- os briefs do `preflight` e do `resolve`, com os erros deles e as mensagens e os próximos passos do `--run`.
+- os briefs do `preflight` e do `resolve`, com os erros deles e as mensagens e os próximos passos do `--run`;
+- o [`reply`](/pt-BR/comandos/reply#idioma-da-resposta): a resposta que ele publica no GitHub, os avisos e os erros dele.
 
 As linhas de progresso que o `resolve` divide com o `status` e o resto da saída continuam em pt-BR. Os identificadores são os mesmos nos dois idiomas: os estados e os slugs de tema no `--json`, o commit status `apontiq/fechamento` e as chaves e valores do `.apontiq.json`.

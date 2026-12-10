@@ -3,19 +3,32 @@
 Replies on a finding's thread from your account, in the format that `status` recognizes ([ADR-0005](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0005-fechamento-mecanico-primeiro.md)). It never resolves the thread.
 
 ```bash
-apontiq reply a-94181a2 --sha 3f9c2ab                 # "Corrigido em 3f9c2ab."
-apontiq reply a-94181a2 --refuse "fora do escopo"     # "Não vou aplicar: fora do escopo"
+apontiq reply a-94181a2 --sha 3f9c2ab                 # "Fixed in 3f9c2ab."
+apontiq reply a-94181a2 --refuse "out of scope"       # "Won't apply: out of scope"
 apontiq reply a-94181a2 --sha 3f9c2ab --dry-run       # shows the reply without posting it
 ```
 
 ```
 $ apontiq reply a-94181a2 --sha 3f9c2ab --dry-run
+Fetching PR #1 of owner/name…
+[dry-run] Would reply to finding a-94181a2 (app/graphql/mutations/export_invoices.rb) on PR #1:
+Fixed in 3f9c2ab.
+```
+
+On success, without `--dry-run`, it prints the link to the reply.
+
+## Language of the reply
+
+The reply is written in the CLI's [language](/commands/#language), like the command's own warnings and errors: `Fixed in <sha>.` and `Won't apply: <reason>` in English, `Corrigido em <sha>.` and `Não vou aplicar: <motivo>` in pt-BR. `--message` goes after that sentence as you wrote it.
+
+```
+$ APONTIQ_LANG=pt-BR apontiq reply a-94181a2 --sha 3f9c2ab --dry-run
 Buscando o PR #1 de dono/nome…
 [dry-run] Responderia ao achado a-94181a2 (app/graphql/mutations/export_invoices.rb) do PR #1:
 Corrigido em 3f9c2ab.
 ```
 
-On success, without `--dry-run`, it prints the link to the reply.
+`status` recognizes both forms, so replies in both languages can share a thread, on a team where each person runs the CLI in their own language. The SHA closes the finding whatever sentence surrounds it ([ADR-0011](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0011-idioma-da-cli.md)), and a refusal without a SHA, in either language, goes through the classifier's verdict. The SHA comes first: a reason that cites a commit of the PR, written by the PR author or the commit's author, closes the finding as fixed even in a `--refuse` ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)).
 
 ## Options
 
@@ -37,7 +50,7 @@ On success, without `--dry-run`, it prints the link to the reply.
 `reply` posts from the token's account (`gh` or `GH_TOKEN`), usually yours, which is the author of the PR or of the commit. When it is neither (you replying on a teammate's PR about one of their commits, or a bot token), the SHA does not close the finding ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)). The command warns you before it replies, in `--dry-run` too, and replies anyway:
 
 ```
-A resposta sai pela conta zeca, que não fecha o achado pelo SHA: só o autor do PR (ana) e o autor do commit 3f9c2ab (carla) fecham. O estado vai depender do classificador ler a resposta como aceite. Para fechar pelo SHA, peça para ana ou carla responder.
+The reply goes out as zeca, which does not close the finding by SHA: only the PR author (ana) and the author of commit 3f9c2ab (carla) do. The state will depend on the classifier reading the reply as accepting the finding. To close it by SHA, ask ana or carla to reply.
 ```
 
 ## Thread that does not need a reply
@@ -45,7 +58,7 @@ A resposta sai pela conta zeca, que não fecha o achado pelo SHA: só o autor do
 Before posting, `reply` computes the thread's state the way `status` would, and stops with a warning when the thread already has a recorded decision (fixed or refused):
 
 ```
-Esta thread já está corrigida. Para responder mesmo assim, use --force.
+This thread is already fixed. To reply anyway, use --force.
 ```
 
 A thread resolved without a record or changed without a record goes through without a warning: the reply is the missing record. This is the common case, because pushing the fix changes the commented line and makes the thread outdated before `reply --sha`.
