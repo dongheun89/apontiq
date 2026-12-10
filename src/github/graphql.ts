@@ -78,15 +78,28 @@ export function secondaryRateLimit(response: Response): GitHubRateLimitError | u
   return new GitHubRateLimitError(resetAt, response.status);
 }
 
+/** GitHub's wording for a rate limit, with or without the headers that say so (#173). */
+const RATE_LIMIT_MESSAGE = /secondary rate limit|rate limit (?:already )?exceeded/i;
+
 /**
- * The secondary limit GitHub sends with no `retry-after` and requests left in the window:
- * only its message tells it from a 403 for permissions. `x-ratelimit-reset` is the primary
- * window's, not this limit's, so the reset time stays unknown.
+ * The limit GitHub sends with no `retry-after` and requests left in the window: only its
+ * message tells it from a 403 for permissions. `x-ratelimit-reset` is the primary window's,
+ * not this limit's, so the reset time stays unknown.
  */
 export function secondaryRateLimitByMessage(response: Response, body: string): GitHubRateLimitError | undefined {
   const refused = response.status === 403 || response.status === 429;
-  if (!refused || !/secondary rate limit/i.test(body)) return undefined;
+  if (!refused || !RATE_LIMIT_MESSAGE.test(body)) return undefined;
   return new GitHubRateLimitError(undefined, response.status);
+}
+
+/**
+ * A GraphQL answer whose errors say the rate limit was hit: `RATE_LIMITED`, or only the
+ * message. The reset header counts only when it is the primary window that ran out.
+ */
+function graphqlRateLimit(errors: readonly GraphQLErrorItem[] | undefined, headers: Headers): GitHubRateLimitError | undefined {
+  if (!errors?.some((error) => error.type === "RATE_LIMITED" || RATE_LIMIT_MESSAGE.test(error.message))) return undefined;
+  const primaryExhausted = errors.some((error) => error.type === "RATE_LIMITED") || headers.get("x-ratelimit-remaining") === "0";
+  return new GitHubRateLimitError(primaryExhausted ? resetAtOf(headers) : undefined);
 }
 
 const execFileAsync = promisify(execFile);
@@ -159,7 +172,8 @@ export function createGraphQL(
       }
 
       const payload = (await response.json()) as GraphQLResponse<T>;
-      if (payload.errors?.some((error) => error.type === "RATE_LIMITED")) throw new GitHubRateLimitError(resetAtOf(response.headers));
+      const limited = graphqlRateLimit(payload.errors, response.headers);
+      if (limited) throw limited;
       const { tolerate } = queryOptions;
       const tolerated = payload.data && tolerate && payload.errors?.every(tolerate);
       if (payload.errors?.length && !tolerated) {

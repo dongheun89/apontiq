@@ -87,6 +87,28 @@ describe("GitHub rate limit", () => {
     assert.ok(resetAt >= before + 120_000 && resetAt <= after + 120_000, `resetAt ${error.resetAt?.toISOString()} is not 120s from now`);
   });
 
+  it("recognizes a GraphQL error that only says the rate limit was exceeded, with requests left", async () => {
+    const github = serving(Response.json({ errors: [{ message: "API rate limit already exceeded for user ID 1." }] }, { headers: WINDOW_LEFT }));
+    const error = await rejection(createGraphQL("tok", github)("query{}", {}));
+    assert.equal(error.name, "GitHubRateLimitError");
+    assert.equal(error.resetAt, undefined, "with requests left, x-ratelimit-reset is not this limit's");
+    assert.equal(github.calls(), 1);
+  });
+
+  it("takes the reset time when that GraphQL error comes with no requests left", async () => {
+    const github = serving(Response.json({ errors: [{ message: "API rate limit exceeded for user ID 1." }] }, { headers: LIMIT_HEADERS }));
+    const error = await rejection(createGraphQL("tok", github)("query{}", {}));
+    assert.equal(error.name, "GitHubRateLimitError");
+    assert.equal(error.resetAt?.getTime(), RESET_EPOCH * 1000);
+  });
+
+  it("recognizes a REST 403 that says the rate limit was exceeded, with requests left", async () => {
+    const body = JSON.stringify({ message: "API rate limit already exceeded for user ID 1." });
+    const error = await rejection(createRest("tok", serving(new Response(body, { status: 403, headers: WINDOW_LEFT })))("GET", "/x"));
+    assert.equal(error.name, "GitHubRateLimitError");
+    assert.equal(error.status, 403);
+  });
+
   it("leaves a GraphQL 403 that is not a rate limit as it was", async () => {
     const error = await rejection(createGraphQL("tok", serving(new Response("Resource not accessible by integration", { status: 403, headers: WINDOW_LEFT })))("query{}", {}));
     assert.equal(error.name, "GitHubError");
