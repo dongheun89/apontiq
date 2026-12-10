@@ -16,7 +16,7 @@ As convenções de branch, commit, PR e docs estão no `AGENTS.md`. Esta skill p
    - Pronto quando todo critério testável tiver um teste que falhou sem a mudança.
 4. **Implementar** até os testes ficarem verdes, dentro dos invariantes do `AGENTS.md`.
 5. **Docs.**
-   - A página do comando nas duas línguas (`site/commands/` e `site/pt-BR/comandos/`), com exemplo de comando e de saída. O README só quando muda o essencial.
+   - A página do comando nas duas línguas (`site/commands/` e `site/pt-BR/comandos/`), com exemplo de comando e de saída. Os dois READMEs (`README.md` e `README.pt-BR.md`) só quando muda o essencial.
    - `cd site && npm run build`, que falha com link quebrado entre páginas.
    - Uma linha em `## [Não lançado]` do CHANGELOG, se o usuário vê a mudança.
    - ADR, se a decisão é difícil de reverter.

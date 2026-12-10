@@ -33,7 +33,7 @@ npm test                 # node:test em test/**/*.test.ts
 npm run typecheck        # tsc --noEmit em src/ e test/
 npm run build            # gera dist/
 npm run smoke            # empacota, instala o tarball num projeto temporário e roda o apontiq instalado
-npm pack --dry-run       # lista o que vai para o npm: só o build, o package.json, o README e a licença
+npm pack --dry-run       # lista o que vai para o npm: só o build, o package.json, os dois READMEs e a licença
 ```
 
 Um arquivo só: `node --disable-warning=ExperimentalWarning --test test/closure.test.ts`.
@@ -71,7 +71,7 @@ site/                      documentação (VitePress), publicada no GitHub Pages
 
 ## Documentação
 
-Mudança de comportamento atualiza o README (se tocar no essencial) e a página do comando em `site/`, nas duas línguas: o inglês na raiz e o pt-BR em `site/pt-BR/`. O site é publicado em <https://apontiq.com/> a cada merge na `main`; para ver localmente:
+Mudança de comportamento atualiza os dois READMEs, `README.md` e `README.pt-BR.md` (se tocar no essencial), e a página do comando em `site/`, nas duas línguas: o inglês na raiz e o pt-BR em `site/pt-BR/`. O site é publicado em <https://apontiq.com/> a cada merge na `main`; para ver localmente:
 
 ```bash
 cd site
@@ -97,7 +97,7 @@ Uma versão sai de uma tag. O workflow `.github/workflows/release.yml` roda type
 
 1. Ajuste `version` no `package.json` (por exemplo `0.2.0`).
 2. No `CHANGELOG.md`, mova o que está em `[Não lançado]` para uma seção `## [0.2.0] - AAAA-MM-DD`. Sem essa seção o workflow falha.
-3. Troque a tag dos exemplos da Action (`douglaskurotaki/apontiq@v…`) no `README.md`, em `site/github-action.md` e em `site/pt-BR/github-action.md` pela versão nova. O `test/action-docs.test.ts` falha enquanto ela não bater com o `package.json`.
+3. Troque a tag dos exemplos da Action (`douglaskurotaki/apontiq@v…`) no `README.md`, no `README.pt-BR.md`, em `site/github-action.md` e em `site/pt-BR/github-action.md` pela versão nova. O `test/action-docs.test.ts` falha enquanto ela não bater com o `package.json`.
 4. Faça o commit, abra o PR e, depois do merge, marque a tag: `git tag v0.2.0 && git push origin v0.2.0`. A tag precisa ser `v` mais a versão do `package.json`, senão o workflow falha.
 5. Num PR de docs, troque o SHA do exemplo "fixar pelo commit" de `site/github-action.md` e de `site/pt-BR/github-action.md` pelo commit da tag nova (`git rev-parse 'v0.2.0^{commit}'`) e o comentário pela versão nova.
 

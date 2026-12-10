@@ -14,7 +14,7 @@ Quem publica é o `.github/workflows/release.yml`, a partir de uma tag `vX.Y.Z`.
 2. **Preparar.** Numa branch `chore/release-X.Y.Z`:
    - Rode `npm version X.Y.Z --no-git-tag-version`, que atualiza o `package.json` e o lockfile.
    - No CHANGELOG, mova o conteúdo de `[Não lançado]` para `## [X.Y.Z] - AAAA-MM-DD` e deixe `[Não lançado]` vazia.
-   - Troque a tag dos exemplos da Action (`douglaskurotaki/apontiq@vX.Y.Z`) no `README.md`, em `site/github-action.md` e em `site/pt-BR/github-action.md`.
+   - Troque a tag dos exemplos da Action (`douglaskurotaki/apontiq@vX.Y.Z`) no `README.md`, no `README.pt-BR.md`, em `site/github-action.md` e em `site/pt-BR/github-action.md`.
    - Pronto quando `node scripts/release-notes.ts X.Y.Z` imprimir a seção nova e o `test/action-docs.test.ts` passar.
 3. **Verificar.** Rode `npm run typecheck`, `npm test` e `npm run smoke`.
 4. **PR.** Título `chore: release X.Y.Z`, com a seção do CHANGELOG no corpo. Espere o merge.

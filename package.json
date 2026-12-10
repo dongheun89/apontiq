@@ -1,7 +1,7 @@
 {
   "name": "apontiq",
   "version": "0.1.1",
-  "description": "Lê o histórico de code review do repositório, prevê o que os revisores vão apontar e acompanha cada apontamento do PR até ter uma decisão.",
+  "description": "Reads a repository's code review history, predicts what reviewers will flag and tracks every PR finding until it gets a decision.",
   "keywords": [
     "code-review",
     "pull-request",

@@ -3,72 +3,74 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-dark.svg">
       <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-light.svg">
-      <img alt="Apontiq: o review que aprende e fecha. Ciclo scan, preflight, status, resolve e reply." src="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-light.svg" width="100%">
+      <img alt="Apontiq: code review that learns and closes the loop. The scan, preflight, status, resolve and reply loop." src="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/brand/banner-light.svg" width="100%">
     </picture>
   </a>
 </p>
 
+<p align="center"><b>English</b> · <a href="README.pt-BR.md">Português</a></p>
+
 <p align="center">
-  <a href="https://www.npmjs.com/package/apontiq"><img alt="Versão no npm" src="https://img.shields.io/npm/v/apontiq?color=8B7CFF&label=npm"></a>
-  <a href="https://github.com/douglaskurotaki/apontiq/actions/workflows/ci.yml"><img alt="Estado do CI" src="https://github.com/douglaskurotaki/apontiq/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/douglaskurotaki/apontiq/blob/main/LICENSE"><img alt="Licença MIT" src="https://img.shields.io/npm/l/apontiq?color=34D399"></a>
-  <a href="https://nodejs.org"><img alt="Node 24 ou mais novo" src="https://img.shields.io/node/v/apontiq"></a>
+  <a href="https://www.npmjs.com/package/apontiq"><img alt="npm version" src="https://img.shields.io/npm/v/apontiq?color=8B7CFF&label=npm"></a>
+  <a href="https://github.com/douglaskurotaki/apontiq/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/douglaskurotaki/apontiq/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/douglaskurotaki/apontiq/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/apontiq?color=34D399"></a>
+  <a href="https://nodejs.org"><img alt="Node 24 or newer" src="https://img.shields.io/node/v/apontiq"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/douglaskurotaki/apontiq"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/douglaskurotaki/apontiq/badge"></a>
 </p>
 
 <p align="center">
-  <a href="#por-que">Por que</a> ·
-  <a href="#como-funciona">Como funciona</a> ·
-  <a href="#instalação">Instalação</a> ·
-  <a href="#começo-rápido">Começo rápido</a> ·
-  <a href="#comandos">Comandos</a> ·
-  <a href="#dados-e-privacidade">Privacidade</a> ·
+  <a href="#why">Why</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#data-and-privacy">Privacy</a> ·
   <a href="#roadmap">Roadmap</a> ·
-  <a href="https://apontiq.com/">Documentação</a>
+  <a href="https://apontiq.com/">Documentation</a>
 </p>
 
-O Apontiq é uma CLI que lê o histórico de code review do seu repositório no GitHub, prevê o que os revisores vão apontar no próximo PR e acompanha cada apontamento até ter uma decisão. É para times que revisam com Claude Code, Codex e bots de review e não querem achado grave chegando ao merge sem resposta. Roda na sua assinatura do Claude Code ou do Codex, sem servidor e sem crédito de API.
+Apontiq is a CLI that reads the code review history of your GitHub repository, predicts what reviewers will flag on the next PR and tracks every finding until it has a decision. It is for teams that review with Claude Code, Codex and review bots and don't want a severe finding reaching the merge without an answer. It runs on your Claude Code or Codex subscription, with no server and no API credits.
 
 <p align="center">
-  <img alt="Terminal com o Apontiq num PR de exemplo: o preflight prevê os temas do diff, o status lista os achados com um grave pendente, o reply registra a correção e o status --post mostra o commit status que seria publicado." src="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/demo.gif" width="100%">
+  <img alt="Terminal running Apontiq on a sample PR: preflight predicts the diff's themes, status lists the findings with one severe finding pending, reply records the fix, and status --post shows the commit status it would publish." src="https://raw.githubusercontent.com/douglaskurotaki/apontiq/main/.github/assets/demo.gif" width="100%">
 </p>
-<p align="center"><sub>Dados inventados (<code>acme/api</code>). A gravação sai de <a href="https://github.com/douglaskurotaki/apontiq/blob/main/.github/assets/demo.tape"><code>.github/assets/demo.tape</code></a>, com o <a href="https://github.com/charmbracelet/vhs">VHS</a>.</sub></p>
-<p align="center"><sub>Dados reais: no próprio repositório, 44 threads do CodeRabbit em 9 PRs, 93% corrigidas e 6,8% recusadas com motivo, nenhuma ignorada (<a href="https://apontiq.com/guia/como-funciona#no-proprio-apontiq">detalhes</a>).</sub></p>
+<p align="center"><sub>Made-up data (<code>acme/api</code>). The recording is generated from <a href="https://github.com/douglaskurotaki/apontiq/blob/main/.github/assets/demo.tape"><code>.github/assets/demo.tape</code></a> with <a href="https://github.com/charmbracelet/vhs">VHS</a>. The CLI speaks Brazilian Portuguese for now; the <a href="https://apontiq.com/commands/#output-glossary">output glossary</a> maps the terms.</sub></p>
+<p align="center"><sub>Real data: on this repository, 44 CodeRabbit threads across 9 PRs, 93% fixed and 6.8% refused with a reason, none ignored (<a href="https://apontiq.com/guide/how-it-works#on-apontiq-itself">details</a>).</sub></p>
 
-## Por que
+## Why
 
-Cada sessão de agente enxerga um PR, numa passada só, e começa do zero. O Apontiq fica uma camada acima de qualquer revisor e olha para o que nenhuma sessão vê: **o histórico**.
+Each agent session sees one PR, in a single pass, and starts from scratch. Apontiq sits one layer above any reviewer and looks at what no session sees: **the history**.
 
-- **O review não fecha.** Quantos achados terminam sem decisão no merge, inclusive os graves?
-- **O review é previsível.** Os caminhos que um PR toca dizem que comentários ele vai receber.
-- **O review não aprende.** A regra escrita no CLAUDE.md chega a quem revisa, não a quem escreve.
+- **Review doesn't close.** How many findings end with no decision at merge, including the severe ones?
+- **Review is predictable.** The paths a PR touches tell you which comments it will get.
+- **Review doesn't learn.** A rule written in CLAUDE.md reaches whoever reviews, not whoever writes the code.
 
-O Apontiq não é mais um revisor de IA e não pede nenhuma entrada manual.
+Apontiq is not another AI reviewer, and it requires no manual input.
 
-## Como funciona
+## How it works
 
 ```mermaid
 flowchart TB
-  scan["apontiq scan<br/>diagnóstico do histórico"] --> preflight["apontiq preflight<br/>review previsto"]
-  preflight --> pr["PR aberto<br/>agentes, bots e colegas revisam"]
-  pr --> status["apontiq status<br/>achados e fechamento"]
-  status --> resolve["apontiq resolve<br/>brief para o agente"]
-  resolve --> reply["apontiq reply<br/>SHA ou recusa na thread"]
-  reply -->|novo push ou review| status
-  status -->|nada pendente| merge(["merge"])
-  merge -.->|vira histórico| scan
+  scan["apontiq scan<br/>history diagnosis"] --> preflight["apontiq preflight<br/>predicted review"]
+  preflight --> pr["PR opened<br/>agents, bots and teammates review"]
+  pr --> status["apontiq status<br/>findings and closure"]
+  status --> resolve["apontiq resolve<br/>brief for the agent"]
+  resolve --> reply["apontiq reply<br/>SHA or refusal in the thread"]
+  reply -->|new push or review| status
+  status -->|nothing pending| merge(["merge"])
+  merge -.->|becomes history| scan
 ```
 
-O `scan` classifica cada thread de review dos PRs mergeados por tema e guarda o resultado num cache local. O `preflight` usa esse histórico para dizer ao agente, antes do PR, o que os caminhos do diff costumam receber. Depois do review, o `status` mostra o estado de cada achado (corrigido, recusado, resolvido ou alterado sem registro, pendente), o `resolve` entrega os pendentes ao agente e o `reply` registra cada decisão na thread. Os detalhes estão em [Como funciona](https://apontiq.com/guia/como-funciona).
+`scan` classifies each review thread of the merged PRs by theme and stores the result in a local cache. `preflight` uses that history to tell the agent, before the PR, what the diff's paths usually get flagged for. After the review, `status` shows the state of each finding (fixed, refused, resolved or changed without a record, pending), `resolve` hands the pending ones to the agent, and `reply` records each decision in the thread. The details are in [How it works](https://apontiq.com/guide/how-it-works).
 
-## Instalação
+## Installation
 
 ```bash
-npm install -g apontiq          # instala o comando apontiq
-npx apontiq@latest --help       # ou roda sem instalar
+npm install -g apontiq          # installs the apontiq command
+npx apontiq@latest --help       # or runs it without installing
 ```
 
-Pelo código-fonte:
+From source:
 
 ```bash
 git clone https://github.com/douglaskurotaki/apontiq.git
@@ -76,78 +78,78 @@ cd apontiq
 npm ci && npm run build && npm link
 ```
 
-## Requisitos
+## Requirements
 
-- Node 24 ou mais novo.
-- Acesso de leitura ao repositório no GitHub: login do [`gh`](https://cli.github.com) ou `GH_TOKEN`/`GITHUB_TOKEN`.
-- Para classificar: [Claude Code](https://claude.com/claude-code) logado com a sua assinatura (padrão) ou [Codex CLI](https://github.com/openai/codex) logado com o ChatGPT (`--classifier codex`).
+- Node 24 or newer.
+- Access to the repository on GitHub: a [`gh`](https://cli.github.com) login or `GH_TOKEN`/`GITHUB_TOKEN`. Read access is enough, except for `reply` and `status --post`, which write to the PR.
+- To classify: [Claude Code](https://claude.com/claude-code) logged in with your subscription (the default) or [Codex CLI](https://github.com/openai/codex) logged in with ChatGPT (`--classifier codex`, or `"classifier": { "provider": "codex" }` in `.apontiq.json` for every command).
 
-## Começo rápido
+## Quick start
 
 ```bash
 cd ~/codigo/meu-repo
-apontiq scan --model haiku --out diagnostico.md   # 1. diagnóstico dos últimos 6 meses
-apontiq init                                       # 2. .apontiq.json, skill do Claude Code e bloco no AGENTS.md
+apontiq scan --model haiku --out diagnostico.md   # 1. diagnosis of the last 6 months
+apontiq init                                       # 2. .apontiq.json, Claude Code skill and AGENTS.md block
 
-apontiq preflight                                  # 3. antes do PR: o review previsto para o diff
-apontiq status                                     # 4. depois do review: os achados do PR
-apontiq resolve                                    # 5. brief com os pendentes, para o seu agente
-apontiq reply a-94181a2 --sha 3f9c2ab              # 6. registra a correção (ou --refuse "motivo")
+apontiq preflight                                  # 3. before the PR: the predicted review for the diff
+apontiq status                                     # 4. after the review: the PR's findings
+apontiq resolve                                    # 5. brief with the pending findings, for your agent
+apontiq reply a-94181a2 --sha 3f9c2ab              # 6. records the fix (or --refuse "reason")
 ```
 
-Com a skill do `init`, o Claude Code roda o `preflight`, o `resolve` e o `reply` sozinho. O passo a passo está em [Começar](https://apontiq.com/guia/comecar).
+With the skill from `init`, Claude Code runs `preflight`, `resolve` and `reply` on its own. The step-by-step guide is in [Getting started](https://apontiq.com/guide/getting-started).
 
-## Comandos
+## Commands
 
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| [`scan`](#scan) | Diagnóstico de review a partir dos PRs mergeados |
-| [`init`](#init) | Prepara o repositório para o Claude Code e o Codex |
-| [`preflight`](#preflight) | Review previsto para o diff local, antes de abrir o PR |
-| [`status`](#status) | Achados e fechamento de um PR; publica o commit status `apontiq/fechamento` |
-| [`resolve`](#resolve) | Brief com todos os achados pendentes, para o agente do dev |
-| [`reply`](#reply) | Registra a decisão (SHA ou recusa) na thread de um achado |
+| [`scan`](#scan) | Review diagnosis from merged PRs |
+| [`init`](#init) | Prepares the repository for Claude Code and Codex |
+| [`preflight`](#preflight) | Predicted review for the local diff, before you open the PR |
+| [`status`](#status) | A PR's findings and closure; publishes the `apontiq/fechamento` (closure) commit status |
+| [`resolve`](#resolve) | A brief with every pending finding, for the dev's agent |
+| [`reply`](#reply) | Records the decision (SHA or refusal) in a finding's thread |
 
-`apontiq <comando> --help` mostra todas as opções. A referência completa, com exemplos de saída, está na [documentação](https://apontiq.com/comandos/).
+`apontiq <comando> --help` shows every option. The full reference, with output samples, is in the [documentation](https://apontiq.com/commands/).
 
 ### `scan`
 
-Mede o review dos PRs mergeados: quanto fecha, sobre o que é, onde cada tema aparece, as Regras do time (CLAUDE.md, AGENTS.md, skills) e o efeito delas.
+Measures the review of merged PRs: how much of it closes, what it is about, where each theme shows up, the team rules (CLAUDE.md, AGENTS.md, skills) and their effect.
 
 ```bash
 apontiq scan --since 90d --out diagnostico.md
-apontiq scan --classifier codex      # classifica pelo Codex
-apontiq scan --no-classify           # só o fechamento, sem chamar modelo
+apontiq scan --classifier codex      # classifies with Codex
+apontiq scan --no-classify           # closure only, without calling a model
 ```
 
-[Referência do `scan`](https://apontiq.com/comandos/scan)
+[`scan` reference](https://apontiq.com/commands/scan)
 
 ### `init`
 
-Cria o `.apontiq.json`, a skill `.claude/skills/apontiq/SKILL.md` e um bloco marcado no `AGENTS.md`. Nunca sobrescreve a configuração; rodar de novo só atualiza o bloco.
+Creates `.apontiq.json`, the `.claude/skills/apontiq/SKILL.md` skill and a marked block in `AGENTS.md`. It never overwrites the configuration; running it again only updates the block.
 
 ```bash
 apontiq init --dry-run
 apontiq init
 ```
 
-[Referência do `init`](https://apontiq.com/comandos/init)
+[`init` reference](https://apontiq.com/commands/init)
 
 ### `preflight`
 
-Cruza os caminhos do diff com o histórico e escreve um brief para o agente: os temas que costumam ser apontados ali, a probabilidade histórica e exemplos. Sem `--run`, não chama a rede nem o modelo.
+Matches the diff's paths against the history and writes a brief for the agent: the themes that usually get flagged there, the historical probability and examples. Without `--run`, it calls neither the network nor the model.
 
 ```bash
 apontiq preflight
 apontiq preflight --base develop --window 6m
-apontiq preflight --run              # entrega o brief ao agente, que só edita arquivos
+apontiq preflight --run              # hands the brief to the agent, which only edits files
 ```
 
-[Referência do `preflight`](https://apontiq.com/comandos/preflight)
+[`preflight` reference](https://apontiq.com/commands/preflight)
 
 ### `status`
 
-Lista os achados do PR com o estado, o tema, a marca de grave e as duplicatas agrupadas. Com `--post`, publica o commit status `apontiq/fechamento`: `failure` enquanto houver grave pendente.
+Lists the PR's findings with their state, theme, severe mark and grouped duplicates. With `--post`, it publishes the `apontiq/fechamento` commit status: `failure` while any severe finding is pending.
 
 ```bash
 apontiq status
@@ -155,39 +157,39 @@ apontiq status 42 --json
 apontiq status --post --dry-run
 ```
 
-[Referência do `status`](https://apontiq.com/comandos/status)
+[`status` reference](https://apontiq.com/commands/status)
 
 ### `resolve`
 
-Escreve, para o agente do dev, um brief com todos os achados que ainda pedem decisão, graves primeiro. O brief pede ao agente que avalie tudo, corrija num passe só e registre cada decisão com o `reply`.
+Writes a brief for the dev's agent with every finding that still needs a decision, severe ones first. The brief asks the agent to evaluate everything, fix it in a single pass and record each decision with `reply`.
 
 ```bash
 apontiq resolve
 apontiq resolve 42 --run codex
 ```
 
-[Referência do `resolve`](https://apontiq.com/comandos/resolve) · [`--run`](https://apontiq.com/comandos/run)
+[`resolve` reference](https://apontiq.com/commands/resolve) · [`--run`](https://apontiq.com/commands/run)
 
 ### `reply`
 
-Responde na thread com a sua conta, no formato que o `status` reconhece. Nunca resolve a thread.
+Replies in the thread with your account, in the format `status` recognizes. It never resolves the thread.
 
 ```bash
 apontiq reply a-94181a2 --sha 3f9c2ab
 apontiq reply a-94181a2 --refuse "fora do escopo"
 ```
 
-[Referência do `reply`](https://apontiq.com/comandos/reply)
+[`reply` reference](https://apontiq.com/commands/reply)
 
 ### GitHub Action
 
-Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@v0.1.1` e o token da assinatura num secret opcional. O workflow completo está em [GitHub Action](https://apontiq.com/github-action).
+Publishes `apontiq/fechamento` on every PR, with nothing installed on the team's machines, using `uses: douglaskurotaki/apontiq@v0.1.1` and the subscription token in an optional secret. The full workflow is in [GitHub Action](https://apontiq.com/github-action).
 
-Este repositório usa o próprio Apontiq: o workflow [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) publica o `apontiq/fechamento` em cada PR aberto de uma branch daqui, como no [#108](https://github.com/douglaskurotaki/apontiq/pull/108). Num PR de fork, o fechamento aparece só no log do job, porque o token do workflow é somente leitura.
+This repository uses Apontiq itself: the [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) workflow publishes `apontiq/fechamento` on every PR opened from a branch in this repository, as in [#108](https://github.com/douglaskurotaki/apontiq/pull/108). On a PR from a fork, the closure shows up only in the job log, because the workflow token is read-only.
 
-## Configuração
+## Configuration
 
-Um `.apontiq.json` opcional na raiz do repositório muda os padrões; as flags têm precedência.
+An optional `.apontiq.json` at the repository root changes the defaults; flags take precedence.
 
 ```json
 {
@@ -199,35 +201,35 @@ Um `.apontiq.json` opcional na raiz do repositório muda os padrões; as flags t
 }
 ```
 
-O cache fica fora do repositório, em `~/.cache/apontiq/<dono>/<nome>` (ou em `$XDG_CACHE_HOME/apontiq`, ou em `APONTIQ_CACHE_DIR`). Cada chave está em [Configuração](https://apontiq.com/guia/configuracao).
+The cache lives outside the repository, in `~/.cache/apontiq/<owner>/<name>` (or in `$XDG_CACHE_HOME/apontiq`, or in `APONTIQ_CACHE_DIR`). Every key is described in [Configuration](https://apontiq.com/guide/configuration).
 
-## Dados e privacidade
+## Data and privacy
 
-- **O que vai para o modelo.** Para classificar, o `scan`, o `status` e o `resolve` mandam ao seu Claude Code (ou Codex) o caminho do arquivo e o texto de cada thread: o comentário de abertura e as 3 respostas mais recentes, sem o login de quem escreveu. Dentro de um clone, o `scan` manda também o texto das Regras do time. Os arquivos do repositório e o diff não vão, mas um trecho de código escrito no próprio comentário, fora de `<details>`, vai junto com o texto. Com `--no-classify`, nada vai para classificar, mas o brief de um `--run` vai para o agente do mesmo jeito.
-- **O que fica no cache local.** Em `~/.cache/apontiq/<dono>/<nome>`: os PRs lidos, a classificação de cada thread e de cada regra, e o registro das execuções do `preflight`. Nada é gravado no repositório analisado, a não ser pelo `init`, pelo agente de um `--run` e pelo `scan --out`, que grava o relatório onde você indicar.
-- **Em nome de quem a CLI publica.** Só o `status --post` e o `reply` escrevem no GitHub, pela conta do token em uso (`GH_TOKEN`, `GITHUB_TOKEN` ou o login do `gh`). Na GitHub Action, o status sai como `github-actions[bot]`.
-- **O que nunca sai.** Chaves de API (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY`) e tokens do GitHub saem do ambiente do modelo e do agente: a conta é sempre a assinatura, e o texto dos comentários não alcança o GitHub.
+- **What goes to the model.** To classify, `scan`, `status` and `resolve` send your Claude Code (or Codex) the file path and the text of each thread: the opening comment and the 3 most recent replies, without the login of whoever wrote them. Inside a clone, `scan` also sends the text of the team rules. The repository's files and the diff do not go, but a code snippet written in the comment itself, outside `<details>`, goes along with the text. With `--no-classify`, nothing goes out for classification, but the brief of a `--run` still goes to the agent.
+- **What stays in the local cache.** In `~/.cache/apontiq/<owner>/<name>`: the PRs read, the classification of each thread and of each rule, and the log of `preflight` runs. Nothing is written to the analyzed repository, except by `init`, by the agent of a `--run` and by `scan --out`, which writes the report wherever you tell it to.
+- **Which account the CLI publishes as.** Only `status --post` and `reply` write to GitHub, through the account of the token in use (`GH_TOKEN`, `GITHUB_TOKEN` or the `gh` login). In the GitHub Action, the status is published as `github-actions[bot]`.
+- **What never goes out.** API keys (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY`) and GitHub tokens are removed from the environment of the model and the agent: the account used is always the subscription, and comment text cannot reach GitHub.
 
-Para repositórios da empresa, confirme antes se pode enviar o texto do review à Anthropic ou à OpenAI. O detalhe está em [Dados e privacidade](https://apontiq.com/guia/privacidade).
+For company repositories, check first whether you may send the review text to Anthropic or OpenAI. The details are in [Data and privacy](https://apontiq.com/guide/privacy).
 
 ## Roadmap
 
-Os seis comandos e a GitHub Action estão entregues e testados. Os próximos passos:
+The six commands and the GitHub Action are shipped and tested. Next steps:
 
 | Item | Issue |
 |---|---|
-| Validar em escala: rodar num segundo repositório e medir os critérios de pronto | [#85](https://github.com/douglaskurotaki/apontiq/issues/85) |
-| Duplicata semântica | [#86](https://github.com/douglaskurotaki/apontiq/issues/86) |
-| Dados de produção sob demanda | [#87](https://github.com/douglaskurotaki/apontiq/issues/87) |
-| Painel web | [#88](https://github.com/douglaskurotaki/apontiq/issues/88) |
-| GitHub App com servidor (adiado, [ADR-0009](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0009-sem-servidor-por-enquanto.md)) | [#10](https://github.com/douglaskurotaki/apontiq/issues/10) |
+| Validate at scale: run on a second repository and measure the done criteria | [#85](https://github.com/douglaskurotaki/apontiq/issues/85) |
+| Semantic duplicates | [#86](https://github.com/douglaskurotaki/apontiq/issues/86) |
+| Production data on demand | [#87](https://github.com/douglaskurotaki/apontiq/issues/87) |
+| Web dashboard | [#88](https://github.com/douglaskurotaki/apontiq/issues/88) |
+| GitHub App with a server (postponed, [ADR-0009](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0009-sem-servidor-por-enquanto.md)) | [#10](https://github.com/douglaskurotaki/apontiq/issues/10) |
 
-O que muda a cada versão fica no [CHANGELOG](https://github.com/douglaskurotaki/apontiq/blob/main/CHANGELOG.md).
+What changes in each version is in the [CHANGELOG](https://github.com/douglaskurotaki/apontiq/blob/main/CHANGELOG.md).
 
-## Contribuindo
+## Contributing
 
-Issues e PRs são bem-vindos. O [CONTRIBUTING](https://github.com/douglaskurotaki/apontiq/blob/main/CONTRIBUTING.md) explica como rodar localmente, os testes e as convenções de branch e de commit. Para começar, veja as issues com [`good first issue`](https://github.com/douglaskurotaki/apontiq/issues?q=is%3Aopen+label%3A%22good+first+issue%22). Dúvidas e ideias vão para as [Discussions](https://github.com/douglaskurotaki/apontiq/discussions). Vulnerabilidades vão por relato privado, como diz o [SECURITY](https://github.com/douglaskurotaki/apontiq/blob/main/SECURITY.md). Quem participa segue o [Código de Conduta](https://github.com/douglaskurotaki/apontiq/blob/main/CODE_OF_CONDUCT.md).
+Issues and PRs are welcome. [CONTRIBUTING](https://github.com/douglaskurotaki/apontiq/blob/main/CONTRIBUTING.md) explains how to run the project locally, the tests and the branch and commit conventions. To get started, look at the issues labeled [`good first issue`](https://github.com/douglaskurotaki/apontiq/issues?q=is%3Aopen+label%3A%22good+first+issue%22). Questions and ideas go to [Discussions](https://github.com/douglaskurotaki/apontiq/discussions). Report vulnerabilities privately, as [SECURITY](https://github.com/douglaskurotaki/apontiq/blob/main/SECURITY.md) explains. Everyone who takes part follows the [Code of Conduct](https://github.com/douglaskurotaki/apontiq/blob/main/CODE_OF_CONDUCT.md).
 
-## Licença
+## License
 
 [MIT](https://github.com/douglaskurotaki/apontiq/blob/main/LICENSE) © Douglas Kurotaki

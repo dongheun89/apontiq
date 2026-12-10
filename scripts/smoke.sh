@@ -16,7 +16,7 @@ npm pack --silent --pack-destination "$work/pack" >/dev/null
 tarball="$(ls "$work/pack"/*.tgz)"
 
 # O tarball leva só o build e os arquivos que o npm sempre inclui.
-unexpected="$(tar -tzf "$tarball" | sed 's#^package/##' | grep -Ev '^(dist/|package\.json$|README(\.md)?$|LICENSE|CHANGELOG)' || true)"
+unexpected="$(tar -tzf "$tarball" | sed 's#^package/##' | grep -Ev '^(dist/|package\.json$|README(\.pt-BR)?(\.md)?$|LICENSE|CHANGELOG)' || true)"
 if [ -n "$unexpected" ]; then
   echo "smoke: arquivos inesperados no pacote:" >&2
   echo "$unexpected" >&2

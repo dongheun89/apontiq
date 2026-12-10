@@ -18,7 +18,7 @@ mantenha a soma abaixo de 200 linhas. Arquitetura e listas de pastas ficam de fo
 - `npm run dev -- <comando> [opções]`: roda a CLI a partir de `src/`, sem build.
 - `npm run build`: gera `dist/`. Só é preciso para publicar, para o `npm link` e para o smoke.
 - `npm run smoke`: empacota, instala o tarball num projeto temporário e roda o `apontiq` instalado.
-- `npm pack --dry-run`: lista o que vai para o npm. Deve ser só `dist/`, `package.json`, `README.md` e `LICENSE`.
+- `npm pack --dry-run`: lista o que vai para o npm. Deve ser só `dist/`, `package.json`, `README.md`, `README.pt-BR.md` e `LICENSE`. O npm sempre leva os READMEs.
 - Não há linter nem formatador. O estilo está na seção Código.
 - Para rodar a CLI contra um repositório real, use `APONTIQ_CACHE_DIR="$(mktemp -d)"`, para não misturar o teste com o cache em `~/.cache/apontiq`. Use `--no-classify` quando a classificação não importar: sem ele, o `scan` e o `status` chamam o `claude -p` pela assinatura do dono.
 
@@ -99,7 +99,7 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
 - **Título do PR:** `[#N] tipo: frase em inglês` (`[#77] fix: let reply record a decision on threads resolved without one`).
 - **Corpo do PR:** em pt-BR. Começa com `Closes #N` (ou `Refs #N`, quando o PR não fecha a issue) e segue com `## Por que`, `## O que muda`, `## Como revisar` e `## Verificação`. O merge é por squash.
 - **Docs:**
-  - Uma mudança de comportamento atualiza a página do comando nas duas línguas (`site/commands/` e `site/pt-BR/comandos/`), com exemplo de comando e de saída, e o `README.md` quando muda o essencial (o que o comando faz, instalação, requisitos, privacidade).
+  - Uma mudança de comportamento atualiza a página do comando nas duas línguas (`site/commands/` e `site/pt-BR/comandos/`), com exemplo de comando e de saída, e os dois READMEs (`README.md` e `README.pt-BR.md`) quando muda o essencial (o que o comando faz, instalação, requisitos, privacidade).
   - Se o usuário vê a mudança, ela ganha uma linha em `## [Não lançado]` no `CHANGELOG.md`.
   - Uma decisão técnica difícil de reverter vira ADR em `docs/adr/NNNN-slug.md`, com numeração sequencial.
 - **Escrita real no GitHub** (`reply`, `status --post`, Action) feita por um agente: só no repositório sandbox privado do dono, nunca neste repositório. A exceção é o workflow `.github/workflows/apontiq.yml`, que roda a própria Action nos PRs daqui e publica o `apontiq/fechamento` em nome do `github-actions[bot]`.

@@ -19,6 +19,7 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - Os exemplos da GitHub Action no README e no site usam a tag da versão (`@v0.1.1`) em vez de `@main`. O site mostra como fixar pelo SHA do commit e como vai funcionar a tag `v1`.
 - A GitHub Action fixa pelo SHA completo as actions que usa por dentro (`actions/setup-node` e `actions/cache`).
 - O site de documentação fica em inglês na raiz e em pt-BR em `/pt-BR/`, com seletor de idioma em cada página. Os endereços antigos (`/comandos/scan`, `/guia/comecar`) levam à página em pt-BR.
+- O README e a `description` do pacote no npm passam para inglês. O README em pt-BR fica em `README.pt-BR.md`, e cada um tem um link para o outro no topo.
 
 ### Corrigido
 
