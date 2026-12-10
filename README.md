@@ -13,6 +13,7 @@
   <a href="https://github.com/douglaskurotaki/apontiq/actions/workflows/ci.yml"><img alt="Estado do CI" src="https://github.com/douglaskurotaki/apontiq/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/douglaskurotaki/apontiq/blob/main/LICENSE"><img alt="Licença MIT" src="https://img.shields.io/npm/l/apontiq?color=34D399"></a>
   <a href="https://nodejs.org"><img alt="Node 24 ou mais novo" src="https://img.shields.io/node/v/apontiq"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/douglaskurotaki/apontiq"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/douglaskurotaki/apontiq/badge"></a>
 </p>
 
 <p align="center">
