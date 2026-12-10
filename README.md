@@ -225,7 +225,7 @@ O que muda a cada versão fica no [CHANGELOG](https://github.com/douglaskurotaki
 
 ## Contribuindo
 
-Issues e PRs são bem-vindos. O [CONTRIBUTING](https://github.com/douglaskurotaki/apontiq/blob/main/CONTRIBUTING.md) explica como rodar localmente, os testes e as convenções de branch e de commit. Vulnerabilidades vão por relato privado, como diz o [SECURITY](https://github.com/douglaskurotaki/apontiq/blob/main/SECURITY.md). Quem participa segue o [Código de Conduta](https://github.com/douglaskurotaki/apontiq/blob/main/CODE_OF_CONDUCT.md).
+Issues e PRs são bem-vindos. O [CONTRIBUTING](https://github.com/douglaskurotaki/apontiq/blob/main/CONTRIBUTING.md) explica como rodar localmente, os testes e as convenções de branch e de commit. Para começar, veja as issues com [`good first issue`](https://github.com/douglaskurotaki/apontiq/issues?q=is%3Aopen+label%3A%22good+first+issue%22). Dúvidas e ideias vão para as [Discussions](https://github.com/douglaskurotaki/apontiq/discussions). Vulnerabilidades vão por relato privado, como diz o [SECURITY](https://github.com/douglaskurotaki/apontiq/blob/main/SECURITY.md). Quem participa segue o [Código de Conduta](https://github.com/douglaskurotaki/apontiq/blob/main/CODE_OF_CONDUCT.md).
 
 ## Licença
 

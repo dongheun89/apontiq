@@ -4,6 +4,8 @@ Obrigado pelo interesse. O Apontiq é uma CLI em Node 24 + TypeScript, sem depen
 
 Antes de mudar comportamento, abra uma [issue](https://github.com/douglaskurotaki/apontiq/issues/new/choose) ou comente numa existente: o [Roadmap](https://apontiq.com/roadmap) lista o que já está planejado. Correção de texto, de documentação ou de bug pequeno pode ir direto para PR. Vulnerabilidade não vem por issue: veja o [SECURITY.md](SECURITY.md).
 
+Para uma primeira contribuição, comece pelas issues com [`good first issue`](https://github.com/douglaskurotaki/apontiq/issues?q=is%3Aopen+label%3A%22good+first+issue%22) e [`help wanted`](https://github.com/douglaskurotaki/apontiq/issues?q=is%3Aopen+label%3A%22help+wanted%22). Dúvidas, ideias e o jeito como você usa o Apontiq vão para as [Discussions](https://github.com/douglaskurotaki/apontiq/discussions).
+
 ## Rodar localmente
 
 Precisa de Node 24 ou mais novo e do `git`.
