@@ -28,17 +28,17 @@ jobs:
   fechamento:
     runs-on: ubuntu-latest
     steps:
-      - uses: douglaskurotaki/apontiq@v0.1.1
+      - uses: douglaskurotaki/apontiq@v0.1.2
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
 
 ## Pin the version
 
-The Action does not download Apontiq from npm: it runs the source at its own ref. With `@v0.1.1`, it runs the 0.1.1 code, because the release workflow only publishes a tag that matches the version in `package.json`. Version tags (`vX.Y.Z`) do not move: the repository blocks deleting or moving them. In versions after 0.1.1, the log starts with the version that ran:
+The Action does not download Apontiq from npm: it runs the source at its own ref. With `@v0.1.2`, it runs the 0.1.2 code, because the release workflow only publishes a tag that matches the version in `package.json`. Version tags (`vX.Y.Z`) do not move: the repository blocks deleting or moving them. From 0.1.2 on, the log starts with the version that ran:
 
 ```text
-Apontiq 0.2.0, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.2.0.
+Apontiq 0.1.2, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.1.2.
 ```
 
 To pin to a commit, use the full SHA instead of the tag and keep the version in a comment:

@@ -28,17 +28,17 @@ jobs:
   fechamento:
     runs-on: ubuntu-latest
     steps:
-      - uses: douglaskurotaki/apontiq@v0.1.1
+      - uses: douglaskurotaki/apontiq@v0.1.2
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
 
 ## Fixar a versão
 
-A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.1.1`, roda o código da 0.1.1, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) não se movem: o repositório bloqueia apagar ou mover uma delas. Nas versões depois da 0.1.1, o log começa com a versão que rodou:
+A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.1.2`, roda o código da 0.1.2, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) não se movem: o repositório bloqueia apagar ou mover uma delas. A partir da 0.1.2, o log começa com a versão que rodou:
 
 ```text
-Apontiq 0.2.0, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.2.0.
+Apontiq 0.1.2, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.1.2.
 ```
 
 Para fixar pelo commit, use o SHA completo no lugar da tag e deixe a versão num comentário:

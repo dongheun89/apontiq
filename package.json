@@ -1,6 +1,6 @@
 {
   "name": "apontiq",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Reads a repository's code review history, predicts what reviewers will flag and tracks every PR finding until it gets a decision.",
   "keywords": [
     "code-review",

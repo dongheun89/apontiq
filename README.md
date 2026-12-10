@@ -183,7 +183,7 @@ apontiq reply a-94181a2 --refuse "fora do escopo"
 
 ### GitHub Action
 
-Publishes `apontiq/fechamento` on every PR, with nothing installed on the team's machines, using `uses: douglaskurotaki/apontiq@v0.1.1` and the subscription token in an optional secret. The full workflow is in [GitHub Action](https://apontiq.com/github-action).
+Publishes `apontiq/fechamento` on every PR, with nothing installed on the team's machines, using `uses: douglaskurotaki/apontiq@v0.1.2` and the subscription token in an optional secret. The full workflow is in [GitHub Action](https://apontiq.com/github-action).
 
 This repository uses Apontiq itself: the [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) workflow publishes `apontiq/fechamento` on every PR opened from a branch in this repository, as in [#108](https://github.com/douglaskurotaki/apontiq/pull/108). On a PR from a fork, the closure shows up only in the job log, because the workflow token is read-only.
 
