@@ -20,6 +20,7 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - A GitHub Action fixa pelo SHA completo as actions que usa por dentro (`actions/setup-node` e `actions/cache`).
 - O site de documentação fica em inglês na raiz e em pt-BR em `/pt-BR/`, com seletor de idioma em cada página. Os endereços antigos (`/comandos/scan`, `/guia/comecar`) levam à página em pt-BR.
 - O README e a `description` do pacote no npm passam para inglês. O README em pt-BR fica em `README.pt-BR.md`, e cada um tem um link para o outro no topo.
+- `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` (o texto oficial do Contributor Covenant 2.1) e os formulários de issue passam para inglês. Issues e PRs podem ser escritos em inglês ou em português.
 
 ### Corrigido
 

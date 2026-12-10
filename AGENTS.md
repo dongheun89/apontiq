@@ -34,11 +34,14 @@ mantenha a soma abaixo de 200 linhas. Arquitetura e listas de pastas ficam de fo
 
 ## Idioma
 
-- Em inglês: identificadores, nomes de teste, mensagens de commit, títulos de PR e comentários em `src/` e `test/`.
+- Em inglês:
+  - identificadores, nomes de teste, mensagens de commit, títulos de PR e comentários em `src/` e `test/`;
+  - a documentação pública: README, site, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT e formulários de issue.
+- O README e o site têm também a versão em pt-BR (`README.pt-BR.md` e `site/pt-BR/`). Uma mudança num deles atualiza as duas línguas no mesmo PR.
 - Em pt-BR:
-  - tudo o que o usuário lê: mensagens, erros, help, relatório e brief;
-  - a documentação: README, site, CONTRIBUTING, ADRs, CHANGELOG e GLOSSARY;
-  - o texto das issues e o corpo dos PRs;
+  - tudo o que o usuário lê na CLI: mensagens, erros, help, relatório e brief;
+  - a documentação interna: ADRs, CHANGELOG, GLOSSARY, `docs/` e este arquivo;
+  - o texto das issues e o corpo dos PRs que um agente abre aqui (quem contribui pode escrever em inglês ou em português);
   - os comentários em YAML e shell.
 - Valores de domínio que aparecem no relatório ficam em pt-BR também no código: estados (`corrigido`, `ignorado`) e slugs de tema (`autorizacao-tenant`).
 

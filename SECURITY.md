@@ -1,37 +1,37 @@
-# Segurança
+# Security
 
-## Como reportar
+## How to report
 
-**Não abra issue pública para vulnerabilidade.** Use o relato privado do GitHub: [Security → Report a vulnerability](https://github.com/douglaskurotaki/apontiq/security/advisories/new). Só quem mantém o projeto vê o relato.
+**Do not open a public issue for a vulnerability.** Use GitHub's private reporting: [Security → Report a vulnerability](https://github.com/douglaskurotaki/apontiq/security/advisories/new). Only the project maintainers see the report.
 
-Inclua a versão (`apontiq --version`), o comando ou o workflow, o que acontece e como reproduzir. Não cole tokens reais: se um token apareceu num log ou num relato, revogue e gere outro antes de qualquer coisa.
+Include the version (`apontiq --version`), the command or the workflow, what happens and how to reproduce it. Do not paste real tokens: if a token showed up in a log or in a report, revoke it and generate a new one before anything else.
 
-A resposta inicial sai em até 7 dias. A correção vai para a versão mais recente publicada no npm, com o crédito a quem reportou, se quiser.
+The initial response comes within 7 days. The fix goes into the latest version published on npm, with credit to the reporter, if they want it.
 
-## Versões cobertas
+## Supported versions
 
-Só a versão mais recente no npm recebe correções. Atualize com `npm install -g apontiq@latest`.
+Only the latest version on npm receives fixes. Update with `npm install -g apontiq@latest`.
 
-## Os tokens que o Apontiq usa
+## The tokens Apontiq uses
 
-| Token | Para quê | Onde nunca deve chegar |
+| Token | What for | Where it must never reach |
 |---|---|---|
-| Token do GitHub: `GH_TOKEN`, `GITHUB_TOKEN` ou o login do `gh` | Ler PRs e threads; publicar o commit status (`status --post`) e responder threads (`reply`) | Ao classificador (`claude -p`, `codex exec`), ao agente do `--run`, ao cache e aos logs |
-| Login da assinatura do Claude Code ou do Codex; na Action, o secret `CLAUDE_CODE_OAUTH_TOKEN` | Classificar threads e rodar o agente do `--run` pela assinatura | Ao repositório, ao cache e aos logs |
-| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY` | Nada: o Apontiq não usa chave de API | São tiradas do ambiente dos processos de modelo e de agente, para nada ser cobrado como API |
+| GitHub token: `GH_TOKEN`, `GITHUB_TOKEN` or the `gh` login | Read PRs and threads; publish the commit status (`status --post`) and reply to threads (`reply`) | The classifier (`claude -p`, `codex exec`), the `--run` agent, the cache and the logs |
+| The Claude Code or Codex subscription login; in the Action, the `CLAUDE_CODE_OAUTH_TOKEN` secret | Classify threads and run the `--run` agent through the subscription | The repository, the cache and the logs |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY` | Nothing: Apontiq does not use API keys | They are removed from the environment of model and agent processes, so that nothing is billed as API usage |
 
-O texto dos comentários de review é escrito por qualquer pessoa que comenta no PR e chega ao modelo e ao agente. Por isso a CLI:
+Review comment text is written by anyone who comments on the PR, and it reaches the model and the agent. That is why the CLI:
 
-- tira os tokens do GitHub (`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`) do ambiente de todo processo de modelo ou agente;
-- roda o classificador isolado (`claude -p --safe-mode --tools ""`, `codex exec --sandbox read-only`), a partir de um diretório temporário;
-- roda o agente do `--run` sem rede e sem token do GitHub, então ele não faz push nem fala com o GitHub ([ADR-0006](docs/adr/0006-run-so-edita.md)). O Claude Code só lê e edita arquivos, sem terminal; já o Codex roda no sandbox `workspace-write`, que executa comandos locais e escreve no repositório e nos diretórios temporários (`/tmp` e `$TMPDIR`). O brief proíbe commit e push, e a CLI avisa quando o agente mexe em caminhos que rodam código (`.git/`, `.github/`, `.husky/`, `.claude/`, `.codex/`, `package.json`, lockfiles). O aviso compara, de antes e de depois, o `git status`, os arquivos ignorados pelo git nessas pastas (como o `.claude/settings.local.json`), a configuração local do git, com os arquivos que ela inclui (`include.path`), e os hooks (`.git/hooks/` ou a pasta do `core.hooksPath` de antes da execução; se o agente trocar essa configuração, o aviso lista `.git/config`, e a pasta nova precisa ser conferida à mão). Ele não vê mudança no resto de `.git/`, como `.git/info/` e a configuração própria de uma worktree (`config.worktree`), num arquivo ignorado fora de `.github/`, `.husky/`, `.claude/` e `.codex/` (um `package.json` ignorado, por exemplo), nem dentro de um repositório aninhado no clone, como uma worktree em `.claude/worktrees/`;
-- na GitHub Action, lê o `.apontiq.json` da branch base, nunca do código do PR, e não roda em `pull_request_target`.
+- removes the GitHub tokens (`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`) from the environment of every model or agent process;
+- runs the classifier isolated (`claude -p --safe-mode --tools ""`, `codex exec --sandbox read-only`), from a temporary directory;
+- runs the `--run` agent without network access and without a GitHub token, so it does not push or talk to GitHub ([ADR-0006](docs/adr/0006-run-so-edita.md)). Claude Code only reads and edits files, with no terminal; Codex, on the other hand, runs in the `workspace-write` sandbox, which runs local commands and writes to the repository and to the temporary directories (`/tmp` and `$TMPDIR`). The brief forbids commit and push, and the CLI warns when the agent touches paths that run code (`.git/`, `.github/`, `.husky/`, `.claude/`, `.codex/`, `package.json`, lockfiles). The warning compares, before and after, the `git status`, the git-ignored files in those folders (such as `.claude/settings.local.json`), the local git configuration together with the files it includes (`include.path`), and the hooks (`.git/hooks/` or the `core.hooksPath` folder from before the run; if the agent changes that setting, the warning lists `.git/config`, and the new folder has to be checked by hand). It does not see changes in the rest of `.git/`, such as `.git/info/` and a worktree's own configuration (`config.worktree`), in an ignored file outside `.github/`, `.husky/`, `.claude/` and `.codex/` (an ignored `package.json`, for example), or inside a repository nested in the clone, such as a worktree in `.claude/worktrees/`;
+- in the GitHub Action, reads `.apontiq.json` from the base branch, never from the PR's code, and does not run on `pull_request_target`.
 
-## O que conta como vulnerabilidade
+## What counts as a vulnerability
 
-- Um token do GitHub ou da assinatura que chega ao modelo, ao agente, ao cache em `~/.cache/apontiq` ou a um log.
-- Um comentário de review que faz o classificador executar comando ou escrever arquivo, ou que tira o agente do `--run` do isolamento descrito acima: o Claude Code rodando comando, ou qualquer dos dois acessando a rede ou o GitHub, fazendo push, ou escrevendo fora do repositório (e, no Codex, dos diretórios temporários).
-- Um PR (inclusive de fork) que faz a Action publicar com o token do workflow, ler o secret da assinatura ou trocar a configuração do time.
-- Dados de review gravados dentro do repositório analisado sem o `init` ou o `--run`.
+- A GitHub or subscription token that reaches the model, the agent, the cache in `~/.cache/apontiq` or a log.
+- A review comment that makes the classifier run a command or write a file, or that takes the `--run` agent out of the isolation described above: Claude Code running a command, or either of the two reaching the network or GitHub, pushing, or writing outside the repository (and, for Codex, outside the temporary directories).
+- A PR (including one from a fork) that makes the Action publish with the workflow token, read the subscription secret or change the team's configuration.
+- Review data written inside the analyzed repository without `init` or `--run`.
 
-Um tema errado da classificação ou um achado fechado no estado errado é bug, não vulnerabilidade: abra uma [issue](https://github.com/douglaskurotaki/apontiq/issues/new/choose).
+A wrong theme from the classification, or a finding closed in the wrong state, is a bug, not a vulnerability: open an [issue](https://github.com/douglaskurotaki/apontiq/issues/new/choose).

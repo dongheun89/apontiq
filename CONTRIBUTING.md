@@ -1,109 +1,111 @@
-# Contribuindo com o Apontiq
+# Contributing to Apontiq
 
-Obrigado pelo interesse. O Apontiq é uma CLI em Node 24 + TypeScript, sem dependências de runtime, e o produto fala pt-BR: mensagens, relatório, help e documentação. Identificadores no código ficam em inglês.
+Thanks for your interest. Apontiq is a CLI in Node 24 + TypeScript with no runtime dependencies, and the CLI speaks Brazilian Portuguese: messages, report and help. The documentation is in English, with a pt-BR version of the README and of the site. Identifiers in the code are in English.
 
-Antes de mudar comportamento, abra uma [issue](https://github.com/douglaskurotaki/apontiq/issues/new/choose) ou comente numa existente: o [Roadmap](https://apontiq.com/roadmap) lista o que já está planejado. Correção de texto, de documentação ou de bug pequeno pode ir direto para PR. Vulnerabilidade não vem por issue: veja o [SECURITY.md](SECURITY.md).
+You can write issues and pull requests in English or Portuguese.
 
-Para uma primeira contribuição, comece pelas issues com [`good first issue`](https://github.com/douglaskurotaki/apontiq/issues?q=is%3Aopen+label%3A%22good+first+issue%22) e [`help wanted`](https://github.com/douglaskurotaki/apontiq/issues?q=is%3Aopen+label%3A%22help+wanted%22). Dúvidas, ideias e o jeito como você usa o Apontiq vão para as [Discussions](https://github.com/douglaskurotaki/apontiq/discussions).
+Before you change behavior, open an [issue](https://github.com/douglaskurotaki/apontiq/issues/new/choose) or comment on an existing one: the [Roadmap](https://apontiq.com/roadmap) lists what is already planned. Fixes to text, to documentation or to a small bug can go straight to a PR. Vulnerabilities do not go through issues: see [SECURITY.md](SECURITY.md).
 
-## Rodar localmente
+For a first contribution, start with the issues labeled [`good first issue`](https://github.com/douglaskurotaki/apontiq/issues?q=is%3Aopen+label%3A%22good+first+issue%22) and [`help wanted`](https://github.com/douglaskurotaki/apontiq/issues?q=is%3Aopen+label%3A%22help+wanted%22). Questions, ideas and the way you use Apontiq go to [Discussions](https://github.com/douglaskurotaki/apontiq/discussions).
 
-Precisa de Node 24 ou mais novo e do `git`.
+## Running locally
+
+You need Node 24 or newer and `git`.
 
 ```bash
 git clone https://github.com/douglaskurotaki/apontiq.git
 cd apontiq
 npm ci
-npm run dev -- --help                  # roda a CLI direto de src/, sem build
+npm run dev -- --help                  # runs the CLI straight from src/, no build
 npm run dev -- scan --repo dono/nome --no-classify
 ```
 
-O Node 24 roda os `.ts` direto (type stripping); o build só é preciso para publicar, para o `npm link` e para o smoke.
+Node 24 runs the `.ts` files directly (type stripping); you only need the build to publish, for `npm link` and for the smoke test.
 
-Para rodar contra um repositório de verdade sem misturar com o seu cache em `~/.cache/apontiq`, use um cache temporário, e `--no-classify` quando a classificação não importar (sem ele, o `scan` e o `status` chamam o `claude -p` pela sua assinatura):
+To run against a real repository without mixing it with your cache in `~/.cache/apontiq`, use a temporary cache, and use `--no-classify` when classification does not matter (without it, `scan` and `status` call `claude -p` through your subscription):
 
 ```bash
 APONTIQ_CACHE_DIR="$(mktemp -d)" npm run dev -- status 42 --repo dono/nome --no-classify
 ```
 
-## Testes e verificações
+## Tests and checks
 
 ```bash
-npm test                 # node:test em test/**/*.test.ts
-npm run typecheck        # tsc --noEmit em src/ e test/
-npm run build            # gera dist/
-npm run smoke            # empacota, instala o tarball num projeto temporário e roda o apontiq instalado
-npm pack --dry-run       # lista o que vai para o npm: só o build, o package.json, os dois READMEs e a licença
+npm test                 # node:test on test/**/*.test.ts
+npm run typecheck        # tsc --noEmit on src/ and test/
+npm run build            # generates dist/
+npm run smoke            # packs, installs the tarball in a temporary project and runs the installed apontiq
+npm pack --dry-run       # lists what goes to npm: only the build, package.json, the two READMEs and the license
 ```
 
-Um arquivo só: `node --disable-warning=ExperimentalWarning --test test/closure.test.ts`.
+A single file: `node --disable-warning=ExperimentalWarning --test test/closure.test.ts`.
 
-O CI roda typecheck, testes, build e smoke em cada PR. Nenhum teste chama a rede, o GitHub ou um modelo de verdade: a orquestração é testada com fakes de GraphQL e de classificador, e as fixtures usam dados inventados (`acme/api`). Dados de repositórios reais (PRs, comentários, relatórios) nunca entram neste repositório, que é público.
+CI runs typecheck, tests, build and smoke on every PR. No test calls the network, GitHub or a real model: the orchestration is tested with GraphQL and classifier fakes, and the fixtures use made-up data (`acme/api`). Data from real repositories (PRs, comments, reports) never goes into this repository, which is public.
 
-## Código
+## Code
 
-As regras de código, as proteções do `--run` e dos classificadores e o vocabulário estão no [`AGENTS.md`](AGENTS.md), que vale para pessoas e agentes e que o [`CLAUDE.md`](CLAUDE.md) importa. Regras por área, skills e o hook do Claude Code ficam em `.claude/`. O essencial:
+The code rules, the safeguards of `--run` and of the classifiers, and the vocabulary are in [`AGENTS.md`](AGENTS.md), which applies to people and agents alike and which [`CLAUDE.md`](CLAUDE.md) imports. Per-area rules, skills and the Claude Code hook live in `.claude/`. The essentials:
 
-- Só sintaxe que o type stripping apaga: nada de `enum`, `namespace` ou parameter properties. Imports relativos com extensão `.ts` e `import type` para tipos.
-- Nenhuma dependência de runtime sem uma ADR em `docs/adr/`.
-- Mensagens ao usuário em pt-BR. Use os termos do [`GLOSSARY.md`](GLOSSARY.md) (achado, fechamento, grave…).
-- Saídas `--json` só ganham campos; renomear ou remover um campo sobe a `schemaVersion`.
-- Decisão técnica difícil de reverter vira ADR em `docs/adr/NNNN-slug.md`, com numeração sequencial.
+- Only syntax that type stripping erases: no `enum`, `namespace` or parameter properties. Relative imports with the `.ts` extension, and `import type` for types.
+- No runtime dependency without an ADR in `docs/adr/`.
+- User-facing messages in pt-BR. Use the terms in [`GLOSSARY.md`](GLOSSARY.md), such as *achado* (finding), *fechamento* (closure) and *grave* (severe).
+- `--json` outputs only gain fields; renaming or removing a field bumps the `schemaVersion`.
+- A technical decision that is hard to reverse becomes an ADR in `docs/adr/NNNN-slug.md`, numbered sequentially.
 
 ```
 src/
-  cli.ts, main.ts          entrada e registro de comandos
-  commands/                um módulo por comando + contexto e helpers comuns
-  config.ts, git.ts        .apontiq.json e acesso ao git
-  child-env.ts             ambiente dos processos filhos, sem tokens do GitHub nem chaves de API
-  github/                  GraphQL (token, retry), REST, PRs mergeados, PR aberto, remote origin
-  classify/                prompt + schema, adaptadores claude -p e codex exec, fábrica, lotes, cache de classificação
-  domain/                  funções puras: taxonomia, fechamento, priors, review previsto, Regras do time
-  rules/                   Regras do time a partir do histórico git do clone local
-  report/                  agregados e markdown do relatório e dos briefs
-  agent/run.ts             o --run: entrega o brief ao agente, que só edita arquivos
-  init/templates.ts        o que o init escreve no repositório
-  action/                  a GitHub Action (status --post em cada PR)
-  store/cache.ts           cache por repositório fora do repo
-test/                      um arquivo por área, com fakes de GitHub e do classificador
-site/                      documentação (VitePress), publicada no GitHub Pages
+  cli.ts, main.ts          entry point and command registration
+  commands/                one module per command + context and shared helpers
+  config.ts, git.ts        .apontiq.json and git access
+  child-env.ts             environment of child processes, without GitHub tokens or API keys
+  github/                  GraphQL (token, retry), REST, merged PRs, open PR, origin remote
+  classify/                prompt + schema, claude -p and codex exec adapters, factory, batches, classification cache
+  domain/                  pure functions: taxonomy, closure, priors, predicted review, team rules
+  rules/                   team rules from the local clone's git history
+  report/                  aggregates and markdown for the report and the briefs
+  agent/run.ts             --run: hands the brief to the agent, which only edits files
+  init/templates.ts        what init writes into the repository
+  action/                  the GitHub Action (status --post on every PR)
+  store/cache.ts           per-repository cache outside the repo
+test/                      one file per area, with GitHub and classifier fakes
+site/                      documentation (VitePress), published on GitHub Pages
 ```
 
-## Documentação
+## Documentation
 
-Mudança de comportamento atualiza os dois READMEs, `README.md` e `README.pt-BR.md` (se tocar no essencial), e a página do comando em `site/`, nas duas línguas: o inglês na raiz e o pt-BR em `site/pt-BR/`. O site é publicado em <https://apontiq.com/> a cada merge na `main`; para ver localmente:
+A behavior change updates both READMEs, `README.md` and `README.pt-BR.md` (if it touches the essentials), and the command's page in `site/`, in both languages: English at the root and pt-BR in `site/pt-BR/`. The site is published at <https://apontiq.com/> on every merge to `main`; to view it locally:
 
 ```bash
 cd site
 npm ci
 npm run dev       # http://localhost:5173/
-npm run build     # falha com link quebrado entre páginas
+npm run build     # fails on a broken link between pages
 ```
 
-A identidade visual fica em `.github/assets/brand/` (veja o [README da pasta](.github/assets/brand/README.md)). O GIF do README sai de `.github/assets/demo.tape`: `vhs .github/assets/demo.tape`, com dados inventados e sem rede.
+The visual identity lives in `.github/assets/brand/` (see the [folder's README](.github/assets/brand/README.md)). The README GIF comes from `.github/assets/demo.tape`: `vhs .github/assets/demo.tape`, with made-up data and no network.
 
-## Branch, commit e PR
+## Branch, commit and PR
 
-- **Issue primeiro.** O trabalho é planejado em issues: specs com o rótulo `spec` e tickets como sub-issues.
-- **Branch:** `<tipo>/<issue>-<slug>`, saindo da `main`, com `feat`, `fix`, `docs`, `chore` ou `refactor`. Exemplos: `feat/13-preflight`, `fix/77-reply-guard`.
-- **Commits:** mensagens curtas em inglês, no imperativo, uma mudança por commit. Exemplo: `Add path priors to scan report`.
-- **Título do PR:** `[#<issue>] <tipo>: <o que muda, em inglês>`. Exemplo: `[#77] fix: let reply record a decision on threads resolved or changed without one`.
-- **Descrição do PR:** em pt-BR, começando com `Closes #<issue>` (ou `Refs #<issue>`, quando o PR não fecha a issue), com as seções Por que, O que muda, Como revisar e Verificação. O [template](.github/pull_request_template.md) traz o checklist.
-- O merge é por squash, com o número do PR no fim do título.
+- **Issue first.** Work is planned in issues: specs carry the `spec` label, and tickets are sub-issues.
+- **Branch:** `<type>/<issue>-<slug>`, branched from `main`, with `feat`, `fix`, `docs`, `chore` or `refactor`. Examples: `feat/13-preflight`, `fix/77-reply-guard`.
+- **Commits:** short messages in English, in the imperative mood, one change per commit. Example: `Add path priors to scan report`.
+- **PR title:** `[#<issue>] <type>: <what changes, in English>`. Example: `[#77] fix: let reply record a decision on threads resolved or changed without one`.
+- **PR description:** in pt-BR or English, starting with `Closes #<issue>` (or `Refs #<issue>` when the PR does not close the issue), with the sections Por que (Why), O que muda (What changes), Como revisar (How to review) and Verificação (Verification). The [template](.github/pull_request_template.md) has the checklist.
+- PRs are squash-merged, with the PR number at the end of the title.
 
 ## Release
 
-Uma versão sai de uma tag. O workflow `.github/workflows/release.yml` roda typecheck, testes, build e o smoke do pacote, publica no npm e cria a release no GitHub com a seção do CHANGELOG.
+A version ships from a tag. The `.github/workflows/release.yml` workflow runs typecheck, tests, build and the package smoke test, publishes to npm and creates the GitHub release with the CHANGELOG section.
 
-1. Ajuste `version` no `package.json` (por exemplo `0.2.0`).
-2. No `CHANGELOG.md`, mova o que está em `[Não lançado]` para uma seção `## [0.2.0] - AAAA-MM-DD`. Sem essa seção o workflow falha.
-3. Troque a tag dos exemplos da Action (`douglaskurotaki/apontiq@v…`) no `README.md`, no `README.pt-BR.md`, em `site/github-action.md` e em `site/pt-BR/github-action.md` pela versão nova. O `test/action-docs.test.ts` falha enquanto ela não bater com o `package.json`.
-4. Faça o commit, abra o PR e, depois do merge, marque a tag: `git tag v0.2.0 && git push origin v0.2.0`. A tag precisa ser `v` mais a versão do `package.json`, senão o workflow falha.
-5. Num PR de docs, troque o SHA do exemplo "fixar pelo commit" de `site/github-action.md` e de `site/pt-BR/github-action.md` pelo commit da tag nova (`git rev-parse 'v0.2.0^{commit}'`) e o comentário pela versão nova.
+1. Set `version` in `package.json` (for example `0.2.0`).
+2. In `CHANGELOG.md`, move what is under `[Não lançado]` (Unreleased) to a `## [0.2.0] - YYYY-MM-DD` section. Without that section the workflow fails.
+3. Replace the tag in the Action examples (`douglaskurotaki/apontiq@v…`) in `README.md`, `README.pt-BR.md`, `site/github-action.md` and `site/pt-BR/github-action.md` with the new version. `test/action-docs.test.ts` fails until it matches `package.json`.
+4. Commit, open the PR and, after the merge, create the tag: `git tag v0.2.0 && git push origin v0.2.0`. The tag must be `v` plus the version in `package.json`, or the workflow fails.
+5. In a docs PR, replace the SHA in the "pin to a commit" example in `site/github-action.md` and `site/pt-BR/github-action.md` with the new tag's commit (`git rev-parse 'v0.2.0^{commit}'`), and the comment with the new version.
 
-As tags `vX.Y.Z` não se movem nem se apagam: um ruleset do repositório bloqueia, e as releases são imutáveis. Uma versão errada se corrige com outra.
+The `vX.Y.Z` tags are never moved or deleted: a repository ruleset blocks it, and releases are immutable. A wrong version is fixed with another version.
 
-**Tag maior `v1`.** Existe só a partir da 1.0.0, para quem usa `douglaskurotaki/apontiq` com `@v1` receber as versões compatíveis sem trocar a referência. Na 0.x não há tag maior, porque uma minor ainda pode mudar o comportamento. Depois que o workflow de cada versão 1.x.y terminar verde, mova a `v1` para o mesmo commit:
+**Major tag `v1`.** It exists only from 1.0.0 on, so that anyone who uses `douglaskurotaki/apontiq` with `@v1` gets the compatible versions without changing the reference. In 0.x there is no major tag, because a minor version can still change behavior. After the workflow of each 1.x.y version finishes green, move `v1` to the same commit:
 
 ```bash
 git fetch origin --tags
@@ -111,19 +113,19 @@ git tag -f v1 'v1.2.3^{commit}'
 git push --force origin refs/tags/v1
 ```
 
-A `v1` não dispara o `release.yml`, cujo gatilho é `v*.*.*`, e fica fora do ruleset das tags de versão, por isso pode andar. Ela não tem Release própria. Uma versão incompatível (2.0.0) cria a `v2`, e a `v1` para na última 1.x.
+`v1` does not trigger `release.yml`, whose trigger is `v*.*.*`, and it is outside the ruleset for version tags, so it can move. It has no Release of its own. An incompatible version (2.0.0) creates `v2`, and `v1` stays at the last 1.x.
 
-**Publicação sem token.** O npm aceita o `release.yml` deste repositório pelo OIDC do GitHub (trusted publishing): nenhum token fica guardado em secret, e cada versão publicada sai com atestado de proveniência. A relação de confiança é criada uma vez, por quem mantém o pacote no npm, com 2FA ligado na conta e npm 11.15.0 ou mais novo (o Node 24.0 vem com o 11.3):
+**Publishing without a token.** npm accepts this repository's `release.yml` through GitHub's OIDC (trusted publishing): no token is stored in a secret, and every published version comes with a provenance attestation. The trust relationship is created once, by whoever maintains the package on npm, with 2FA enabled on the account and npm 11.15.0 or newer (Node 24.0 ships with 11.3):
 
 ```bash
-npm install -g npm@11   # o npm trust pede 11.15.0 ou mais novo
+npm install -g npm@11   # npm trust requires 11.15.0 or newer
 npm trust github apontiq --file release.yml --repo douglaskurotaki/apontiq --allow-publish
 ```
 
-Ela aponta para o arquivo pelo nome: renomear o `release.yml` quebra a publicação. Uma versão que já está no npm é pulada com um aviso, e a release no GitHub sai do mesmo jeito.
+It points to the file by name: renaming `release.yml` breaks publishing. A version that is already on npm is skipped with a warning, and the GitHub release is created anyway.
 
-## Conduta
+## Conduct
 
-Quem participa segue o [Código de Conduta](CODE_OF_CONDUCT.md).
+Everyone who participates follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-O código do Apontiq v1 (o visualizador de reviews colados) saiu do repositório e continua no histórico do git, até o commit `59a7a35`.
+The code of Apontiq v1 (the viewer for pasted reviews) was removed from the repository and remains in the git history, up to commit `59a7a35`.

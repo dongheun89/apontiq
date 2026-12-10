@@ -1,29 +1,29 @@
-name: Sugestão
-description: Uma ideia, um caso de uso ou uma melhoria para o Apontiq.
+name: Suggestion
+description: An idea, a use case or an improvement for Apontiq.
 labels: ["enhancement", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Veja antes o [Roadmap](https://apontiq.com/roadmap): se a ideia já tem issue, comente lá.
+        Check the [Roadmap](https://apontiq.com/roadmap) first: if the idea already has an issue, comment there. You can write this issue in English or Portuguese.
   - type: textarea
     id: problem
     attributes:
-      label: Problema
-      description: O que acontece hoje no review do seu time que o Apontiq não resolve?
+      label: Problem
+      description: What happens today in your team's review that Apontiq does not solve?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposta
-      description: Como você imagina a solução? Um comando, uma flag, uma seção no relatório…
+      label: Proposal
+      description: How do you picture the solution? A command, a flag, a section in the report…
     validations:
       required: true
   - type: dropdown
     id: area
     attributes:
-      label: Área
+      label: Area
       multiple: true
       options:
         - scan
@@ -34,10 +34,10 @@ body:
         - reply
         - --run
         - GitHub Action
-        - Documentação
-        - Outra
+        - Documentation
+        - Other
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternativas
-      description: O que você já tentou ou considerou.
+      label: Alternatives
+      description: What you have already tried or considered.

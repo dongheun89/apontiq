@@ -1,17 +1,17 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Dúvida
+  - name: Question
     url: https://github.com/douglaskurotaki/apontiq/discussions/categories/q-a
-    about: Como usar, configurar ou interpretar um resultado. Pergunte nas Discussions.
-  - name: Ideia ainda sem forma
+    about: How to use, configure or interpret a result. Ask in Discussions.
+  - name: Idea still taking shape
     url: https://github.com/douglaskurotaki/apontiq/discussions/categories/ideas
-    about: Para conversar antes de virar sugestão.
-  - name: Mostre como usa
+    about: To talk it over before it becomes a suggestion.
+  - name: Show how you use it
     url: https://github.com/douglaskurotaki/apontiq/discussions/categories/show-and-tell
-    about: Seu workflow, o diagnóstico do seu time ou um jeito de usar que não está na documentação.
-  - name: Documentação
+    about: Your workflow, your team's review diagnosis or a way of using it that is not in the documentation.
+  - name: Documentation
     url: https://apontiq.com/
-    about: Comandos, configuração, GitHub Action e o que vai para o modelo.
-  - name: Relatar uma vulnerabilidade
+    about: Commands, configuration, GitHub Action and what goes to the model.
+  - name: Report a vulnerability
     url: https://github.com/douglaskurotaki/apontiq/security/advisories/new
-    about: Em privado, nunca numa issue pública. Veja o SECURITY.md.
+    about: Privately, never in a public issue. See SECURITY.md.
