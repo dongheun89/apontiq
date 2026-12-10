@@ -17,7 +17,7 @@ const DESCRIPTION = {
 type Lang = "en" | "pt";
 
 function sidebar(lang: Lang): DefaultTheme.SidebarItem[] {
-  const groups: Group[] = ["guide", "commands", "teams"];
+  const groups: Group[] = ["guide", "commands", "teams", "research"];
   return groups.map((group) => ({
     text: GROUP_TITLES[group][lang],
     items: PAGES.filter((page) => page.group === group).map((page) => ({ text: page.title[lang], link: page[lang] })),
@@ -32,14 +32,15 @@ function route(lang: Lang, en: string): string {
 
 function nav(lang: Lang): DefaultTheme.NavItem[] {
   const t = lang === "en"
-    ? { guide: "Guide", commands: "Commands", changelog: "Changelog", npm: "npm package", contributing: "Contributing" }
-    : { guide: "Guia", commands: "Comandos", changelog: "Changelog", npm: "Pacote no npm", contributing: "Contribuindo" };
+    ? { guide: "Guide", commands: "Commands", study: "Study", changelog: "Changelog", npm: "npm package", contributing: "Contributing" }
+    : { guide: "Guia", commands: "Comandos", study: "Estudo", changelog: "Changelog", npm: "Pacote no npm", contributing: "Contribuindo" };
   const prefix = lang === "en" ? "" : "/pt-BR";
   return [
     { text: t.guide, link: route(lang, "/guide/getting-started"), activeMatch: `${prefix}/${lang === "en" ? "guide" : "guia"}/` },
     { text: t.commands, link: route(lang, "/commands/"), activeMatch: `${prefix}/${lang === "en" ? "commands" : "comandos"}/` },
     { text: "GitHub Action", link: route(lang, "/github-action") },
     { text: "Roadmap", link: route(lang, "/roadmap") },
+    { text: t.study, link: route(lang, "/study") },
     {
       text: `v${pkg.version}`,
       items: [

@@ -36,6 +36,7 @@ Apontiq is a CLI that reads the code review history of your GitHub repository, p
 </p>
 <p align="center"><sub>Made-up data (<code>acme/api</code>). The recording is generated from <a href="https://github.com/douglaskurotaki/apontiq/blob/main/.github/assets/demo.tape"><code>.github/assets/demo.tape</code></a> with <a href="https://github.com/charmbracelet/vhs">VHS</a>, and shows the output in Brazilian Portuguese; the CLI speaks English unless your locale is <code>pt*</code> (<a href="https://apontiq.com/commands/#language">Language</a>).</sub></p>
 <p align="center"><sub>Real data: on this repository, 44 CodeRabbit threads across 9 PRs, 93% fixed and 6.8% refused with a reason, none ignored (<a href="https://apontiq.com/guide/how-it-works#on-apontiq-itself">details</a>).</sub></p>
+<p align="center"><sub>Open study: what happened to 18,498 review threads in 24 public repositories that get review from bots (<a href="https://apontiq.com/study">method and numbers</a>).</sub></p>
 
 ## Why
 

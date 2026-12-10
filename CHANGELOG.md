@@ -11,6 +11,7 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 - Placar dos revisores no diagnóstico do `scan` (markdown e campo `reviewerScorecard` no `--json`): uma linha por bot, pelo login, e as pessoas agrupadas em colegas e autor do PR, sem nome, com a fatia de cada fechamento, o resolvido sem registro separado entre linha alterada e sem mudança, a coluna "mudou o código" e, com classificador, a fatia em tema grave e a de graves ignorados. Resposta de bot não conta como resposta de ninguém, nem no veredito: o placar lê o veredito só sobre as respostas de pessoas.
 - Quando o `claude -p` ou o `codex exec` falha por autenticação (sem login, login não lido, sessão expirada, chave de API pedida), o `scan` e o `status` param no primeiro lote com uma mensagem que diz a causa e o próximo passo (`claude` ou `codex login`, ou `--no-classify`). Os outros erros de lote seguem como antes.
 - `scan`: os PRs lidos vão para o cache a cada página, e o `scan` seguinte pede ao GitHub só os PRs mergeados ou atualizados depois do anterior e os que ainda faltam na janela. `--refresh` ignora os PRs do cache e lê a janela de novo.
+- Estudo aberto no site (<https://apontiq.com/study>, em pt-BR em `/pt-BR/estudo`): o `scan`, sem classificador, em 24 repositórios públicos que recebem review de bots, com os números agregados por tipo de revisor e por bot, o critério de escolha escrito antes de rodar, os limites e como reproduzir. O ADR-0012 diz o que pode ser publicado.
 
 ### Mudado
 

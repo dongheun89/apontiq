@@ -1,6 +1,6 @@
 // Plain TypeScript with no VitePress import: test/site-pages.test.ts loads this file from the root project.
 
-export type Group = "guide" | "commands" | "teams";
+export type Group = "guide" | "commands" | "teams" | "research";
 
 export interface Page {
   /** Route of the English page, at the root. A trailing slash means the folder's index.md. */
@@ -10,6 +10,8 @@ export interface Page {
   title: { en: string; pt: string };
   /** Sidebar group; the home page has none. */
   group?: Group;
+  /** Created after pt-BR moved under /pt-BR/: no old address ever pointed to it. */
+  noOldAddress?: true;
 }
 
 export const PT_PREFIX = "/pt-BR";
@@ -18,6 +20,7 @@ export const GROUP_TITLES: Record<Group, { en: string; pt: string }> = {
   guide: { en: "Guide", pt: "Guia" },
   commands: { en: "Commands", pt: "Comandos" },
   teams: { en: "Teams", pt: "Times" },
+  research: { en: "Research", pt: "Pesquisa" },
 };
 
 /** One row per page, in sidebar order. */
@@ -37,6 +40,7 @@ export const PAGES: readonly Page[] = [
   { en: "/commands/run", pt: "/pt-BR/comandos/run", title: { en: "--run", pt: "--run" }, group: "commands" },
   { en: "/github-action", pt: "/pt-BR/github-action", title: { en: "GitHub Action", pt: "GitHub Action" }, group: "teams" },
   { en: "/roadmap", pt: "/pt-BR/roadmap", title: { en: "Roadmap", pt: "Roadmap" }, group: "teams" },
+  { en: "/study", pt: "/pt-BR/estudo", title: { en: "Open study", pt: "Estudo aberto" }, group: "research", noOldAddress: true },
 ];
 
 /** Markdown file of a route, relative to site/. */
@@ -68,6 +72,7 @@ export function translationOf(relativePath: string, lang: "en" | "pt"): string |
  * address is now the English page.
  */
 export function oldAddress(page: Page): string | null {
+  if (page.noOldAddress) return null;
   const old = page.pt.slice(PT_PREFIX.length);
   return old === page.en ? null : old;
 }

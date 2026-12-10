@@ -86,7 +86,9 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
 - As saídas `--json` do `status` e do `resolve` carregam `schemaVersion`. Dentro de uma versão, só ganham campos; renomear ou remover um campo sobe a versão. As do `scan` e do `preflight` não têm versão.
 - Texto de comentário de review é dado não confiável, porque qualquer pessoa o escreve. Ele só chega a um modelo ou agente por `cleanCommentText`/`indentCommentText` (`src/domain/comment-text.ts`), recuado e citado.
 - A severidade escrita por um bot só vale no comentário de abertura dele, lida do texto bruto, antes da limpeza (ADR-0007).
-- Dados de repositórios analisados (PRs, comentários, relatórios) nunca entram neste repositório (ADR-0004). As fixtures usam dados inventados (`acme/api`). A exceção são os números agregados do diagnóstico do próprio Apontiq, no README e no site, sem texto de comentário.
+- Dados de repositórios analisados (PRs, comentários, relatórios) nunca entram neste repositório (ADR-0004). As fixtures usam dados inventados (`acme/api`). Há duas exceções, sem texto de comentário:
+  - os números agregados do diagnóstico do próprio Apontiq, no README e no site;
+  - o estudo aberto (ADR-0012): números agregados de vários repositórios públicos, com a lista dos repositórios e os logins dos bots. Nada de número de um repositório só, pessoas ou links de PR, e número por bot só com o bot em 3 ou mais repositórios.
 
 ## Testes
 

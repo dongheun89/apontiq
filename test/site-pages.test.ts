@@ -45,6 +45,10 @@ describe("site pages", () => {
     }
   });
 
+  it("leaves no old address to a page created after pt-BR moved under /pt-BR/", () => {
+    assert.equal(oldAddress(PAGES.find((page) => page.en === "/study")!), null);
+  });
+
   it("sends an old address to the pt-BR page with the same anchor", () => {
     const html = redirectHtml("/pt-BR/guia/como-funciona");
     assert.match(html, /location\.replace\("\/pt-BR\/guia\/como-funciona" \+ location\.search \+ location\.hash\)/);
