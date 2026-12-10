@@ -7,7 +7,7 @@ apontiq --version
 ```
 
 ::: info
-Part of the CLI output is still in Brazilian Portuguese: most messages, the `status` output and the briefs. The help, the argument parsing errors and the `scan` progress and report already follow the [language](#language) of your environment. The output samples in these docs are shown exactly as printed. The [glossary below](#output-glossary) maps the terms you will see.
+Part of the CLI output is still in Brazilian Portuguese: most messages, the `status` output and the briefs. The help, the argument parsing errors, the `scan` progress and report and `init` already follow the [language](#language) of your environment. The output samples in these docs are shown exactly as printed. The [glossary below](#output-glossary) maps the terms you will see.
 :::
 
 | Command | When to use | What it does | Talks to |
@@ -52,7 +52,7 @@ $ APONTIQ_LANG=pt-BR apontiq scan --bogus
 apontiq: Opção desconhecida: --bogus. Veja apontiq scan --help.
 ```
 
-For now, these follow the language: the general help, each command's `--help`, the argument parsing errors (an unknown command or option, an option missing its value or given one it does not take, and an unexpected argument) and the progress lines and report of `scan`. The checks on values (such as `--max-prs 0` or `--since yesterday`), the classifier's progress and the rest of the output are still in Portuguese. Identifiers stay the same in both languages: the states and theme slugs in `--json`, the `apontiq/fechamento` commit status and the keys and values of `.apontiq.json`.
+For now, these follow the language: the general help, each command's `--help`, the argument parsing errors (an unknown command or option, an option missing its value or given one it does not take, and an unexpected argument), the progress lines and report of `scan`, and [`init`](/commands/init#language), which writes its output, the skill and the AGENTS.md block in the language. The checks on values (such as `--max-prs 0` or `--since yesterday`), the classifier's progress and the rest of the output are still in Portuguese. Identifiers stay the same in both languages: the states and theme slugs in `--json`, the `apontiq/fechamento` commit status and the keys and values of `.apontiq.json`.
 
 ## Output glossary {#output-glossary}
 
@@ -94,6 +94,5 @@ The terms below appear in the CLI output in Portuguese. JSON keys are in English
 | `Resolver o PR`, `Id`, `Ids` | resolve the PR, id, ids | `resolve` |
 | `Próximos passos`, `caminhos sensíveis` | next steps, sensitive paths | `--run` |
 | `corrigir`, `recusar` | fix, refuse: the agent's decision for each id | `--run` |
-| `criado`, `atualizado`, `sem mudança`, `pulado` | created, updated, unchanged, skipped | `init` |
 | `Corrigido em <sha>.`, `Não vou aplicar: <motivo>` | Fixed in `<sha>`., I won't apply this: `<reason>` | `reply` |
 | `<comando>`, `[opções]`, `<dono/nome>`, `<nome>`, `<modelo>`, `<janela>`, `<arquivo>`, `<motivo>`, `AAAA-MM-DD` | command, options, owner/name, name, model, window, file, reason, YYYY-MM-DD | the options tables, and `--help` in Portuguese |

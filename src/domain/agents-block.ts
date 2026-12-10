@@ -1,3 +1,5 @@
+import { messagesFor, type Language } from "../i18n/language.ts";
+
 export const BLOCK_START = "<!-- apontiq:start -->";
 export const BLOCK_END = "<!-- apontiq:end -->";
 
@@ -11,7 +13,7 @@ function occurrences(text: string, marker: string): number[] {
  * The file text with `block` (markers included) in place of the marked block, or appended when there is none.
  * `existing` null means the file does not exist. Malformed markers throw: guessing where the block ends could eat the dev's text.
  */
-export function upsertMarkedBlock(existing: string | null, block: string): string {
+export function upsertMarkedBlock(existing: string | null, block: string, language: Language): string {
   if (existing === null || !existing.trim()) return `${block}\n`;
 
   const starts = occurrences(existing, BLOCK_START);
@@ -21,10 +23,7 @@ export function upsertMarkedBlock(existing: string | null, block: string): strin
   const start = starts[0]!;
   const end = ends[0]!;
   if (starts.length !== 1 || ends.length !== 1 || end < start) {
-    throw new Error(
-      `os marcadores do apontiq estão malformados (${starts.length} ${BLOCK_START}, ${ends.length} ${BLOCK_END}). ` +
-        `Corrija à mão: deixe um ${BLOCK_START} seguido de um ${BLOCK_END}, ou apague os dois, e rode de novo.`,
-    );
+    throw new Error(messagesFor(language).init.malformedMarkers(starts.length, ends.length, BLOCK_START, BLOCK_END));
   }
   return existing.slice(0, start) + block + existing.slice(end + BLOCK_END.length);
 }

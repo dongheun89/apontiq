@@ -3,6 +3,8 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { upsertMarkedBlock } from "../domain/agents-block.ts";
 import { repoRoot } from "../git.ts";
+import type { Messages } from "../i18n/en.ts";
+import { messagesFor, type Language } from "../i18n/language.ts";
 import { AGENTS_PATH, CONFIG_PATH, SKILL_PATH, agentsBlock, configFile, skillFile } from "../init/templates.ts";
 import type { Command } from "./command.ts";
 
@@ -29,7 +31,8 @@ export const nodeInitFs: InitFs = {
   },
 };
 
-export type InitAction = "criado" | "atualizado" | "sem mudança" | "pulado";
+/** The same in every language; the output prints the label of `init.actions` in the tables. */
+export type InitAction = keyof Messages["init"]["actions"];
 
 export interface InitFileResult {
   /** Relative to the repository root. */
@@ -43,6 +46,8 @@ export interface InitOptions {
   /** Overwrites a skill that differs from the default; never the config. */
   force: boolean;
   dryRun: boolean;
+  /** Of the skill, the AGENTS.md block and the notes. */
+  language: Language;
 }
 
 export interface InitDeps {
@@ -53,38 +58,45 @@ interface Plan extends InitFileResult {
   content?: string;
 }
 
-function planConfig(existing: string | null): Plan {
-  if (existing !== null) return { file: CONFIG_PATH, action: "pulado", note: "já existe; o init nunca sobrescreve a configuração" };
+function planConfig(existing: string | null, language: Language): Plan {
+  if (existing !== null) return { file: CONFIG_PATH, action: "pulado", note: messagesFor(language).init.configExists };
   return { file: CONFIG_PATH, action: "criado", content: configFile() };
 }
 
-function planSkill(existing: string | null, force: boolean): Plan {
-  const content = skillFile();
+/** A skill in the other language is content like any other: it only changes with --force. */
+function planSkill(existing: string | null, force: boolean, language: Language): Plan {
+  const content = skillFile(language);
   if (existing === null) return { file: SKILL_PATH, action: "criado", content };
   if (existing === content) return { file: SKILL_PATH, action: "sem mudança" };
-  if (!force) return { file: SKILL_PATH, action: "pulado", note: "já existe com outro conteúdo; use --force para sobrescrever" };
+  if (!force) {
+    const messages = messagesFor(language).init;
+    const other: Language = language === "en" ? "pt-BR" : "en";
+    const note = existing === skillFile(other) ? messages.skillInOtherLanguage : messages.skillDiffers;
+    return { file: SKILL_PATH, action: "pulado", note };
+  }
   return { file: SKILL_PATH, action: "atualizado", content };
 }
 
-function planAgents(existing: string | null): Plan {
+/** The block is replaced in place, so a run in the other language swaps it instead of adding a second one. */
+function planAgents(existing: string | null, language: Language): Plan {
   let content: string;
   try {
-    content = upsertMarkedBlock(existing, agentsBlock());
+    content = upsertMarkedBlock(existing, agentsBlock(language), language);
   } catch (error) {
     throw new Error(`${AGENTS_PATH}: ${(error as Error).message}`);
   }
   if (existing === null) return { file: AGENTS_PATH, action: "criado", content };
   if (content === existing) return { file: AGENTS_PATH, action: "sem mudança" };
-  return { file: AGENTS_PATH, action: "atualizado", note: "só o bloco do apontiq", content };
+  return { file: AGENTS_PATH, action: "atualizado", note: messagesFor(language).init.agentsBlockOnly, content };
 }
 
 /** Plans every file before writing any, so an AGENTS.md with broken markers leaves the repository untouched. */
 export async function runInit(options: InitOptions, deps: InitDeps): Promise<InitFileResult[]> {
   const path = (file: string) => join(options.root, file);
   const plans = [
-    planConfig(await deps.fs.read(path(CONFIG_PATH))),
-    planSkill(await deps.fs.read(path(SKILL_PATH)), options.force),
-    planAgents(await deps.fs.read(path(AGENTS_PATH))),
+    planConfig(await deps.fs.read(path(CONFIG_PATH)), options.language),
+    planSkill(await deps.fs.read(path(SKILL_PATH)), options.force, options.language),
+    planAgents(await deps.fs.read(path(AGENTS_PATH)), options.language),
   ];
   if (!options.dryRun) {
     for (const plan of plans) {
@@ -94,10 +106,11 @@ export async function runInit(options: InitOptions, deps: InitDeps): Promise<Ini
   return plans.map(({ file, action, note }) => (note ? { file, action, note } : { file, action }));
 }
 
-export function renderInitResult(results: readonly InitFileResult[], dryRun: boolean): string {
-  const width = Math.max(...results.map((result) => result.action.length));
-  const lines = results.map(({ file, action, note }) => `  ${action.padEnd(width)}  ${file}${note ? ` (${note})` : ""}`);
-  const header = dryRun ? "apontiq init --dry-run: nada foi gravado. Sem a flag, o init faria:" : "apontiq init:";
+export function renderInitResult(results: readonly InitFileResult[], dryRun: boolean, language: Language): string {
+  const messages = messagesFor(language).init;
+  const width = Math.max(...results.map(({ action }) => messages.actions[action].length));
+  const lines = results.map(({ file, action, note }) => `  ${messages.actions[action].padEnd(width)}  ${file}${note ? ` (${note})` : ""}`);
+  const header = dryRun ? messages.dryRunHeader : "apontiq init:";
   return `${header}\n${lines.join("\n")}\n`;
 }
 
@@ -113,10 +126,10 @@ export function createInitCommand(fs: InitFs): Command {
         },
       });
       const root = await repoRoot(context.git, context.cwd);
-      if (!root) throw new Error("Rode o apontiq init dentro de um repositório git.");
+      if (!root) throw new Error(messagesFor(context.language).init.notInRepository);
       const dryRun = values["dry-run"];
-      const results = await runInit({ root, force: values.force, dryRun }, { fs });
-      context.stdout(renderInitResult(results, dryRun));
+      const results = await runInit({ root, force: values.force, dryRun, language: context.language }, { fs });
+      context.stdout(renderInitResult(results, dryRun, context.language));
     },
   };
 }
