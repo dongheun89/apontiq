@@ -22,6 +22,7 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 ### Corrigido
 
 - `scan` sem classificador (`--no-classify` ou lote que falhou): a thread em que uma pessoa respondeu sem citar SHA não aparece mais como ignorada. No Fechamento e no Placar dos revisores, a coluna Ignorado se divide em "Sem resposta" e "Com resposta, sem veredito", e resposta de bot não conta como resposta. Uma linha no topo do relatório diz que, sem classificador, o Corrigido só conta o SHA citado pelo autor. No `--json`, cada contagem de fechamento ganha `repliedWithoutVerdict`; os estados não mudam.
+- `scan`: a linha de progresso `N PRs lidos (mais antigo: <data>)` mostra a data do PR mais antigo lido dentro da janela. Antes, a página que chegava ao início da janela mostrava a data de um PR anterior a ela. O `--json` ganha os percentuais com o mesmo arredondamento do markdown (`closurePercentages`, `closureByKindPercentages` e um `percent` ou `percentages` ao lado de cada contagem que o relatório mostra em porcentagem, inclusive `noReply` e `repliedWithoutVerdict`, as duas partes de Ignorado), sem mudar as contagens nem os valores exatos de `share`.
 
 ## [0.2.0] - 2026-12-10
 

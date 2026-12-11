@@ -9,7 +9,7 @@ export interface SyncOptions {
   pageSize?: number;
   /** Persists a page as soon as it is read; `progress` comes only once the cache holds what it claims. */
   save: (prs: PullRequest[], progress?: HistoryProgress) => Promise<void>;
-  /** After each page: the PRs read so far in this run and, by creation date, the oldest one of the page. */
+  /** After each page: the PRs read so far in this run and, by creation date, the oldest one read inside the window. */
   onPage?: (order: MergedOrder, read: number, oldestCreatedAt?: string) => void;
 }
 
@@ -48,7 +48,8 @@ export async function syncMergedHistory(graphql: GraphQL, repo: RepoRef, history
       updatedThrough: progress?.updatedThrough ?? latest(page.pullRequests.map((entry) => entry.updatedAt)),
     };
     await options.save(prs, history.progress);
-    options.onPage?.("CREATED_AT", read, oldest);
+    // The page that reaches the window start also brings PRs from before it: they are not the window's oldest.
+    options.onPage?.("CREATED_AT", read, prs.findLast((pr) => pr.createdAt >= sinceIso)?.createdAt ?? oldestInWindow(history, sinceIso));
   }
 }
 
@@ -106,6 +107,14 @@ function needsOlder(history: PullRequestHistory, sinceIso: string, maxPrs: numbe
   let covered = 0;
   for (const pr of history.pullRequests.values()) if (pr.createdAt >= progress.oldest) covered += 1;
   return covered < maxPrs;
+}
+
+function oldestInWindow(history: PullRequestHistory, sinceIso: string): string | undefined {
+  let oldest: string | undefined;
+  for (const pr of history.pullRequests.values()) {
+    if (pr.createdAt >= sinceIso && (oldest === undefined || pr.createdAt < oldest)) oldest = pr.createdAt;
+  }
+  return oldest;
 }
 
 /** The PRs of the window, newest first, at most `maxPrs`. */

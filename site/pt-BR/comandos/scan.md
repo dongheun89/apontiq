@@ -54,6 +54,13 @@ Depois do fechamento vêm os achados graves ignorados, o Placar dos revisores, o
 | `--json` | — | Relatório em JSON |
 | `--out <arquivo>` | stdout | Grava o relatório num arquivo |
 
+A linha de progresso `N PRs lidos (mais antigo: <data>)` traz a data do PR mais antigo lido **dentro da janela**: a página que chega ao início da janela também traz PRs anteriores, e a data deles fica de fora. No `apontiq scan --json`, toda contagem que o relatório mostra em porcentagem vem com essa porcentagem, arredondada como no markdown: `closurePercentages`, `closureByKindPercentages` e um campo `percent` ou `percentages` ao lado das contagens do Placar, dos temas, dos caminhos, das Regras do time e da medição do preflight. 10 de 16 dá `63` no JSON e `63%` no markdown; uma amostra vazia dá `null`. As duas colunas em que o markdown divide Ignorado quando alguma thread fica sem veredito saem sempre no JSON, como `noReply` e `repliedWithoutVerdict`, ao lado de `ignorado`. As contagens e os valores exatos de `share` não mudam.
+
+```json
+"closure": { "total": 16, "corrigido": 6, "recusado": 0, "resolvido_sem_registro": 0, "alterado_sem_registro": 0, "ignorado": 10, "repliedWithoutVerdict": 0 },
+"closurePercentages": { "corrigido": 38, "recusado": 0, "resolvido_sem_registro": 0, "alterado_sem_registro": 0, "ignorado": 63, "noReply": 63, "repliedWithoutVerdict": 0 }
+```
+
 Para referência de tempo: 80 PRs de um repositório público grande deram 289 threads, classificadas em cerca de 1 minuto. Dentro de um clone, a primeira execução também liga as Regras do time a temas (veja [Regras do time](#regras-do-time)), e essa parte é a mais lenta: algumas centenas de regras levam alguns minutos, com o progresso no log (`Regras: 40/180`). O resultado fica no cache, então as execuções seguintes pulam essa etapa.
 
 ### Quando o classificador não está logado {#login-do-classificador}

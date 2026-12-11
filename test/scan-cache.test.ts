@@ -75,6 +75,20 @@ describe("scan PR cache", () => {
 
   const cachedNumbers = async () => ((await createCache(join(base, "acme", "api")).loadPullRequests()) ?? []).map((entry) => entry.number).sort((a, b) => a - b);
 
+  it("logs the oldest PR inside the window and writes the JSON with the rounded percentages", async () => {
+    const { code, report, logs } = await scan((variables) => history(variables));
+
+    assert.equal(code, 0);
+    // The last page also brings PR 1, from 2026-03-01, before the window.
+    assert.deepEqual(logs.filter((line) => /PRs lidos/.test(line)), [
+      "  2 PRs lidos (mais antigo: 2026-11-25)",
+      "  4 PRs lidos (mais antigo: 2026-11-15)",
+      "  6 PRs lidos (mais antigo: 2026-11-10)",
+    ]);
+    assert.equal(report!.pullRequests, 5);
+    assert.deepEqual((report as unknown as { closurePercentages: Record<string, number | null> }).closurePercentages.ignorado, null);
+  });
+
   it("stops on a rate limit with the reset time, keeping the pages read in the cache", async () => {
     const { code, logs } = await scan((variables) => (variables.cursor === "c2" ? rateLimited() : history(variables)));
 

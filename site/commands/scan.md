@@ -54,6 +54,13 @@ After the closure come the ignored severe findings, the reviewer scorecard, the 
 | `--json` | — | Report in JSON |
 | `--out <file>` | stdout | Writes the report to a file |
 
+The progress line `N PRs read (oldest: <date>)` gives the date of the oldest PR read **inside the window**: the page that reaches the window start also brings older PRs, and their dates are left out. In `apontiq scan --json`, every count the report shows as a percentage comes with that percentage, rounded as in the markdown: `closurePercentages`, `closureByKindPercentages`, and a `percent` or `percentages` field next to the counts of the scorecard, the themes, the paths, the team rules and the preflight measurement. 10 of 16 is `63` in the JSON and `63%` in the markdown; an empty sample is `null`. The two columns the markdown splits Ignored into when some thread has no verdict are always in the JSON, as `noReply` and `repliedWithoutVerdict`, next to `ignorado`. The counts and the exact `share` values stay as they were.
+
+```json
+"closure": { "total": 16, "corrigido": 6, "recusado": 0, "resolvido_sem_registro": 0, "alterado_sem_registro": 0, "ignorado": 10, "repliedWithoutVerdict": 0 },
+"closurePercentages": { "corrigido": 38, "recusado": 0, "resolvido_sem_registro": 0, "alterado_sem_registro": 0, "ignorado": 63, "noReply": 63, "repliedWithoutVerdict": 0 }
+```
+
 For a sense of timing: 80 PRs from a large public repository gave 289 threads, classified in about 1 minute. Inside a clone, the first run also links the team rules to themes (see [Team rules](#team-rules)), and that part is the slowest: a few hundred rules take a few minutes, with progress in the log (`Rules: 40/180`). The result stays in the cache, so later runs skip this step.
 
 ### When the classifier is not logged in {#classifier-login}

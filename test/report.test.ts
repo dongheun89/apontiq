@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildReport, pathPrefix, pathPriors, toRows, type FindingRow } from "../src/report/aggregate.ts";
+import { messagesFor } from "../src/i18n/language.ts";
+import { renderScanJson } from "../src/report/json.ts";
 import { percent, renderMarkdown } from "../src/report/markdown.ts";
 import type { Classification } from "../src/domain/types.ts";
 import type { TeamRuleReport } from "../src/report/team-rules.ts";
@@ -292,5 +294,85 @@ describe("percent", () => {
     assert.equal(percent(1, 30, "pt-BR"), "3,3%");
     assert.equal(percent(1, 3, "pt-BR"), "33%");
     assert.equal(percent(0, 0, "pt-BR"), "—");
+  });
+});
+
+describe("scan JSON and Markdown percentage parity", () => {
+  it("rounds a 10-of-16 share to 63% in both formats and keeps the exact JSON share", () => {
+    const report = buildReport({
+      repo: "acme/api", since: new Date("2026-06-01"), until: new Date("2026-12-10"), prs: [], classifiers: [],
+      rows: [
+        ...Array.from({ length: 10 }, () => row("src/a.ts", "nomeacao-estilo")),
+        ...Array.from({ length: 6 }, () => row("src/b.ts", "logica-incorreta", { closure: "corrigido", closureWithoutBotReplies: "corrigido" })),
+      ],
+    });
+    const json = JSON.parse(renderScanJson(report));
+    assert.equal(json.themes[0].share, 0.625);
+    assert.equal(json.themes[0].percent, 63);
+    assert.equal(json.closure.ignorado, 10, "the counts stay as they were");
+    assert.equal(json.closurePercentages.ignorado, 63);
+    assert.equal(json.closurePercentages.corrigido, 38);
+    assert.equal(json.closureByKindPercentages.peer.ignorado, null, "no sample");
+    assert.equal(json.reviewerScorecard[0].percentages.ignorado, 63);
+    assert.equal(json.reviewerScorecard[0].percentages.changedCode, 38);
+    for (const language of ["en", "pt-BR"] as const) {
+      const markdown = renderMarkdown(report, language);
+      assert.match(markdown, /\| nomeacao-estilo \| 10 \| 63% \|/);
+      assert.match(markdown, /\| \*\*Total\*\* \| 16 \| 38% \| 0% \| 0% \| 0% \| 63% \|/);
+    }
+  });
+
+  it("keeps one decimal below 10% in both formats", () => {
+    const report = buildReport({
+      repo: "acme/api", since: new Date("2026-06-01"), until: new Date("2026-12-10"), prs: [], classifiers: [],
+      rows: [row("src/a.ts", "nomeacao-estilo", { closure: "corrigido" }), ...Array.from({ length: 29 }, () => row("src/a.ts", "nomeacao-estilo"))],
+    });
+    assert.equal(JSON.parse(renderScanJson(report)).closurePercentages.corrigido, 3.3);
+    assert.match(renderMarkdown(report, "en"), /\| \*\*Total\*\* \| 30 \| 3\.3% \|/);
+    assert.match(renderMarkdown(report, "pt-BR"), /\| \*\*Total\*\* \| 30 \| 3,3% \|/);
+  });
+});
+
+describe("scan JSON percentages when Ignored is split", () => {
+  it("gives the no-reply and replied-without-verdict shares the markdown shows", () => {
+    const report = buildReport({
+      repo: "acme/api", since: new Date("2026-06-01"), until: new Date("2026-12-10"), prs: [], classifiers: [],
+      rows: [
+        ...Array.from({ length: 10 }, () => row("src/a.ts", null, { repliedWithoutVerdict: true, repliedWithoutPeopleVerdict: true })),
+        ...Array.from({ length: 6 }, () => row("src/b.ts", null)),
+      ],
+    });
+    const json = JSON.parse(renderScanJson(report));
+    assert.equal(json.closure.repliedWithoutVerdict, 10);
+    assert.deepEqual([json.closurePercentages.ignorado, json.closurePercentages.repliedWithoutVerdict, json.closurePercentages.noReply], [100, 63, 38]);
+    assert.deepEqual([json.closureByKindPercentages.bot.repliedWithoutVerdict, json.closureByKindPercentages.bot.noReply], [63, 38]);
+    assert.equal(json.closureByKindPercentages.peer.noReply, null, "no sample");
+    const score = json.reviewerScorecard[0].percentages;
+    assert.deepEqual([score.ignorado, score.repliedWithoutVerdict, score.noReply], [100, 63, 38]);
+    for (const language of ["en", "pt-BR"] as const) {
+      const markdown = renderMarkdown(report, language);
+      assert.match(markdown, /\| \*\*Total\*\* \| 16 \| 0% \| 0% \| 0% \| 0% \| 38% \| 63% \|/);
+      assert.match(markdown, /\| `coderabbitai\[bot\]` \| 16 \| 1 \| 0% \| 0% \| 0% \| 0% \| 0% \| 38% \| 63% \| 0% \|/);
+    }
+  });
+
+  it("gives the repeats and unique shares of the scorecard", () => {
+    const report = buildReport({
+      repo: "acme/api", since: new Date("2026-06-01"), until: new Date("2026-12-10"), prs: [], classifiers: [],
+      rows: Array.from({ length: 16 }, () => row("src/a.ts", "nomeacao-estilo")),
+    });
+    const score = { ...report.reviewerScorecard[0]!, repeats: 10, unique: 6 };
+    const json = JSON.parse(renderScanJson({ ...report, reviewerScorecard: [score] }));
+    assert.deepEqual([json.reviewerScorecard[0].percentages.repeats, json.reviewerScorecard[0].percentages.unique], [63, 38]);
+    assert.match(renderMarkdown({ ...report, reviewerScorecard: [score] }, "en"), /\| 63% \| 38% \|\n/);
+  });
+});
+
+describe("scan progress line without a date", () => {
+  it("leaves the date out in both languages when no PR read is inside the window", () => {
+    assert.equal(messagesFor("en").scan.readBack(1, null), "1 PR read");
+    assert.equal(messagesFor("pt-BR").scan.readBack(1, null), "1 PR lido");
+    assert.equal(messagesFor("en").scan.readBack(2, "2026-11-10"), "2 PRs read (oldest: 2026-11-10)");
+    assert.equal(messagesFor("pt-BR").scan.readBack(2, "2026-11-10"), "2 PRs lidos (mais antigo: 2026-11-10)");
   });
 });

@@ -3,6 +3,7 @@ import type { Messages } from "../i18n/en.ts";
 import { formatDay, formatNumber } from "../i18n/format.ts";
 import { messagesFor, type Language } from "../i18n/language.ts";
 import type { ClosureCounts, ScanReport } from "./aggregate.ts";
+import { roundedPercent } from "./percent.ts";
 import { renderPreflight } from "./preflight-markdown.ts";
 import type { TeamRulesSection } from "./team-rules.ts";
 
@@ -13,9 +14,8 @@ const MAX_RULES = 20;
 const MAX_RULE_CHARS = 140;
 
 export function percent(part: number, total: number, language: Language): string {
-  if (total === 0) return "—";
-  const value = (100 * part) / total;
-  return `${formatNumber(value, language, value < 10 ? 1 : 0)}%`;
+  const value = roundedPercent(part, total);
+  return value === null ? "—" : `${formatNumber(value, language, 1)}%`;
 }
 
 /** What every section needs to write in one language. */
@@ -216,8 +216,8 @@ function teamRulesLines(section: TeamRulesSection, { t: { teamRules: t }, langua
       sha: rule.sha,
       theme: rule.theme!,
       windowDays,
-      before: { share: percent(before.share, 1, language), themeThreads: before.themeThreads, threads: before.threads },
-      after: { share: percent(after.share, 1, language), themeThreads: after.themeThreads, threads: after.threads },
+      before: { share: percent(before.themeThreads, before.threads, language), themeThreads: before.themeThreads, threads: before.threads },
+      after: { share: percent(after.themeThreads, after.threads, language), themeThreads: after.themeThreads, threads: after.threads },
     });
     out.push(`- ${line}`);
   }
