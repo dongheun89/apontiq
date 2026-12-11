@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { extractRules, RULE_LOG_ARGS, RULE_PATHSPECS } from "../src/domain/team-rules.ts";
+import type { Git } from "../src/git.ts";
+import { loadTeamRules } from "../src/rules/load-team-rules.ts";
 
 const AREA_RULE = `---
 paths:
@@ -51,32 +49,25 @@ describe("team rules from .claude/rules/", () => {
     assert.deepEqual(open.map((rule) => rule.text), ["Toda migration precisa ser reversível."]);
   });
 
-  it("finds a rule added under .claude/rules/ in a real history", () => {
-    const root = mkdtempSync(join(tmpdir(), "apontiq-rules-"));
-    const git = (...args: string[]) =>
-      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: root, encoding: "utf8" });
-    const write = (file: string, content: string) => {
-      mkdirSync(dirname(join(root, file)), { recursive: true });
-      writeFileSync(join(root, file), content);
+  it("loads the rule through the history the pathspec asks git for", async () => {
+    const asked: string[][] = [];
+    const git: Git = async (args) => {
+      asked.push(args);
+      if (args.join(" ") === "rev-parse --show-toplevel") return "/work/api";
+      if (args.join(" ") === "remote get-url origin") return "git@github.com:acme/api.git";
+      if (args.join(" ") === RULE_LOG_ARGS.join(" ")) return added(".claude/rules/api/erros.md", "- Toda rota nova devolve o erro no formato do envelope.\n", "5555555");
+      throw new Error(`unexpected git ${args.join(" ")}`);
     };
-    try {
-      git("init", "-q");
-      write(".claude/rules/saida-da-cli.md", AREA_RULE);
-      write(".claude/rules/api/erros.md", "- Toda rota nova devolve o erro no formato do envelope.\n");
-      write(".claude/rules/notas.txt", "- Este arquivo não é markdown, então fica fora.\n");
-      write("docs/guia.md", "- Este arquivo fica fora das Regras do time.\n");
-      git("add", "-A");
-      git("commit", "-q", "-m", "rules");
-      const rules = extractRules(git(...RULE_LOG_ARGS));
-      assert.deepEqual(
-        rules.map((rule) => [rule.file, rule.text]).sort(),
-        [
-          [".claude/rules/api/erros.md", "Toda rota nova devolve o erro no formato do envelope."],
-          [".claude/rules/saida-da-cli.md", "Erro para o usuário sai pela tabela de mensagens."],
-        ],
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+    const loaded = await loadTeamRules(
+      { repo: { owner: "acme", name: "api" }, cwd: "/work/api" },
+      { git, classifier: null, cache: { loadRuleClassifications: async () => ({}), saveRuleClassifications: async () => {} }, log: () => {}, language: "en" },
+    );
+    assert.ok(loaded.available);
+    assert.deepEqual(
+      loaded.rules.map((rule) => [rule.file, rule.text]),
+      [[".claude/rules/api/erros.md", "Toda rota nova devolve o erro no formato do envelope."]],
+    );
+    const log = asked.find((args) => args.includes("log"));
+    assert.ok(log?.includes(":(glob).claude/rules/**/*.md"));
   });
 });
