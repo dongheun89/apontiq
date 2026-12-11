@@ -24,7 +24,7 @@ O classificador não recebe os arquivos do repositório nem o diff. Um trecho de
 
 | Agente | O que passa |
 |---|---|
-| Os dois | `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TMP`, `TEMP`, `TERM`, `COLORTERM`, `NO_COLOR`, `FORCE_COLOR`, `TZ`, `LANG` e todo `LC_*`; `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` e `XDG_RUNTIME_DIR`; `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` e `SSL_CERT_DIR`; `DO_NOT_TRACK`; no Windows, `SYSTEMROOT`, `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `COMSPEC` e `PATHEXT` |
+| Os dois | `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TMP`, `TEMP`, `TERM`, `COLORTERM`, `NO_COLOR`, `FORCE_COLOR`, `TZ`, `LANG` e todo `LC_*`; `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` e `XDG_RUNTIME_DIR`; `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` e `SSL_CERT_DIR`; `DO_NOT_TRACK`; no Windows, `SYSTEMROOT`, `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `COMSPEC` e `PATHEXT`, mais o `NoDefaultCurrentDirectoryInExePath`, que o Apontiq define, com o `PATH` reduzido às entradas absolutas ([`--run`](/pt-BR/comandos/run)) |
 | Claude Code | `CLAUDE_CONFIG_DIR` e `CLAUDE_CODE_OAUTH_TOKEN`; `ANTHROPIC_CONFIG_DIR`, que o Apontiq aponta para uma pasta vazia criada para a execução, como acima; as da [rede corporativa](https://code.claude.com/docs/en/network-config), `CLAUDE_CODE_CERT_STORE`, `CLAUDE_CODE_CLIENT_CERT`, `CLAUDE_CODE_CLIENT_KEY` e `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`; `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING` e `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` |
 | Codex | `CODEX_HOME`, `CODEX_CA_CERTIFICATE` e `ALL_PROXY` |
 

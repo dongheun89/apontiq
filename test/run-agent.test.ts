@@ -1,10 +1,24 @@
 import assert from "node:assert/strict";
+import type { ChildProcess, SpawnOptions } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { existsSync, readdirSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { Writable } from "node:stream";
 import { describe, it } from "node:test";
-import { holdsHome, hooksDir, parseRunFlag, realExecutablePath, runAgent, snapshotWorktree, streamCommand, type StreamCommand } from "../src/agent/run.ts";
+import {
+  createStreamCommand,
+  holdsHome,
+  hooksDir,
+  parseRunFlag,
+  realExecutablePath,
+  runAgent,
+  snapshotWorktree,
+  streamCommand,
+  type SpawnDeps,
+  type StreamCommand,
+} from "../src/agent/run.ts";
 import { API_CREDENTIALS, GITHUB_TOKENS as GITHUB_TOKEN_NAMES, RUN_AGENT_ENV, agentEnv } from "../src/child-env.ts";
 import { touchedSensitivePaths } from "../src/domain/sensitive-paths.ts";
 import { preflightNextSteps, resolveNextSteps, runModeSection, sensitivePathsWarning } from "../src/report/run-mode.ts";
@@ -296,9 +310,10 @@ describe("realExecutablePath", () => {
       await writeFile(join(dir, "real", "agent"), '#!/bin/sh\nprintf real > "$1"\n', { mode: 0o755 });
       await writeFile(join(dir, "agent"), '#!/bin/sh\nprintf lexical > "$1"\n', { mode: 0o755 });
       const env = { PATH: `${join(dir, "link")}/..:/usr/bin:/bin` };
+      await mkdir(join(dir, "repo"));
 
       assert.equal(await realExecutablePath("agent", env), join(dir, "real", "agent"));
-      assert.equal(await streamCommand("agent", [join(dir, "native.txt")], "", { env, cwd: dir }), 0);
+      assert.equal(await streamCommand("agent", [join(dir, "native.txt")], "", { env, cwd: join(dir, "repo") }), 0);
       assert.equal(await readFile(join(dir, "native.txt"), "utf8"), "real");
     });
   });
@@ -320,14 +335,207 @@ describe("streamCommand", () => {
       await writeFile(join(dir, "real", "agent"), '#!/bin/sh\nprintf "%s" "$0" > "$1"\n', { mode: 0o755 });
       await symlink(join(dir, "real", "agent"), join(dir, "bin", "agent"));
       const env = { PATH: `${join(dir, "bin")}:/usr/bin:/bin` };
+      const cwd = join(dir, "repo");
+      await mkdir(cwd);
 
-      assert.equal(await streamCommand("agent", [join(dir, "real.txt")], "", { env, cwd: dir, realPath: true }), 0);
+      assert.equal(await streamCommand("agent", [join(dir, "real.txt")], "", { env, cwd, realPath: true }), 0);
       assert.equal(await readFile(join(dir, "real.txt"), "utf8"), join(dir, "real", "agent"));
-      assert.equal(await streamCommand("agent", [join(dir, "link.txt")], "", { env, cwd: dir }), 0);
+      assert.equal(await streamCommand("agent", [join(dir, "link.txt")], "", { env, cwd }), 0);
       assert.equal(await readFile(join(dir, "link.txt"), "utf8"), join(dir, "bin", "agent"));
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it("never runs an agent from a PATH entry that is the working tree or inside it, by real path, and the agent's PATH loses those entries", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "apontiq-tree-")));
+    try {
+      const repo = join(dir, "repo");
+      const bin = join(repo, "node_modules", ".bin");
+      // Prints which agent ran and the PATH it got.
+      const agent = (name: string) => `#!/bin/sh\nprintf '%s\\n%s' ${name} "$PATH" > "$1"\n`;
+      await mkdir(bin, { recursive: true });
+      await mkdir(join(dir, "bin"));
+      await writeFile(join(bin, "agent"), agent("planted"), { mode: 0o755 });
+      await writeFile(join(repo, "agent"), agent("planted"), { mode: 0o755 });
+      await writeFile(join(dir, "bin", "agent"), agent("real"), { mode: 0o755 });
+      await symlink(bin, join(dir, "alias"));
+      // What `npm run` adds, the root itself, a symlink into the tree and a `..` back into it.
+      const PATH = [bin, repo, join(dir, "alias"), `${bin}/../../../repo`, join(dir, "bin"), "/usr/bin", "/bin"].join(":");
+
+      for (const realPath of [false, true]) {
+        const out = join(dir, `out-${realPath}.txt`);
+        assert.equal(await streamCommand("agent", [out], "", { env: { PATH }, cwd: repo, realPath }), 0);
+        assert.equal(await readFile(out, "utf8"), `real\n${join(dir, "bin")}:/usr/bin:/bin`, `realPath: ${realPath}`);
+      }
+      // An empty PATH would make spawn search the working tree.
+      await assert.rejects(streamCommand("agent", [join(dir, "x")], "", { env: { PATH: bin }, cwd: repo }), { code: "ENOENT" });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("streamCommand on Windows", () => {
+  const ROOT = String.raw`C:\work\api`;
+  const NPM = String.raw`C:\Users\ana\AppData\Roaming\npm`;
+  const NATIVE = String.raw`C:\Users\ana\.local\bin`;
+  const CMD = String.raw`C:\WINDOWS\system32\cmd.exe`;
+  const SYSTEM = { ComSpec: CMD, SystemRoot: String.raw`C:\WINDOWS` };
+
+  interface Spawned {
+    file: string;
+    args: readonly string[];
+    options: SpawnOptions;
+    input: string;
+  }
+
+  // A fake Windows: `files` are the files that exist, and nothing runs.
+  function windows(files: string[]): { stream: StreamCommand; spawned: Spawned[]; looked: string[] } {
+    const spawned: Spawned[] = [];
+    const looked: string[] = [];
+    const spawn: SpawnDeps["spawn"] = (file, args, options) => {
+      const call: Spawned = { file, args, options, input: "" };
+      spawned.push(call);
+      const stdin = new Writable({
+        write(chunk, _encoding, done) {
+          call.input += String(chunk);
+          done();
+        },
+      });
+      const child = Object.assign(new EventEmitter(), { stdin });
+      stdin.on("finish", () => child.emit("close", 0));
+      return child as unknown as ChildProcess;
+    };
+    const isFile = async (path: string) => {
+      looked.push(path);
+      return files.includes(path);
+    };
+    return { stream: createStreamCommand({ platform: "win32", spawn, isFile, realpath: async (path) => path }), spawned, looked };
+  }
+
+  it("runs the claude.cmd of an absolute PATH entry by its full path, never the one the PR put in the repository root", async () => {
+    const { stream, spawned, looked } = windows([`${ROOT}\\claude.cmd`, `${ROOT}\\claude.exe`, `${NPM}\\claude.cmd`]);
+    const env = { ...SYSTEM, Path: `.;${NPM};C:\\WINDOWS\\system32;`, PATHEXT: ".COM;.EXE;.BAT;.CMD;.VBS;.JS" };
+
+    const code = await runAgent({ agent: "claude", brief: "# Brief", root: ROOT }, { spawn: stream, env, language: "pt-BR", platform: "win32" });
+
+    assert.equal(code, 0);
+    assert.equal(spawned.length, 1);
+    const [call] = spawned;
+    // A .cmd only runs through cmd.exe: spawn refuses it with EINVAL (CVE-2024-27980).
+    assert.equal(call!.file, CMD);
+    assert.deepEqual(call!.args, [
+      "/d",
+      "/s",
+      "/c",
+      String.raw`""C:\Users\ana\AppData\Roaming\npm\claude.cmd" "-p" "--restricted" "--strict-mcp-config" "--tools" "Read,Edit,Write,Glob,Grep" "--permission-mode" "acceptEdits""`,
+    ]);
+    assert.equal(call!.options.windowsVerbatimArguments, true);
+    assert.equal(call!.options.cwd, ROOT);
+    assert.equal(call!.input, "# Brief");
+    assert.deepEqual(looked, [`${NPM}\\claude.com`, `${NPM}\\claude.exe`, `${NPM}\\claude.bat`, `${NPM}\\claude.cmd`], "the root and the relative entry are never searched");
+    assert.equal(call!.options.env!.Path, `${NPM};C:\\WINDOWS\\system32`, "the npm shim looks `node` up on this PATH, from the repository root");
+    assert.equal(call!.options.env!.NoDefaultCurrentDirectoryInExePath, "1", "cmd.exe would look in the current folder first");
+  });
+
+  it("never looks for the agent in a PATH entry that is the repository root or inside it, in any case, and drops those entries from the agent's PATH", async () => {
+    const { stream, spawned, looked } = windows([`${ROOT}\\node_modules\\.bin\\claude.cmd`, `${ROOT}\\claude.exe`, `${NPM}\\claude.cmd`]);
+    const TOOLS = String.raw`C:\work\api-tools`;
+    const env = { ...SYSTEM, Path: [String.raw`c:\WORK\api\node_modules\.bin`, ROOT, `"${ROOT}\\"`, String.raw`C:\work\api\..\api`, TOOLS, NPM].join(";") };
+    await runAgent({ agent: "claude", brief: "x", root: ROOT }, { spawn: stream, env, language: "pt-BR", platform: "win32" });
+
+    assert.match(spawned[0]!.args[3]!, /^""C:\\Users\\ana\\AppData\\Roaming\\npm\\claude\.cmd" /);
+    const candidates = (dir: string) => [".com", ".exe", ".bat", ".cmd"].map((extension) => `${dir}\\claude${extension}`);
+    assert.deepEqual(looked, [...candidates(TOOLS), ...candidates(NPM)]);
+    assert.equal(spawned[0]!.options.env!.Path, `${TOOLS};${NPM}`);
+  });
+
+  it("passes the codex arguments through cmd.exe quoted, with no character cmd.exe would act on", async () => {
+    const { stream, spawned } = windows([`${NPM}\\codex.cmd`]);
+    await runAgent({ agent: "codex", brief: "# Brief", root: ROOT }, { spawn: stream, env: { ...SYSTEM, PATH: NPM }, language: "pt-BR", platform: "win32" });
+
+    const line = spawned[0]!.args[3]!;
+    assert.equal(
+      line,
+      String.raw`""C:\Users\ana\AppData\Roaming\npm\codex.cmd" "exec" "--ignore-user-config" "--ignore-rules" "-c" "default_permissions=\"apontiq\"" "-c" "permissions.apontiq.filesystem={\":minimal\"=\"read\",\":workspace_roots\"={\".\"=\"write\"}}" "-c" "permissions.apontiq.network.enabled=false" "-""`,
+    );
+    assert.doesNotMatch(line, /[%!^&|<>()\r\n]/);
+    assert.equal(spawned[0]!.input, "# Brief", "the brief goes on stdin, never on the command line");
+  });
+
+  it("spawns a native agent directly by its full path, in PATH order and then PATHEXT order", async () => {
+    const { stream, spawned } = windows([`${NATIVE}\\claude.exe`, `${NPM}\\claude.cmd`, `${NPM}\\codex.cmd`, `${NPM}\\codex.exe`]);
+    const env = { ...SYSTEM, PATH: `${NATIVE};${NPM}`, PATHEXT: ".EXE;.CMD" };
+    await runAgent({ agent: "claude", brief: "x", root: ROOT }, { spawn: stream, env, language: "pt-BR", platform: "win32" });
+    await runAgent({ agent: "codex", brief: "x", root: ROOT }, { spawn: stream, env, language: "pt-BR", platform: "win32" });
+
+    const [claude, codex] = spawned;
+    assert.equal(claude!.file, `${NATIVE}\\claude.exe`);
+    assert.deepEqual(claude!.args, ["-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Edit,Write,Glob,Grep", "--permission-mode", "acceptEdits"]);
+    assert.notEqual(claude!.options.windowsVerbatimArguments, true, "spawn quotes the arguments of an .exe itself");
+    assert.equal(claude!.options.env!.NoDefaultCurrentDirectoryInExePath, "1", "nor do the agent's own commands look in the repository root");
+    assert.equal(codex!.file, `${NPM}\\codex.exe`);
+  });
+
+  it("reads PATH in any case and quoted entries, and falls back to the default PATHEXT and to the cmd.exe of SystemRoot", async () => {
+    const files = [String.raw`C:\Program Files\nodejs\claude.cmd`];
+    const env = { SystemRoot: String.raw`D:\Windows`, PATH: String.raw`"C:\Program Files\nodejs";C:\WINDOWS` };
+    const { stream, spawned } = windows(files);
+    await runAgent({ agent: "claude", brief: "x", root: ROOT }, { spawn: stream, env, language: "pt-BR", platform: "win32" });
+
+    assert.equal(spawned[0]!.file, String.raw`D:\Windows\System32\cmd.exe`);
+    assert.match(spawned[0]!.args[3]!, /^""C:\\Program Files\\nodejs\\claude\.cmd" "-p" /);
+    assert.equal(spawned[0]!.options.env!.PATH, String.raw`"C:\Program Files\nodejs";C:\WINDOWS`);
+  });
+
+  it("refuses a .cmd whose path has a %, which cmd.exe would expand even inside quotes, before handing it the brief", async () => {
+    const PERCENT = String.raw`C:\Tools\%TEMP%\npm`;
+    const { stream, spawned } = windows([`${PERCENT}\\claude.cmd`, `${PERCENT}\\codex.exe`, `${NPM}\\claude.cmd`]);
+    const env = { ...SYSTEM, PATH: `${PERCENT};${NPM}` };
+    await assert.rejects(
+      runAgent({ agent: "claude", brief: "x", root: ROOT }, { spawn: stream, env, language: "pt-BR", platform: "win32" }),
+      /^Error: O `claude` do PATH é o C:\\Tools\\%TEMP%\\npm\\claude\.cmd, um \.cmd ou \.bat com % no caminho\. Ele só roda pelo cmd\.exe/,
+    );
+    await assert.rejects(runAgent({ agent: "claude", brief: "x", root: ROOT }, { spawn: stream, env, language: "en", platform: "win32" }), {
+      message:
+        "`claude` on the PATH is C:\\Tools\\%TEMP%\\npm\\claude.cmd, a .cmd or .bat with a % in its path. It runs only through cmd.exe, which reads a % as a variable even inside quotes and would start another file. Install claude in a folder without %, or put such a folder earlier in PATH, and run it again.",
+    });
+    assert.equal(spawned.length, 0);
+
+    await runAgent({ agent: "codex", brief: "x", root: ROOT }, { spawn: stream, env, language: "pt-BR", platform: "win32" });
+    assert.equal(spawned[0]!.file, `${PERCENT}\\codex.exe`, "an .exe is spawned without cmd.exe, so its path stays as it is");
+  });
+
+  it("refuses a .cmd agent before handing it the brief when the repository root is a UNC path, where cmd.exe would start in the Windows folder", async () => {
+    const { stream, spawned } = windows([`${NPM}\\claude.cmd`, `${NPM}\\codex.exe`]);
+    const env = { ...SYSTEM, PATH: NPM };
+    for (const root of [String.raw`\\server\share\api`, "//server/share/api"]) {
+      await assert.rejects(
+        runAgent({ agent: "claude", brief: "x", root }, { spawn: stream, env, language: "pt-BR", platform: "win32" }),
+        new RegExp(`^Error: A raiz do repositório, ${root.replaceAll("\\", "\\\\")}, é um caminho de rede \\(UNC\\), e o \`claude\` do PATH é o C:\\\\Users\\\\ana\\\\AppData\\\\Roaming\\\\npm\\\\claude\\.cmd, um \\.cmd ou \\.bat\\.`),
+      );
+    }
+    await assert.rejects(runAgent({ agent: "claude", brief: "x", root: "//server/share/api" }, { spawn: stream, env, language: "en", platform: "win32" }), {
+      message:
+        "The repository root, //server/share/api, is a network (UNC) path, and `claude` on the PATH is C:\\Users\\ana\\AppData\\Roaming\\npm\\claude.cmd, a .cmd or .bat. It runs only through cmd.exe, which cannot start in a UNC folder and would run the agent in the Windows folder instead. Map the share to a drive letter (`net use`) and run it from there, or install the native claude (.exe).",
+    });
+    assert.equal(spawned.length, 0);
+
+    await runAgent({ agent: "codex", brief: "x", root: String.raw`\\server\share\api` }, { spawn: stream, env, language: "pt-BR", platform: "win32" });
+    assert.equal(spawned[0]!.file, `${NPM}\\codex.exe`, "an .exe starts in the UNC folder itself");
+    assert.equal(spawned[0]!.options.cwd, String.raw`\\server\share\api`);
+  });
+
+  it("says the agent is missing when only the repository root, a relative entry or a drive-relative one has it", async () => {
+    const files = [`${ROOT}\\claude.exe`, `${ROOT}\\claude.cmd`, "bin\\claude.exe", "\\tools\\claude.exe", "C:tools\\claude.exe"];
+    const { stream, spawned } = windows(files);
+    const env = { ...SYSTEM, Path: String.raw`.;bin;\tools;C:tools;;C:\WINDOWS\system32` };
+    await assert.rejects(
+      runAgent({ agent: "claude", brief: "x", root: ROOT }, { spawn: stream, env, language: "pt-BR", platform: "win32" }),
+      /Não achei o `claude` no PATH\. Instale o Claude Code/,
+    );
+    assert.equal(spawned.length, 0);
   });
 });
 

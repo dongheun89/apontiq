@@ -1,9 +1,9 @@
-import { spawn } from "node:child_process";
+import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
 import { access, open, readdir, readlink, realpath, stat } from "node:fs/promises";
-import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { delimiter, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path";
 import { agentEnv, withEmptyProfilesDir } from "../child-env.ts";
 import { WORKTREE_SENSITIVE_DIRS, isSensitivePath, porcelainPaths } from "../domain/sensitive-paths.ts";
 import type { Git } from "../git.ts";
@@ -19,32 +19,182 @@ export function isRunAgent(value: unknown): value is RunAgent {
 export interface StreamOptions {
   env: NodeJS.ProcessEnv;
   cwd: string;
-  /** Spawn `bin` by the real path of the file the PATH gives, symlinks followed. */
+  /** Spawn `bin` by the real path of the file the PATH gives, symlinks followed. Windows always spawns by the full path. */
   realPath?: boolean;
 }
 
-/** Spawns a process with `input` on stdin and its stdout/stderr on the terminal; resolves to the exit code. */
+/**
+ * Spawns a process from `cwd`, never one found in a PATH entry inside `cwd`, with `input`
+ * on stdin and its stdout/stderr on the terminal; resolves to the exit code.
+ */
 export type StreamCommand = (bin: string, args: string[], input: string, options: StreamOptions) => Promise<number | null>;
 
-export const streamCommand: StreamCommand = async (bin, args, input, options) => {
-  const command = options.realPath ? await realExecutablePath(bin, options.env) : bin;
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { env: options.env, cwd: options.cwd, stdio: ["pipe", "inherit", "inherit"] });
-    child.on("error", reject);
-    child.on("close", (code) => resolve(code));
-    // An agent that exits before reading all of stdin must not crash apontiq with EPIPE.
-    child.stdin.on("error", () => {});
-    child.stdin.end(input);
-  });
-};
+/** What `createStreamCommand` takes from the machine. */
+export interface SpawnDeps {
+  platform: NodeJS.Platform;
+  spawn: (file: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
+  /** Whether `path` is an existing file; looked up on Windows only. */
+  isFile: (path: string) => Promise<boolean>;
+  realpath: (path: string) => Promise<string>;
+}
+
+export function createStreamCommand(deps: SpawnDeps): StreamCommand {
+  return async (bin, args, input, options) => {
+    const env = await withoutTreeEntries(options.env, options.cwd, deps);
+    // An empty PATH would make spawn search the cwd.
+    if (deps.platform !== "win32" && env.PATH === "") throw notFound(bin);
+    const command: Command =
+      deps.platform === "win32"
+        ? await windowsCommand(bin, args, env, options.cwd, deps.isFile)
+        : { file: options.realPath ? await realExecutablePath(bin, env) : bin, args, env };
+    return new Promise((resolve, reject) => {
+      const child = deps.spawn(command.file, command.args, {
+        env: command.env,
+        cwd: options.cwd,
+        stdio: ["pipe", "inherit", "inherit"],
+        windowsVerbatimArguments: command.verbatim,
+      });
+      child.on("error", reject);
+      child.on("close", (code) => resolve(code));
+      // An agent that exits before reading all of stdin must not crash apontiq with EPIPE.
+      child.stdin!.on("error", () => {});
+      child.stdin!.end(input);
+    });
+  };
+}
+
+export const streamCommand: StreamCommand = createStreamCommand({
+  platform: process.platform,
+  spawn: nodeSpawn,
+  isFile: async (path) => (await stat(path).catch(() => undefined))?.isFile() ?? false,
+  realpath,
+});
+
+/**
+ * `env` without the PATH entries that are `root` or inside it, by lexical and real path
+ * and, on Windows, in any case. An absolute entry can point into the working tree, such
+ * as the `node_modules/.bin` that `npm run` adds, and the PR decides what is there.
+ */
+async function withoutTreeEntries(env: NodeJS.ProcessEnv, root: string, deps: SpawnDeps): Promise<NodeJS.ProcessEnv> {
+  const windows = deps.platform === "win32";
+  const paths = windows ? win32 : posix;
+  const key = windows ? envKey(env, "PATH") : "PATH";
+  const value = key === undefined ? undefined : env[key];
+  if (key === undefined || value === undefined) return env;
+  const forms = async (path: string) => {
+    const full = paths.resolve(root, path);
+    return [full, await deps.realpath(full).catch(() => full)];
+  };
+  const roots = await forms(root);
+  const separator = windows ? ";" : ":";
+  const kept: string[] = [];
+  for (const entry of value.split(separator)) {
+    const entryForms = await forms(windows ? unquote(entry) : entry);
+    if (!entryForms.some((form) => roots.some((dir) => within(paths, dir, form)))) kept.push(entry);
+  }
+  return { ...env, [key]: kept.join(separator) };
+}
+
+/** Whether `path` is `dir` or inside it; win32 compares in any case. */
+function within(paths: typeof posix, dir: string, path: string): boolean {
+  const inside = paths.relative(dir, path);
+  return inside === "" || (inside !== ".." && !inside.startsWith(`..${paths.sep}`) && !paths.isAbsolute(inside));
+}
+
+function notFound(bin: string): Error {
+  return Object.assign(new Error(`spawn ${bin} ENOENT`), { code: "ENOENT" });
+}
+
+// Why Windows cannot start the agent the PATH gives; `runAgent` words it in the CLI language.
+const PERCENT_IN_PATH = "APONTIQ_PERCENT_IN_PATH";
+const CMD_IN_UNC_ROOT = "APONTIQ_CMD_IN_UNC_ROOT";
+
+function launchError(code: string, path: string): Error {
+  return Object.assign(new Error(`${code}: ${path}`), { code, path });
+}
+
+interface Command {
+  file: string;
+  args: readonly string[];
+  env: NodeJS.ProcessEnv;
+  /** For cmd.exe, which parses its own command line: spawn passes it unquoted. */
+  verbatim?: boolean;
+}
+
+// What spawn starts on its own, and the batch files that only cmd.exe runs.
+const WINDOWS_EXTENSIONS = [".com", ".exe", ".bat", ".cmd"];
+
+/**
+ * How Windows starts `bin` from the repository root. spawn and cmd.exe look for a bare
+ * name in the current folder before the PATH, so a `claude.exe` or `claude.cmd` the PR
+ * put in the root would run. Here `bin` is looked up only in the fully qualified entries
+ * of PATH that `withoutTreeEntries` kept, with the PATHEXT extensions above, and started
+ * by that path. A `.cmd` or
+ * `.bat`, as npm installs the agents, runs through cmd.exe: spawn refuses it with
+ * EINVAL. The PATH of the child keeps only those entries, and
+ * NoDefaultCurrentDirectoryInExePath keeps cmd.exe and the agent's own lookups, such as
+ * the npm shim's `node`, out of the current folder. ENOENT when no entry has `bin`.
+ */
+async function windowsCommand(bin: string, args: readonly string[], env: NodeJS.ProcessEnv, cwd: string, isFile: SpawnDeps["isFile"]): Promise<Command> {
+  const pathKey = envKey(env, "PATH");
+  const entries = (pathKey === undefined ? "" : (env[pathKey] ?? "")).split(";").filter((entry) => fullyQualified(unquote(entry)));
+  const pathext = envKey(env, "PATHEXT");
+  const listed = (pathext === undefined ? "" : (env[pathext] ?? "")).split(";").map((extension) => extension.toLowerCase());
+  const extensions = listed.filter((extension) => WINDOWS_EXTENSIONS.includes(extension));
+  for (const entry of entries) {
+    for (const extension of extensions.length > 0 ? extensions : WINDOWS_EXTENSIONS) {
+      const file = win32.join(unquote(entry), `${bin}${extension}`);
+      if (!(await isFile(file))) continue;
+      const childEnv = { ...env, [pathKey!]: entries.join(";"), NoDefaultCurrentDirectoryInExePath: "1" };
+      if (extension === ".com" || extension === ".exe") return { file, args, env: childEnv };
+      if (file.includes("%")) throw launchError(PERCENT_IN_PATH, file);
+      // cmd.exe cannot start in a UNC folder: it would run the agent in the Windows folder.
+      if (/^[\\/]{2}/.test(cwd)) throw launchError(CMD_IN_UNC_ROOT, file);
+      // cmd.exe expands `%` even inside quotes, and after a `\"` it reads ^ & | < > ( ) as
+      // its own: the args are constants that a test keeps free of those, and the brief goes on stdin.
+      const line = [file, ...args].map(quoteWindowsArg).join(" ");
+      return { file: comspec(env), args: ["/d", "/s", "/c", `"${line}"`], env: childEnv, verbatim: true };
+    }
+  }
+  throw notFound(bin);
+}
+
+/** The key spawn reads for `name` on Windows: the first, in sort order, that matches in any case. */
+function envKey(env: NodeJS.ProcessEnv, name: string): string | undefined {
+  return Object.keys(env)
+    .sort()
+    .find((key) => key.toUpperCase() === name);
+}
+
+/** A drive and its root (`C:\`) or a UNC path; `\dir` and `C:dir` depend on the current folder. */
+function fullyQualified(path: string): boolean {
+  return /^([a-z]:[\\/]|[\\/]{2}[^\\/])/i.test(path);
+}
+
+function unquote(entry: string): string {
+  return entry.replaceAll('"', "");
+}
+
+/** One argument of a Windows command line: quoted, with each `"` and the backslashes before it escaped. */
+function quoteWindowsArg(arg: string): string {
+  return `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, "$1$1")}"`;
+}
+
+/** cmd.exe by its full path, since by name spawn would look for it in the repository root too. */
+function comspec(env: NodeJS.ProcessEnv): string {
+  const value = (name: string) => {
+    const key = envKey(env, name);
+    const path = key === undefined ? undefined : env[key];
+    return path !== undefined && fullyQualified(path) ? path : undefined;
+  };
+  return value("COMSPEC") ?? win32.join(value("SYSTEMROOT") ?? "C:\\Windows", "System32", "cmd.exe");
+}
 
 /**
  * The real path of the first executable file named `bin` in the absolute entries of
  * the PATH of `env`. The bare name when there is none, so spawn fails with ENOENT.
- * Windows keeps the bare name: spawn looks for `.exe` there, not this file.
  */
 export async function realExecutablePath(bin: string, env: NodeJS.ProcessEnv): Promise<string> {
-  if (process.platform === "win32") return bin;
   for (const dir of (env.PATH ?? "").split(delimiter)) {
     if (!isAbsolute(dir)) continue;
     try {
@@ -63,10 +213,11 @@ export async function realExecutablePath(bin: string, env: NodeJS.ProcessEnv): P
 /**
  * The empty and relative entries of a PATH. spawn resolves them from the agent's
  * cwd, the repository root, so they would run a binary the PR put in the tree.
- * Windows searches the cwd anyway and often ends PATH with `;`, so it is not checked.
+ * Not on Windows, which often ends PATH with `;`: there the agent never gets those
+ * entries (`windowsCommand`).
  */
-export function relativePathEntries(path: string | undefined): string[] {
-  if (process.platform === "win32" || path === undefined) return [];
+export function relativePathEntries(path: string | undefined, platform: NodeJS.Platform = process.platform): string[] {
+  if (platform === "win32" || path === undefined) return [];
   return path.split(delimiter).filter((entry) => !isAbsolute(entry));
 }
 
@@ -130,13 +281,15 @@ export interface RunAgentDeps {
   spawn: StreamCommand;
   env: NodeJS.ProcessEnv;
   language: Language;
+  /** The running one when absent. */
+  platform?: NodeJS.Platform;
 }
 
 /** Runs the brief with the dev's own agent, output streamed to the terminal; returns its exit code. */
 export async function runAgent(options: RunAgentOptions, deps: RunAgentDeps): Promise<number> {
   const invocation = INVOCATIONS[options.agent];
   // Only the allowlist, whatever the classifier's auth: the agent runs on the subscription (ADR-0010), and codex's commands read its environment (ADR-0013).
-  const relativeEntries = relativePathEntries(agentEnv(deps.env, options.agent).PATH);
+  const relativeEntries = relativePathEntries(agentEnv(deps.env, options.agent).PATH, deps.platform);
   if (relativeEntries.length > 0) throw new Error(messagesFor(deps.language).run.relativePath(options.agent, relativeEntries));
   const spawn = (anthropicConfigDir?: string) =>
     deps.spawn(invocation.bin, invocation.args, options.brief, {
@@ -147,7 +300,11 @@ export async function runAgent(options: RunAgentOptions, deps: RunAgentDeps): Pr
   try {
     return (await (options.agent === "claude" ? withEmptyProfilesDir(spawn) : spawn())) ?? 1;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Error(messagesFor(deps.language).run.agentMissing[options.agent]);
+    const { code, path } = error as NodeJS.ErrnoException;
+    const t = messagesFor(deps.language).run;
+    if (code === "ENOENT") throw new Error(t.agentMissing[options.agent]);
+    if (code === PERCENT_IN_PATH) throw new Error(t.percentInPath(options.agent, path!));
+    if (code === CMD_IN_UNC_ROOT) throw new Error(t.cmdInUncRoot(options.agent, options.root, path!));
     throw error;
   }
 }

@@ -302,6 +302,10 @@ Idioma: pt-BR com locale pt*, senão inglês (APONTIQ_LANG, LC_ALL, LC_MESSAGES,
       claude: "Não achei o `claude` no PATH. Instale o Claude Code e rode `claude` uma vez para entrar com a sua conta.",
       codex: "Não achei o `codex` no PATH. Instale o Codex CLI e rode `codex login` para entrar com a sua conta do ChatGPT.",
     },
+    percentInPath: (agent, path) =>
+      `O \`${agent}\` do PATH é o ${path}, um .cmd ou .bat com % no caminho. Ele só roda pelo cmd.exe, que lê um % como variável mesmo entre aspas e iniciaria outro arquivo. Instale o ${agent} numa pasta sem %, ou ponha uma pasta assim antes no PATH, e rode de novo.`,
+    cmdInUncRoot: (agent, root, path) =>
+      `A raiz do repositório, ${root}, é um caminho de rede (UNC), e o \`${agent}\` do PATH é o ${path}, um .cmd ou .bat. Ele só roda pelo cmd.exe, que não começa numa pasta UNC e rodaria o agente na pasta do Windows. Mapeie o compartilhamento numa letra de drive (\`net use\`) e rode de lá, ou instale o ${agent} nativo (.exe).`,
     relativePath: (agent, entries) =>
       `O PATH tem uma entrada vazia ou relativa (${entries.map((entry) => JSON.stringify(entry)).join(", ")}). O --run inicia o agente a partir da raiz do repositório, onde essa entrada rodaria um \`${agent}\` que o PR pôs na árvore de trabalho. Corrija o PATH, tirando as entradas vazias (\`::\`, ou um \`:\` no começo ou no fim) e as relativas, como \`.\`, e rode de novo.`,
     running: (agent, root) => `Executando o brief com o ${agent} em ${root}. Ele só edita arquivos; nada é enviado ao GitHub.`,
