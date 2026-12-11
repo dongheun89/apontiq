@@ -18,11 +18,15 @@ jobs:
     name: Fechamento
     # O repositório é público: qualquer conta comenta num PR, e o evento de um PR com a branch aqui recebe os secrets,
     # que pagam a classificação. Por isso o job só roda nos PRs daqui e quando o evento vem de quem tem acesso: o autor
-    # do comentário, do review ou do PR é dono, membro ou colaborador, ou o evento é do dono ou de um app instalado no
-    # repositório (só um app instalado age aqui como Bot). O PR de fork fica de fora: sem secrets nem --post, ele só
-    # rodaria o código do fork.
+    # do comentário ou do review é dono, membro ou colaborador, ou o evento é do dono ou de um app instalado no
+    # repositório (só um app instalado age aqui como Bot). O `synchronize` passa sem olhar o autor do PR: atualizar a
+    # branch de um PR daqui exige escrita no repositório, e o `author_association` do PR é o do autor, não o de quem
+    # fez o push (um membro com o vínculo privado chega como CONTRIBUTOR). O `opened` e o `reopened` olham o autor,
+    # porque quem só lê o repositório abre um PR a partir de uma branch que já existe nele. O PR de fork fica de fora:
+    # sem secrets nem --post, ele só rodaria o código do fork.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository && (
+        github.event.action == 'synchronize' ||
         github.event.sender.type == 'Bot' ||
         github.event.sender.login == github.repository_owner ||
         contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),

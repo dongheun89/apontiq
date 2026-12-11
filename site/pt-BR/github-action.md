@@ -63,6 +63,7 @@ jobs:
   fechamento:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository && (
+        github.event.action == 'synchronize' ||
         github.event.sender.type == 'Bot' ||
         github.event.sender.login == github.repository_owner ||
         contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
@@ -80,12 +81,17 @@ jobs:
 
 Em relação ao workflow do começo desta página:
 
-- O `if` só roda o job em PR de uma branch do próprio repositório e quando o autor do comentário, do review ou, nos outros eventos, do PR é dono, membro ou colaborador (`author_association`), ou quando o evento é do dono de um repositório pessoal ou de um app instalado no repositório (`sender.type == 'Bot'`, como um bot de review). O evento não diz se quem o disparou tem acesso, então o `if` vai pelo autor: quando alguém com acesso edita, apaga ou descarta o comentário ou o review de uma conta de fora, o job também pula.
+- O `if` só roda o job em PR de uma branch do próprio repositório, e só num destes casos:
+  - um push na branch do PR (`synchronize`), seja quem for que abriu o PR: para atualizar a branch de um PR deste repositório, pelo push ou pelo botão **Update branch**, é preciso permissão de escrita no repositório ([Update a pull request branch](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch), [`synchronize` nos eventos de webhook](https://docs.github.com/en/webhooks/webhook-events-and-payloads#pull_request));
+  - o autor do comentário, do review ou, no `opened` e no `reopened`, do PR é dono, membro ou colaborador (`author_association`);
+  - o evento é do dono de um repositório pessoal ou de um app instalado no repositório (`sender.type == 'Bot'`, como um bot de review).
+
+  Fora do `synchronize`, o evento não diz se quem o disparou tem acesso, então o `if` vai pelo autor: quando alguém com acesso edita, apaga ou descarta o comentário ou o review de uma conta de fora, o job também pula. E o `opened` e o `reopened` continuam indo pelo autor do PR, porque num repositório público quem só tem leitura abre um PR a partir de uma branch que já existe nele.
 - O `concurrency` fica dentro do job: o evento que pula o job não entra no grupo, então não cancela a execução em andamento.
 
 O que muda para o time: o comentário de uma conta de fora não roda o job, então o status fica como a última execução deixou. Se estava `success`, continua verde, e, se o status for obrigatório, o merge pode sair antes de esse comentário ser classificado. O próximo evento que passa pelo `if` classifica as threads que ficaram para trás. Isso inclui o comentário de fora, que chega ao classificador citado, como qualquer comentário ([O que vai para o modelo](/pt-BR/guia/privacidade#o-que-vai-para-o-modelo)). O classificador roda sem ferramentas, então um comentário não alcança a chave. O PR de fork pula o job (veja [Limitação: PR vindo de um fork](#limitacao-pr-vindo-de-um-fork)).
 
-Um membro da organização com o vínculo privado pode chegar no `author_association` como uma conta de fora (`CONTRIBUTOR` ou `NONE`). Aí os comentários e os reviews dele não rodam o job, nem um push num PR que ele abriu, seja de quem for: o commit novo fica sem `apontiq/fechamento` até um review ou uma resposta de quem tem acesso, e, se o status for obrigatório, o merge espera. O GitHub não documenta esse comportamento, mas ele foi relatado em [apache/arrow#34381](https://github.com/apache/arrow/issues/34381). Para os eventos de um membro contarem, ele deixa o vínculo público: na página **People** da organização, escolhe **Public** na visibilidade ao lado do próprio nome ([Publicizing or hiding organization membership](https://docs.github.com/en/account-and-profile/how-tos/organization-membership/publicizing-or-hiding-organization-membership)).
+Um membro da organização com o vínculo privado pode chegar no `author_association` como uma conta de fora (`CONTRIBUTOR` ou `NONE`). Aí os comentários e os reviews dele não rodam o job, nem o `opened` e o `reopened` de um PR dele. Um push no PR dele roda o job do mesmo jeito. O GitHub não documenta esse comportamento, mas ele foi relatado em [apache/arrow#34381](https://github.com/apache/arrow/issues/34381). Para os eventos de um membro contarem, ele deixa o vínculo público: na página **People** da organização, escolhe **Public** na visibilidade ao lado do próprio nome ([Publicizing or hiding organization membership](https://docs.github.com/en/account-and-profile/how-tos/organization-membership/publicizing-or-hiding-organization-membership)).
 
 ## Fixar a versão
 

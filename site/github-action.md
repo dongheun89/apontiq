@@ -63,6 +63,7 @@ jobs:
   fechamento:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository && (
+        github.event.action == 'synchronize' ||
         github.event.sender.type == 'Bot' ||
         github.event.sender.login == github.repository_owner ||
         contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
@@ -80,12 +81,17 @@ jobs:
 
 Compared with the workflow at the top of this page:
 
-- The `if` runs the job only on PRs from a branch in the repository, and only when the author of the comment, of the review or, in the other events, of the PR is an owner, member or collaborator (`author_association`), or when the event comes from the owner of a personal repository or from an app installed on the repository (`sender.type == 'Bot'`, such as a review bot). The event does not say whether whoever triggered it has access, so the `if` goes by the author: when someone with access edits, deletes or dismisses an outside account's comment or review, the job is skipped too.
+- The `if` runs the job only on PRs from a branch in the repository, and only in one of these cases:
+  - a push to the PR's branch (`synchronize`), whoever opened the PR: to update the branch of a PR from this repository, whether by push or by the **Update branch** button, you need write permission on the repository ([Update a pull request branch](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch), [`synchronize` in the webhook events](https://docs.github.com/en/webhooks/webhook-events-and-payloads#pull_request));
+  - the author of the comment, of the review or, in `opened` and `reopened`, of the PR is an owner, member or collaborator (`author_association`);
+  - the event comes from the owner of a personal repository or from an app installed on the repository (`sender.type == 'Bot'`, such as a review bot).
+
+  Outside `synchronize`, the event does not say whether whoever triggered it has access, so the `if` goes by the author: when someone with access edits, deletes or dismisses an outside account's comment or review, the job is skipped too. And `opened` and `reopened` keep going by the author of the PR, because on a public repository someone with read access only can open a PR from a branch that already exists in it.
 - `concurrency` moves into the job: an event that skips the job does not join the group, so it does not cancel the run in progress.
 
 What changes for the team: a comment from an outside account does not run the job, so the status stays as the last run left it. If it was `success`, it stays green, and if the status is required, the PR can be merged before that comment is classified. The next event that passes the `if` classifies the threads left behind. That includes the outside comment, which reaches the classifier quoted, like any comment ([What goes to the model](/guide/privacy#what-goes-to-the-model)). The classifier runs with no tools, so a comment cannot get at the key. A PR from a fork skips the job (see [Limitation: PRs from a fork](#limitation-prs-from-a-fork)).
 
-An organization member whose membership is private can show up in `author_association` the way an outside account does (`CONTRIBUTOR` or `NONE`). Then their comments and reviews do not run the job, and neither does a push to a PR they opened, whoever makes it: the new commit gets no `apontiq/fechamento` until a review or a reply from someone with access, and if the status is required, the merge waits. GitHub does not document this behavior, but it has been reported in [apache/arrow#34381](https://github.com/apache/arrow/issues/34381). For a member's events to count, the member makes the membership public: on the organization's **People** page, they choose **Public** in the visibility next to their name ([Publicizing or hiding organization membership](https://docs.github.com/en/account-and-profile/how-tos/organization-membership/publicizing-or-hiding-organization-membership)).
+An organization member whose membership is private can show up in `author_association` the way an outside account does (`CONTRIBUTOR` or `NONE`). Then their comments and reviews do not run the job, and neither does opening or reopening a PR. A push to their PR still runs it. GitHub does not document this behavior, but it has been reported in [apache/arrow#34381](https://github.com/apache/arrow/issues/34381). For a member's events to count, the member makes the membership public: on the organization's **People** page, they choose **Public** in the visibility next to their name ([Publicizing or hiding organization membership](https://docs.github.com/en/account-and-profile/how-tos/organization-membership/publicizing-or-hiding-organization-membership)).
 
 ## Pin the version
 
