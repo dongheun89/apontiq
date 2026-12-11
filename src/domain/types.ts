@@ -86,4 +86,10 @@ export interface Classification {
    * cache entries written before it existed.
    */
   peopleVerdict?: ReplyVerdict;
+  /**
+   * The replies changed after the cached verdict and no classifier judged them in
+   * this run. `verdict` and `peopleVerdict` stand in as `ambigua`, so nothing closes,
+   * and the scan report reads them as no verdict.
+   */
+  staleVerdict?: boolean;
 }

@@ -16,6 +16,7 @@
   <a href="https://github.com/douglaskurotaki/apontiq/blob/main/LICENSE"><img alt="Licença MIT" src="https://img.shields.io/npm/l/apontiq?color=34D399"></a>
   <a href="https://nodejs.org"><img alt="Node 24 ou mais novo" src="https://img.shields.io/node/v/apontiq"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/douglaskurotaki/apontiq"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/douglaskurotaki/apontiq/badge"></a>
+  <a href="https://www.bestpractices.dev/projects/17995"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/17995/badge"></a>
 </p>
 
 <p align="center">
@@ -98,7 +99,7 @@ apontiq resolve                                    # 5. brief com os pendentes, 
 apontiq reply a-94181a2 --sha 3f9c2ab              # 6. registra a correção (ou --refuse "motivo")
 ```
 
-Com a skill do `init`, o Claude Code roda o `preflight`, o `resolve` e o `reply` sozinho. O passo a passo está em [Começar](https://apontiq.com/pt-BR/guia/comecar).
+Com a skill do `init`, o Claude Code roda o `preflight`, o `resolve` e o `reply` sozinho. A mesma skill vem também como plugin do Claude Code, sem o `init` e com a skill em inglês. Para o repositório em que você está, rode `claude plugin marketplace add douglaskurotaki/apontiq --scope project` e `claude plugin install apontiq@apontiq --scope project` e versione o `.claude/settings.json`. O passo a passo está em [Começar](https://apontiq.com/pt-BR/guia/comecar).
 
 ## Comandos
 
@@ -186,9 +187,9 @@ apontiq reply a-94181a2 --refuse "fora do escopo"
 
 ### GitHub Action
 
-Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@v0.2.0` e, num secret opcional, uma chave da Claude API (para repositório de time) ou o token da assinatura (para um pessoal). A entrada `language` define o idioma da descrição do status e do log: `en` por padrão, ou `pt-BR`. O workflow completo está em [GitHub Action](https://apontiq.com/pt-BR/github-action).
+Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@v0.2.0` e, num secret opcional, uma chave da Claude API (para repositório de time) ou o token da assinatura (para um pessoal). A entrada `language` define o idioma da descrição do status e do log: `en` por padrão, ou `pt-BR`. O workflow completo está em [GitHub Action](https://apontiq.com/pt-BR/github-action), junto com o de [repositório público](https://apontiq.com/pt-BR/github-action#repositorio-publico), onde comentário de fora não pode rodar a classificação.
 
-Este repositório usa o próprio Apontiq: o workflow [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) publica o `apontiq/fechamento` em cada PR aberto de uma branch daqui, como no [#108](https://github.com/douglaskurotaki/apontiq/pull/108). Num PR de fork, o fechamento aparece só no log do job, porque o token do workflow é somente leitura.
+Este repositório usa o próprio Apontiq: o workflow [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) publica o `apontiq/fechamento` em cada PR aberto de uma branch daqui, como no [#108](https://github.com/douglaskurotaki/apontiq/pull/108). Como o repositório é público, o job só roda nos eventos de quem tem acesso e de apps instalados, e pula o PR de fork, como no workflow de [repositório público](https://apontiq.com/pt-BR/github-action#repositorio-publico).
 
 ## Configuração
 

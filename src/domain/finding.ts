@@ -130,6 +130,11 @@ export interface Locatable {
   line: number | null;
 }
 
+/** Best known line of a thread, for `Locatable.line`. GitHub drops `line` once the thread is outdated; the line it was opened on is close enough to spot a repeat. */
+export function knownLine(thread: { line: number | null; originalLine: number | null }): number | null {
+  return thread.line ?? thread.originalLine;
+}
+
 function sameSpot(a: Locatable, b: Locatable): boolean {
   if (a.theme === null || a.theme !== b.theme || a.path !== b.path) return false;
   // GitHub drops the line of outdated threads: without it, nearness is unknown.

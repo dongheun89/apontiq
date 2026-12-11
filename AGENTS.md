@@ -102,7 +102,13 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
   - Specs levam o rótulo `spec` e têm Problema, Solução, Decisões e Fora de escopo.
   - Tickets são sub-issues, com Parent, What to build, Acceptance criteria e Blocked by.
   - `ready-for-agent` marca um ticket especificado o bastante para um agente fazer sozinho. `ready-for-human` depende do dono: token, npm, sandbox. Ver `docs/agents/triage-labels.md`.
-- **Branch:** sai da `main` no formato `tipo/N-slug`, onde N é a issue (`feat/66-run-sem-permissoes`, `fix/77-reply-guard`). Os tipos são `feat`, `fix`, `docs`, `chore` e `refactor`.
+- **Branch e worktree:** um ticket, uma sessão, um worktree. O checkout principal fica na `main`, sem trabalho em andamento.
+  - A branch sai da `origin/main` no formato `tipo/N-slug`, onde N é a issue (`feat/66-run-sem-permissoes`, `fix/77-reply-guard`). Os tipos são `feat`, `fix`, `docs`, `chore` e `refactor`.
+  - Para criar: `git worktree add ../review-hub-<N> -b <tipo>/<N>-<slug> origin/main` e `npm ci` dentro dele (também em `site/`, se o ticket mexe no site). Sem as dependências, o typecheck do hook de commit falha e bloqueia o commit.
+  - Trabalho pela metade vai num commit na própria branch, porque a pilha do `git stash` é a mesma para todos os worktrees.
+  - Quando a `main` anda e o PR fica em conflito, a sessão que escreveu a mudança atualiza e traz a `origin/main` para a branch (`git fetch origin && git merge origin/main`) e resolve. O `[Não lançado]` do CHANGELOG e `src/i18n/` são os arquivos em que dois tickets mais se chocam.
+  - Depois do merge, a partir do checkout principal (o worktree some no primeiro comando): `git worktree remove ../review-hub-<N>` e `git branch -D <tipo>/<N>-<slug>`.
+- **Skills:** o `.claude/settings.json` habilita o plugin `mattpocock-skills`. Use-o para spec e tickets (`grilling`, `to-spec`, `to-tickets`, `triage`), código (`tdd`, `diagnosing-bugs`), glossário e ADRs (`domain-modeling`) e review (`code-review`). Do ticket ao PR, a skill é a `ticket-ate-pr` deste repositório, que segue as convenções daqui; a versão nova sai pela `release`.
 - **Commit:** frase curta em inglês, no imperativo (`Let reply record a decision on resolved threads`). Rode `npm run typecheck` e `npm test` antes de cada commit.
 - **Título do PR:** `[#N] tipo: frase em inglês` (`[#77] fix: let reply record a decision on threads resolved without one`).
 - **Corpo do PR:** em pt-BR. Começa com `Closes #N` (ou `Refs #N`, quando o PR não fecha a issue) e segue com `## Por que`, `## O que muda`, `## Como revisar` e `## Verificação`. O merge é por squash.
@@ -124,3 +130,5 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
   - `site/commands/` tem a referência de cada comando, e `site/commands/run.md` as flags do `--run`;
   - `site/guide/privacy.md` descreve o que vai para o modelo e o isolamento de cada chamada.
 - `CONTRIBUTING.md`: a seção Release mostra como sai uma versão, e a seção Código traz o mapa de `src/`.
+- `.claude-plugin/marketplace.json` e `plugins/apontiq/`: o marketplace e o plugin do Claude Code que os usuários instalam. Não confunda com `.claude/`, que tem as skills e a configuração de quem trabalha neste repositório.
+  - A `SKILL.md` do plugin não se edita à mão: ela é a skill que o `init` grava em inglês. Depois de mudar o texto em `src/i18n/en.ts`, rode `node scripts/plugin-skill.ts`. O `test/plugin.test.ts` falha enquanto as duas divergem.

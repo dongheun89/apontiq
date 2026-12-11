@@ -125,6 +125,44 @@ Se um `scan --refresh` parar no limite, a mensagem diz como retomar. Depois de s
 
 O SHA só fecha o achado quando vem de quem pode afirmar a correção ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)): o autor do PR ou o autor do commit citado (a conta do GitHub ligada ao e-mail do commit). O revisor escrevendo "ainda quebra em abc1234", um bot (mesmo um bot autor do PR, como o Dependabot) ou qualquer outra pessoa citando um commit não fecham nada: a resposta conta como uma resposta sem SHA, e o classificador decide. Quando o e-mail do commit não está ligado a nenhuma conta do GitHub, ou está ligado a uma conta que o GitHub não devolve mais (suspensa ou apagada), só o autor do PR fecha com aquele SHA. O mesmo vale para PRs lidos de um cache gravado antes dessa regra.
 
+#### Sem classificador {#sem-classificador}
+
+Sem veredito do classificador, nenhuma resposta vira Recusado, e o Corrigido só conta o SHA citado pelo autor. O `--no-classify` não faz chamada nova, mas reaproveita o cache: a thread classificada antes, com as mesmas respostas, mantém o veredito. Uma thread fica sem veredito quando nunca foi classificada (pelo `--no-classify` ou porque o lote dela falhou), ou quando recebeu resposta nova depois da classificação em cache e o scan não a classificou de novo: o tema do cache continua valendo, mas o veredito antigo não. Por isso o relatório não junta tudo em Ignorado:
+
+- Uma linha no topo, logo abaixo do resumo, avisa que o Corrigido só conta o SHA citado. Quando só parte das threads ficou sem veredito, a linha diz quantas.
+- A coluna Ignorado se divide em duas. **Sem resposta** é a thread em que nenhuma pessoa respondeu com decisão. **Com resposta, sem veredito** é a thread em que uma pessoa respondeu sem citar SHA, sem resolver a thread e sem mudar a linha: pode ter sido correção ou recusa, e só o classificador diria qual.
+- Só resposta de pessoa conta. A resposta de um bot, seja o próprio revisor dizendo "Addressed in …" ou outro bot, deixa a thread em Sem resposta.
+- O Placar dos revisores se divide do mesmo jeito. Ele se divide também quando só falta o veredito sobre as respostas de pessoas, numa entrada de cache anterior a esse veredito, e a legenda dele explica as duas colunas.
+
+```bash
+apontiq scan --repo dono/nome --no-classify
+```
+
+```
+# Diagnóstico de review: dono/nome
+
+PRs mergeados criados de 07/06/2026 a 07/12/2026.
+
+| | |
+|---|---|
+| PRs | 80 (61 com threads de review) |
+| Threads | 289 |
+| Classificadas | 0 |
+
+**Sem classificador:** o Corrigido só conta a resposta em que o autor do PR ou de um commit cita o SHA de um commit do PR. As outras respostas ficam sem veredito: sem o classificador, o relatório não sabe se foram correção ou recusa.
+
+## Fechamento
+
+Estado de cada achado no merge. **Sem resposta**: nenhuma resposta de pessoa com decisão, thread não resolvida e código intocado. **Com resposta, sem veredito**: uma pessoa respondeu sem citar SHA, a thread não foi resolvida e o código ficou intocado, mas falta o veredito do classificador para dizer se foi correção ou recusa. As duas colunas somam o estado `ignorado`.
+
+| Revisor | Threads | Corrigido | Recusado | Resolvido sem registro | Alterado sem registro | Sem resposta | Com resposta, sem veredito |
+|---|---|---|---|---|---|---|---|
+| Bot | 170 | 2,9% | 0% | 31% | 22% | 28% | 16% |
+…
+```
+
+O estado no `--json` não muda: as duas colunas continuam sendo `ignorado`. Cada contagem de fechamento (`closure`, `closureByKind` e o `closure` de cada linha do `reviewerScorecard`) ganha `repliedWithoutVerdict`, quantas das ignoradas tiveram resposta de pessoa sem veredito, e o relatório ganha `withoutVerdict`, quantas threads ficaram sem veredito. Quando toda thread tem os dois vereditos, o de todas as respostas e o só das respostas de pessoas, os dois números são 0, e o relatório fica como antes. Uma entrada de cache anterior ao veredito das pessoas só tem o primeiro: o `withoutVerdict` fica em 0, mas o Placar ainda pode se dividir. O fechamento do `status` e o portão não mudam: lá, uma resposta sem veredito continua pendente.
+
 ### Achados graves ignorados
 
 São os temas de autorização/tenant, segredo ou dado sensível, quebra de contrato, corrida/lock, transação/efeito colateral, nil/caso de borda e validação de entrada. O relatório traz o link de cada PR onde algum deles foi ignorado.
@@ -138,23 +176,25 @@ Quanto cada revisor é ouvido, no histórico do próprio time. Cada bot tem uma 
 
 Quanto cada revisor é ouvido. Cada bot tem uma linha, pelo login; as pessoas ficam em dois grupos, colegas e autor do PR, sem nome. Respostas de bots, do próprio revisor ou de outro, não contam como resposta de ninguém, por isso as fatias de um bot podem diferir da linha Bot do Fechamento.
 
-**Resolvido, linha alterada**: thread resolvida e com a linha já mudada, provável correção. **Resolvido, sem mudança**: resolvida com a linha intacta, provável dispensa. **Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro: é um sinal, não prova, porque a linha pode ter mudado por outro motivo. **Tema grave**: fatia dos achados classificados que caiu em tema grave. **Graves ignorados**: fatia dos graves que chegou ao merge sem decisão.
+**Resolvido, linha alterada**: thread resolvida e com a linha já mudada, provável correção. **Resolvido, sem mudança**: resolvida com a linha intacta, provável dispensa. **Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro: é um sinal, não prova, porque a linha pode ter mudado por outro motivo. **Tema grave**: fatia dos achados classificados que caiu em tema grave. **Graves ignorados**: fatia dos graves que chegou ao merge sem decisão. **Repete**: fatia dos achados classificados que repetem um achado aberto antes por outro revisor no mesmo PR (mesmo tema, mesmo arquivo, linhas a até 10 de distância). **Único**: fatia dos que nenhum outro revisor apontou no PR. O bot que aponta duas vezes o mesmo ponto não repete ninguém; entre pessoas, cada uma é um revisor, então o colega que repete outro colega conta.
 
-| Revisor | Achados | PRs | Corrigido | Recusado | Resolvido, linha alterada | Resolvido, sem mudança | Alterado sem registro | Ignorado | Mudou o código | Tema grave | Graves ignorados |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `coderabbitai[bot]` | 120 | 48 | 10% | 5% | 18% | 15% | 25% | 27% | 53% | 22% | 35% |
-| Colegas | 96 | 40 | 43% | 11% | 9,4% | 5,2% | 18% | 14% | 70% | 16% | 13% |
-| `copilot-pull-request-reviewer[bot]` | 50 | 31 | 4% | 0% | 6% | 28% | 18% | 44% | 28% | 14% | 71% |
-| Autor do PR (self-review) | 23 | 15 | 26% | 4,3% | 8,7% | 4,3% | 39% | 17% | 74% | 13% | 33% |
+| Revisor | Achados | PRs | Corrigido | Recusado | Resolvido, linha alterada | Resolvido, sem mudança | Alterado sem registro | Ignorado | Mudou o código | Tema grave | Graves ignorados | Repete | Único |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `coderabbitai[bot]` | 120 | 48 | 10% | 5% | 18% | 15% | 25% | 27% | 53% | 22% | 35% | 3,3% | 81% |
+| Colegas | 96 | 40 | 43% | 11% | 9,4% | 5,2% | 18% | 14% | 70% | 16% | 13% | 9,4% | 72% |
+| `copilot-pull-request-reviewer[bot]` | 50 | 31 | 4% | 0% | 6% | 28% | 18% | 44% | 28% | 14% | 71% | 38% | 44% |
+| Autor do PR (self-review) | 23 | 15 | 26% | 4,3% | 8,7% | 4,3% | 39% | 17% | 74% | 13% | 33% | 4,3% | 87% |
 ```
 
 - **Achados e PRs.** Achados conta as threads que o revisor abriu, e PRs, os PRs mergeados em que ele abriu pelo menos uma.
-- **Fatias do fechamento.** Somam 100% por linha: corrigido, recusado, as duas metades do resolvido sem registro, alterado sem registro e ignorado. **Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro. É um sinal, não prova: a linha pode ter mudado por outro motivo.
+- **Fatias do fechamento.** Somam 100% por linha: corrigido, recusado, as duas metades do resolvido sem registro, alterado sem registro e ignorado. Sem classificador, o ignorado vira sem resposta e com resposta, sem veredito (veja [Sem classificador](#sem-classificador)). **Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro. É um sinal, não prova: a linha pode ter mudado por outro motivo.
 - **Resolvido, dividido em dois.** *Resolvido, linha alterada* é a thread resolvida que também está desatualizada: provável correção. *Resolvido, sem mudança* é a thread resolvida com a linha intacta: provável dispensa. É o sinal mecânico mais forte de ruído de um bot. Quando uma pessoa respondeu, decidem antes o commit citado e depois o veredito do classificador: um `aceite` ou uma `recusa` levam a thread para corrigido ou recusado.
 - **Resposta de bot não conta.** A resposta escrita por um bot, o próprio revisor ou outro, não é resposta de ninguém: a thread que só bots responderam fica com as flags resolvida e desatualizada. O veredito que o placar lê também deixa os bots de fora: o classificador dá um segundo veredito, só sobre as respostas de pessoas, então um "vou verificar" de uma pessoa seguido de um "Corrigido." de um bot não é correção. Por isso as fatias de um bot podem diferir da linha Bot do fechamento, que ainda lê as respostas de bot pelo veredito sobre todas as respostas. A thread com resposta de bot e de pessoa, classificada antes desse segundo veredito existir, é classificada de novo uma vez na próxima execução; com `--no-classify`, decidem as flags.
-- **Com classificador.** *Tema grave* é a fatia dos achados classificados do revisor que caiu em tema grave, e *Graves ignorados*, a fatia desses que chegou ao merge sem decisão. O `--no-classify` não chama o classificador, mas ainda lê os temas que uma execução anterior deixou no cache, então as duas colunas aparecem sempre que algum achado tem tema. Sem nenhum achado classificado, elas somem, e uma linha abaixo da tabela diz que dependem do classificador.
+- **Com classificador.** *Tema grave* é a fatia dos achados classificados do revisor que caiu em tema grave, e *Graves ignorados*, a fatia desses que chegou ao merge sem decisão. O `--no-classify` não chama o classificador, mas ainda lê os temas que uma execução anterior deixou no cache, então essas colunas, e as duas de repetição, aparecem sempre que algum achado tem tema. Sem nenhum achado classificado, elas somem, e uma linha abaixo da tabela diz que dependem do classificador.
+- **Repetição entre revisores.** *Repete* é a fatia dos achados classificados do revisor que repetem um achado aberto antes por outro revisor no mesmo PR. *Único* é a fatia dos que nenhum outro revisor apontou no PR. Dois achados apontam a mesma coisa pela [regra de duplicata](/pt-BR/comandos/status#duplicatas) do `status`: mesmo tema, mesmo arquivo e linhas a até 10 de distância, em cadeia (a perto de b e b perto de c juntam os três); a thread desatualizada conta pela linha em que foi aberta. Quem veio antes se decide pela hora do comentário de abertura: num PR em que o CodeRabbit aponta a linha 10 e o Copilot, depois, a linha 12 com o mesmo tema, o achado do Copilot repete e o do CodeRabbit não. Nenhum dos dois é único. Duas duplicatas de revisores diferentes abertas no mesmo instante empatam: nenhuma veio antes, então nenhuma conta em *Repete* nem em *Único*. Por isso as duas colunas não somam 100%: o resto são os achados que o revisor abriu primeiro e outro repetiu depois, e os empates.
+- **Quem conta como outro revisor.** Cada bot, pelo login, e cada pessoa, pelo login, mesmo que as pessoas só apareçam nos grupos colegas e autor do PR. O bot que aponta duas vezes o mesmo ponto não repete ninguém. O colega que repete outro colega conta na linha Colegas: duas pessoas dizendo a mesma coisa é a repetição que a coluna mede, e a linha continua sem nome.
 
-No `--json`, o campo `reviewerScorecard` traz uma entrada por linha, com contagens em vez de fatias: `reviewer` (o login do bot, ou `null` nos grupos de pessoas), `kind` (`bot`, `peer` ou `self`), `findings`, `prs`, `closure` (a contagem por estado, sem as respostas de bots, e `total`), `resolvedChangedLine`, `resolvedUnchanged`, `changedCode`, `classified`, `grave` e `graveIgnored`.
+No `--json`, o campo `reviewerScorecard` traz uma entrada por linha, com contagens em vez de fatias: `reviewer` (o login do bot, ou `null` nos grupos de pessoas), `kind` (`bot`, `peer` ou `self`), `findings`, `prs`, `closure` (a contagem por estado, sem as respostas de bots, `total` e `repliedWithoutVerdict`), `resolvedChangedLine`, `resolvedUnchanged`, `changedCode`, `classified`, `grave`, `graveIgnored`, `repeats` e `unique`. Os dois últimos contam achados classificados, então, como o `grave`, ficam em 0 só quando não há achado classificado, nem no cache: com `--no-classify`, contam os temas que uma execução anterior deixou no cache.
 
 ### Temas
 

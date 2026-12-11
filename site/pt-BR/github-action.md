@@ -35,6 +35,64 @@ jobs:
 
 A chave da Claude API é a escolha para repositório de time. Num repositório pessoal, o token da assinatura do Claude Code no `claude-code-oauth-token` também serve. Veja [Qual credencial usar](#qual-credencial-usar).
 
+Este workflow é para repositório privado. Num público, use o workflow de [Repositório público](#repositorio-publico).
+
+## Repositório público {#repositorio-publico}
+
+Num repositório público, qualquer conta do GitHub comenta num PR. Quando a branch do PR está no próprio repositório, o evento roda com os secrets: com o workflow acima, cada comentário de fora roda uma classificação cobrada na chave do time (ou na assinatura). Além disso, com o `concurrency` no nível do workflow, esse evento cancela a execução em andamento. Num repositório privado, só quem tem acesso comenta, e o problema não existe.
+
+Num repositório público, use este workflow:
+
+```yaml
+name: Apontiq
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  pull_request_review_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  statuses: write
+  pull-requests: read
+  contents: read
+
+jobs:
+  fechamento:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository && (
+        github.event.action == 'synchronize' ||
+        github.event.sender.type == 'Bot' ||
+        github.event.sender.login == github.repository_owner ||
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+          github.event.comment.author_association || github.event.review.author_association || github.event.pull_request.author_association)
+      )
+    concurrency:
+      group: apontiq-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: douglaskurotaki/apontiq@v0.2.0
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+Em relação ao workflow do começo desta página:
+
+- O `if` só roda o job em PR de uma branch do próprio repositório, e só num destes casos:
+  - um push na branch do PR (`synchronize`), seja quem for que abriu o PR: para atualizar a branch de um PR deste repositório, pelo push ou pelo botão **Update branch**, é preciso permissão de escrita no repositório ([Update a pull request branch](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch), [`synchronize` nos eventos de webhook](https://docs.github.com/en/webhooks/webhook-events-and-payloads#pull_request));
+  - o autor do comentário, do review ou, no `opened` e no `reopened`, do PR é dono, membro ou colaborador (`author_association`);
+  - o evento é do dono de um repositório pessoal ou de um app instalado no repositório (`sender.type == 'Bot'`, como um bot de review).
+
+  Fora do `synchronize`, o evento não diz se quem o disparou tem acesso, então o `if` vai pelo autor: quando alguém com acesso edita, apaga ou descarta o comentário ou o review de uma conta de fora, o job também pula. E o `opened` e o `reopened` continuam indo pelo autor do PR, porque num repositório público quem só tem leitura abre um PR a partir de uma branch que já existe nele.
+- O `concurrency` fica dentro do job: o evento que pula o job não entra no grupo, então não cancela a execução em andamento.
+
+O que muda para o time: o comentário de uma conta de fora não roda o job, então o status fica como a última execução deixou. Se estava `success`, continua verde, e, se o status for obrigatório, o merge pode sair antes de esse comentário ser classificado. O próximo evento que passa pelo `if` classifica as threads que ficaram para trás. Isso inclui o comentário de fora, que chega ao classificador citado, como qualquer comentário ([O que vai para o modelo](/pt-BR/guia/privacidade#o-que-vai-para-o-modelo)). O classificador roda sem ferramentas, então um comentário não alcança a chave. O PR de fork pula o job (veja [Limitação: PR vindo de um fork](#limitacao-pr-vindo-de-um-fork)).
+
+Um membro da organização com o vínculo privado pode chegar no `author_association` como uma conta de fora (`CONTRIBUTOR` ou `NONE`). Aí os comentários e os reviews dele não rodam o job, nem o `opened` e o `reopened` de um PR dele. Um push no PR dele roda o job do mesmo jeito. O GitHub não documenta esse comportamento, mas ele foi relatado em [apache/arrow#34381](https://github.com/apache/arrow/issues/34381). Para os eventos de um membro contarem, ele deixa o vínculo público: na página **People** da organização, escolhe **Public** na visibilidade ao lado do próprio nome ([Publicizing or hiding organization membership](https://docs.github.com/en/account-and-profile/how-tos/organization-membership/publicizing-or-hiding-organization-membership)).
+
 ## Fixar a versão
 
 A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.2.0`, roda o código da 0.2.0, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) começam na `v0.2.0` e não se movem: o repositório bloqueia apagar ou mover uma delas. O log começa com a versão que rodou, no [idioma](#idioma) do job (os exemplos de log desta página estão em pt-BR):
@@ -46,7 +104,7 @@ Apontiq 0.2.0, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apo
 Para fixar pelo commit, use o SHA completo no lugar da tag e deixe a versão num comentário:
 
 ```yaml
-      - uses: douglaskurotaki/apontiq@d8ab5fd280f785d284a1ee51085e0ccba53e3380 # v0.1.2
+      - uses: douglaskurotaki/apontiq@9cf2b69eb5bd57eb8b844d54c2de6f3f22207ed9 # v0.2.0
 ```
 
 Para achar o SHA de outra versão:
@@ -164,6 +222,22 @@ O cache de classificação fica no `actions/cache`, com uma chave rolante por re
 
 O status é um aviso: o merge só fica bloqueado se o time marcar `apontiq/fechamento` como obrigatório (veja [Aviso ou bloqueio](/pt-BR/comandos/status#aviso-ou-bloqueio)). Se um lote de classificação falhar, o status sai `failure` com quantas threads ficaram sem tema, e o passo falha; a próxima execução classifica só o que faltou.
 
-## Limitação: PR vindo de um fork
+## Resolver ou reabrir uma thread {#resolver-ou-reabrir-uma-thread}
 
-O GitHub não entrega secrets nem escrita ao `pull_request` de um fork. Nesse caso a Action roda com `--no-classify` e, como o token é somente leitura, não publica o status: o fechamento aparece só no log do job. Não troque o gatilho por `pull_request_target` para contornar isso: ele roda com secrets e escrita sobre código que não é do time.
+Resolver ou reabrir uma thread não roda o workflow: o GitHub não tem [gatilho de workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) para isso, e nem `pull_request`, nem `pull_request_review`, nem `pull_request_review_comment` disparam. O fechamento conta a thread resolvida ([ADR-0005](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0005-fechamento-mecanico-primeiro.md)), então até a próxima execução o `apontiq/fechamento` fica com o estado da última:
+
+- uma thread grave resolvida continua com `failure` e segura o merge, se o status for obrigatório;
+- uma thread grave reaberta sem comentário volta a ficar pendente, mas o status continua `success`.
+
+O próximo push, review ou comentário de revisão (na linha do código) atualiza o status; um comentário geral no PR não atualiza, porque `issue_comment` não é gatilho. No workflow de [repositório público](#repositorio-publico), o review ou o comentário de revisão só vale quando vem de quem tem acesso. Para atualizá-lo na hora, refaça a última execução do PR: o `status` lê as threads de novo e publica o estado atual no commit de cabeça do PR, não no commit do evento original. Ele lê o `.apontiq.json` da branch base no commit do evento original, então uma configuração mudada depois não é aplicada: para aplicá-la, gere uma execução nova, com um push, um review ou um comentário de revisão.
+
+```bash
+gh run list --workflow apontiq.yml --branch <branch do PR> --limit 5 --json databaseId,event,conclusion,displayTitle
+gh run rerun <id>
+```
+
+O `<id>` é o `databaseId` da execução escolhida, e o `--workflow` recebe o nome do arquivo do workflow. **Re-run all jobs**, na página da execução na aba **Actions**, faz o mesmo. Só quem tem escrita no repositório pode refazer uma execução, e o GitHub só permite até 30 dias depois dela ([Re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)). No workflow de [repositório público](#repositorio-publico), o re-run repete o `if` sobre o evento original, então escolha uma execução em que o job rodou: uma com `conclusion` `success`, não `skipped`.
+
+## Limitação: PR vindo de um fork {#limitacao-pr-vindo-de-um-fork}
+
+O GitHub não entrega secrets nem escrita ao `pull_request` de um fork. Nesse caso a Action roda com `--no-classify` e, como o token é somente leitura, não publica o status: o fechamento aparece só no log do job. No workflow de [repositório público](#repositorio-publico), o PR de fork pula o job. Não troque o gatilho por `pull_request_target` para contornar isso: ele roda com secrets e escrita sobre código que não é do time.
