@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { hooksDir, parseRunFlag, runAgent, snapshotWorktree, type StreamCommand } from "../src/agent/run.ts";
+import { API_CREDENTIALS, GITHUB_TOKENS as GITHUB_TOKEN_NAMES, RUN_AGENT_ENV, agentEnv } from "../src/child-env.ts";
 import { touchedSensitivePaths } from "../src/domain/sensitive-paths.ts";
 import { preflightNextSteps, resolveNextSteps, runModeSection, sensitivePathsWarning } from "../src/report/run-mode.ts";
 
@@ -85,15 +86,44 @@ describe("runAgent", () => {
     assert.equal(call!.env.HOME, "/home/ana");
   });
 
-  it("keeps the GitHub tokens out of either agent, and the subscription login in", async () => {
+  it("keeps the GitHub tokens out of either agent, and the subscription token only in claude, which has no terminal", async () => {
+    const env = { ...ENV, CODEX_ACCESS_TOKEN: "codex-assinatura", CODEX_HOME: "/home/ana/.codex" };
     const { spawn, calls } = recorder();
-    await runAgent({ agent: "claude", brief: "x", root: "/r" }, { spawn, env: ENV, language: "pt-BR" });
-    await runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn, env: ENV, language: "pt-BR" });
+    await runAgent({ agent: "claude", brief: "x", root: "/r" }, { spawn, env, language: "pt-BR" });
+    await runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn, env, language: "pt-BR" });
     for (const call of calls) {
       for (const key of GITHUB_TOKENS) assert.equal(call.env[key], undefined, `${call.bin}: ${key}`);
-      assert.equal(call.env.CLAUDE_CODE_OAUTH_TOKEN, "oauth-assinatura", "the Claude Code subscription login in CI");
     }
+    const [claude, codex] = calls;
+    assert.equal(claude!.env.CLAUDE_CODE_OAUTH_TOKEN, "oauth-assinatura", "the Claude Code subscription login in CI");
+    assert.equal(claude!.env.CODEX_ACCESS_TOKEN, undefined);
+    assert.equal(codex!.env.CLAUDE_CODE_OAUTH_TOKEN, undefined, "codex runs commands that read its environment");
+    assert.equal(codex!.env.CODEX_ACCESS_TOKEN, undefined, "codex runs commands that read its environment");
+    assert.equal(codex!.env.CODEX_HOME, "/home/ana/.codex", "the saved Codex login stays reachable");
     assert.equal(ENV.GH_TOKEN, "ghp-a", "the caller's env is not mutated");
+  });
+
+  it("hands either agent only the allowlist, so the shell's other credentials stay out", async () => {
+    const env = {
+      ...ENV,
+      AWS_CONTAINER_AUTHORIZATION_TOKEN: "aws-container",
+      AWS_WEB_IDENTITY_TOKEN_FILE: "/var/run/token",
+      AZURE_CLIENT_SECRET: "azure",
+      NPM_TOKEN: "npm",
+      DATABASE_URL: "postgres://ana:segredo@db/acme",
+      SSH_AUTH_SOCK: "/tmp/ssh-agent.sock",
+    };
+    const { spawn, calls } = recorder();
+    await runAgent({ agent: "claude", brief: "x", root: "/r" }, { spawn, env, language: "pt-BR" });
+    await runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn, env, language: "pt-BR" });
+    for (const call of calls) {
+      for (const key of ["AWS_CONTAINER_AUTHORIZATION_TOKEN", "AWS_WEB_IDENTITY_TOKEN_FILE", "AZURE_CLIENT_SECRET", "NPM_TOKEN", "DATABASE_URL", "SSH_AUTH_SOCK"]) {
+        assert.equal(call.env[key], undefined, `${call.bin}: ${key}`);
+      }
+      assert.equal(call.env.PATH, "/usr/bin", call.bin);
+      assert.equal(call.env.HOME, "/home/ana", call.bin);
+    }
+    assert.equal(calls[0]!.env.CLAUDE_CODE_OAUTH_TOKEN, "oauth-assinatura");
   });
 
   it("never hands an API key or a cloud credential of either provider to either agent", async () => {
@@ -119,8 +149,8 @@ describe("runAgent", () => {
     await runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn, env, language: "pt-BR" });
     for (const call of calls) {
       for (const key of credentials) assert.equal(call.env[key], undefined, `${call.bin}: ${key}`);
-      assert.equal(call.env.CLAUDE_CODE_OAUTH_TOKEN, "oauth-assinatura", `${call.bin}: the subscription login stays`);
     }
+    assert.equal(calls[0]!.env.CLAUDE_CODE_OAUTH_TOKEN, "oauth-assinatura", "the subscription login stays");
   });
 
   it("never asks for permission bypass or a full-access sandbox", async () => {
@@ -142,6 +172,34 @@ describe("runAgent", () => {
     };
     await assert.rejects(runAgent({ agent: "claude", brief: "x", root: "/r" }, { spawn: missing, env: {}, language: "pt-BR" }), /Não achei o `claude` no PATH\. Instale o Claude Code/);
     await assert.rejects(runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn: missing, env: {}, language: "pt-BR" }), /Não achei o `codex` no PATH\. Instale o Codex CLI/);
+  });
+});
+
+describe("agentEnv", () => {
+  const FORBIDDEN = [...GITHUB_TOKEN_NAMES, ...API_CREDENTIALS.claude, ...API_CREDENTIALS.codex];
+
+  it("lets no GitHub token or API credential through, even when the list names it, in any case", () => {
+    const env = Object.fromEntries(FORBIDDEN.flatMap((key) => [[key, "x"], [key.toLowerCase(), "x"]]));
+    for (const agent of ["claude", "codex"] as const) {
+      assert.deepEqual(agentEnv({ ...env, PATH: "/usr/bin" }, agent), { PATH: "/usr/bin" }, agent);
+      assert.deepEqual(agentEnv({ ...env, PATH: "/usr/bin" }, agent, [...RUN_AGENT_ENV[agent], ...FORBIDDEN]), { PATH: "/usr/bin" }, `${agent}: listed by mistake`);
+      for (const key of FORBIDDEN) assert.ok(!RUN_AGENT_ENV[agent].includes(key), `${agent}: ${key} is on the list`);
+    }
+  });
+
+  it("matches names in any case, for Windows and the lowercase proxy variables, and every LC_ variable", () => {
+    const env = {
+      Path: "C:\\Windows",
+      SystemRoot: "C:\\Windows",
+      ComSpec: "C:\\Windows\\system32\\cmd.exe",
+      https_proxy: "http://proxy.acme.test:8080",
+      no_proxy: "localhost",
+      LC_ALL: "pt_BR.UTF-8",
+      LC_CTYPE: "UTF-8",
+      NODE_EXTRA_CA_CERTS: "/etc/ssl/acme.pem",
+    };
+    assert.deepEqual(agentEnv(env, "claude"), env);
+    assert.deepEqual(agentEnv(env, "codex"), env);
   });
 });
 

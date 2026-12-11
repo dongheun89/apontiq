@@ -60,7 +60,7 @@ src/
   commands/                one module per command + context and shared helpers
   i18n/                    language from the environment and one message table per language
   config.ts, git.ts        .apontiq.json and git access
-  child-env.ts             environment of child processes, without GitHub tokens or API keys
+  child-env.ts             environment of child processes: classifiers without GitHub tokens or API keys, --run agent from an allowlist
   github/                  GraphQL (token, retry, rate limit), REST, merged PRs and their cache sync, open PR, origin remote
   classify/                prompt + schema, claude -p and codex exec adapters, factory, batches, classification cache
   domain/                  pure functions: taxonomy, closure, priors, predicted review, team rules

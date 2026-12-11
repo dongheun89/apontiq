@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { open, readdir, readlink, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { childEnv } from "../child-env.ts";
+import { agentEnv } from "../child-env.ts";
 import { WORKTREE_SENSITIVE_DIRS, isSensitivePath, porcelainPaths } from "../domain/sensitive-paths.ts";
 import type { Git } from "../git.ts";
 import { messagesFor, type Language } from "../i18n/language.ts";
@@ -78,8 +78,8 @@ export interface RunAgentDeps {
 /** Runs the brief with the dev's own agent, output streamed to the terminal; returns its exit code. */
 export async function runAgent(options: RunAgentOptions, deps: RunAgentDeps): Promise<number> {
   const invocation = INVOCATIONS[options.agent];
-  // No API credential of any provider, whatever the classifier's auth: the agent runs on the subscription (ADR-0010).
-  const env = childEnv(deps.env);
+  // Only the allowlist, whatever the classifier's auth: the agent runs on the subscription (ADR-0010), and codex's commands read its environment (ADR-0013).
+  const env = agentEnv(deps.env, options.agent);
   try {
     return (await deps.spawn(invocation.bin, invocation.args, options.brief, { env, cwd: options.root })) ?? 1;
   } catch (error) {

@@ -20,6 +20,16 @@ The classifier does not receive the repository's files or the diff. A code snipp
 
 **No model or agent receives the GitHub token.** `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` are removed from the environment of the classifiers and of the `--run` agent: comment text reaches the model, and it cannot use the token to reach GitHub.
 
+**The `--run` agent gets only an allowlist of your environment** ([ADR-0013](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0013-agente-do-run-so-com-lista-do-que-passa.md)), not a copy of your shell's. Anything off the list, such as `NPM_TOKEN`, `DATABASE_URL` or a cloud provider's credentials, stays out. Names match in any case, so `https_proxy` and Windows' `Path` also pass. The GitHub tokens and the API credentials above never pass, even if someone adds them to the list.
+
+| Agent | What passes |
+|---|---|
+| Both | `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TMP`, `TEMP`, `TERM`, `COLORTERM`, `NO_COLOR`, `FORCE_COLOR`, `TZ`, `LANG` and every `LC_*`; `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` and `XDG_RUNTIME_DIR`; `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` and `SSL_CERT_DIR`; `DO_NOT_TRACK`; on Windows, `SYSTEMROOT`, `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `COMSPEC` and `PATHEXT` |
+| Claude Code | `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN`; the [corporate network](https://code.claude.com/docs/en/network-config) ones, `CLAUDE_CODE_CERT_STORE`, `CLAUDE_CODE_CLIENT_CERT`, `CLAUDE_CODE_CLIENT_KEY` and `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`; `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` |
+| Codex | `CODEX_HOME`, `CODEX_CA_CERTIFICATE` and `ALL_PROXY` |
+
+Codex runs commands that can read their environment, so it gets no login token: it uses the login saved in `CODEX_HOME`. If you authenticate Codex with `CODEX_ACCESS_TOKEN`, save it first, passing the token on stdin: `printf '%s' "$CODEX_ACCESS_TOKEN" | codex login --with-access-token`. The list covers the environment, not files: Codex's sandbox can still read files on disk, such as `~/.npmrc`.
+
 **Each call runs in isolation.**
 
 - `claude -p` uses `--safe-mode` (no CLAUDE.md, skills, hooks or MCP) and `--tools ""`, from a temporary directory.

@@ -20,6 +20,16 @@ O classificador não recebe os arquivos do repositório nem o diff. Um trecho de
 
 **Nenhum modelo ou agente recebe o token do GitHub.** `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` e `GITHUB_ENTERPRISE_TOKEN` saem do ambiente dos classificadores e do agente do `--run`: o texto dos comentários chega ao modelo e não pode usá-lo para alcançar o GitHub.
 
+**O agente do `--run` recebe só uma lista do que passa do seu ambiente** ([ADR-0013](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0013-agente-do-run-so-com-lista-do-que-passa.md)), e não uma cópia do ambiente do seu shell. O que está fora da lista, como `NPM_TOKEN`, `DATABASE_URL` ou as credenciais de um provedor de nuvem, fica fora. Os nomes valem em qualquer caixa, então `https_proxy` e o `Path` do Windows também passam. Os tokens do GitHub e as credenciais de API de cima nunca passam, mesmo que alguém os ponha na lista.
+
+| Agente | O que passa |
+|---|---|
+| Os dois | `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `TMP`, `TEMP`, `TERM`, `COLORTERM`, `NO_COLOR`, `FORCE_COLOR`, `TZ`, `LANG` e todo `LC_*`; `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` e `XDG_RUNTIME_DIR`; `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` e `SSL_CERT_DIR`; `DO_NOT_TRACK`; no Windows, `SYSTEMROOT`, `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `COMSPEC` e `PATHEXT` |
+| Claude Code | `CLAUDE_CONFIG_DIR` e `CLAUDE_CODE_OAUTH_TOKEN`; as da [rede corporativa](https://code.claude.com/docs/en/network-config), `CLAUDE_CODE_CERT_STORE`, `CLAUDE_CODE_CLIENT_CERT`, `CLAUDE_CODE_CLIENT_KEY` e `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`; `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING` e `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` |
+| Codex | `CODEX_HOME`, `CODEX_CA_CERTIFICATE` e `ALL_PROXY` |
+
+O Codex roda comandos que podem ler o ambiente dele, então não recebe token de login: usa o login salvo em `CODEX_HOME`. Se você autentica o Codex pelo `CODEX_ACCESS_TOKEN`, grave-o antes, passando o token pelo stdin: `printf '%s' "$CODEX_ACCESS_TOKEN" | codex login --with-access-token`. A lista cobre o ambiente, não os arquivos: o sandbox do Codex ainda lê arquivos do disco, como o `~/.npmrc`.
+
 **As chamadas rodam isoladas.**
 
 - `claude -p` usa `--safe-mode` (sem CLAUDE.md, skills, hooks ou MCP) e `--tools ""`, a partir de um diretório temporário.

@@ -1,12 +1,14 @@
 # `--run` só edita: nada que saia da máquina
 
+Atualizado pelo [ADR-0013](0013-agente-do-run-so-com-lista-do-que-passa.md): o agente não recebe mais uma cópia do ambiente sem as credenciais conhecidas, e sim só uma lista do que passa: sistema, terminal, rede corporativa, a pasta de configuração da própria CLI e, no Claude Code, o login da assinatura.
+
 O `--run claude|codex` do `preflight` e do `resolve` entrega o brief a um agente que roda sem supervisão. O brief carrega o texto dos comentários de review, e esse texto não é confiável: qualquer um que comente no PR o escreve, e bots embutem prompts de agente nos próprios comentários. Um agente desacompanhado com push ou acesso ao GitHub é o alvo ideal de prompt injection.
 
 Por isso o `--run` executa só a fase de edição:
 - `claude -p --restricted --strict-mcp-config --tools Read,Edit,Write,Glob,Grep --permission-mode acceptEdits`, sem `--dangerously-skip-permissions`;
 - `codex exec --ignore-user-config --ignore-rules --sandbox workspace-write -c sandbox_workspace_write.network_access=false -`;
 - cwd na raiz do repositório e o brief no stdin;
-- `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` e `CODEX_API_KEY` removidas do ambiente, como nos classificadores ([ADR-0002](0002-classificacao-pela-assinatura-do-claude-code.md)), e, desde o [ADR-0010](0010-chave-de-api-por-opcao.md), as outras credenciais de API e de nuvem dos dois provedores, mesmo com o classificador no modo `api-key`. O login da assinatura fica, inclusive o `CLAUDE_CODE_OAUTH_TOKEN` do CI;
+- `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` e `CODEX_API_KEY` removidas do ambiente, como nos classificadores ([ADR-0002](0002-classificacao-pela-assinatura-do-claude-code.md)), e, desde o [ADR-0010](0010-chave-de-api-por-opcao.md), as outras credenciais de API e de nuvem dos dois provedores, mesmo com o classificador no modo `api-key`. Desde o [ADR-0013](0013-agente-do-run-so-com-lista-do-que-passa.md), o agente recebe só uma lista do que passa. O login da assinatura fica: o do Claude Code inclusive pelo `CLAUDE_CODE_OAUTH_TOKEN` do CI, e o do Codex pelo `CODEX_HOME`;
 - `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` e `GITHUB_ENTERPRISE_TOKEN` removidos do ambiente do agente e dos classificadores.
 
 A primeira versão rodava só `claude -p --permission-mode acceptEdits` e `codex exec --sandbox workspace-write`. Isso não bastava: o Claude Code carregava as configurações de usuário, de projeto e locais do dev (a lista de comandos permitidos, os hooks) e os servidores MCP dele, com o token do GitHub no ambiente. Um comentário injetado podia fazer o agente editar um script já permitido, como o de teste, e rodá-lo com rede e token, ou escrever um hook que roda no próximo commit. E o `--sandbox workspace-write` do Codex obedece ao `config.toml` do usuário, que pode religar a rede. Por isso:
