@@ -3,7 +3,11 @@ import type { ClosureCounts, ScanReport } from "./aggregate.ts";
 import { roundedPercent } from "./percent.ts";
 
 function closurePercentages(counts: ClosureCounts) {
-  return Object.fromEntries(CLOSURES.map((closure) => [closure, roundedPercent(counts[closure], counts.total)]));
+  return {
+    ...Object.fromEntries(CLOSURES.map((closure) => [closure, roundedPercent(counts[closure], counts.total)])),
+    noReply: roundedPercent(counts.ignorado - counts.repliedWithoutVerdict, counts.total),
+    repliedWithoutVerdict: roundedPercent(counts.repliedWithoutVerdict, counts.total),
+  };
 }
 
 /** Keep exact counts and shares; add the numeric equivalents of Markdown percentages. */
@@ -26,9 +30,13 @@ export function renderScanJson(report: ScanReport): string {
         resolvedUnchanged: roundedPercent(score.resolvedUnchanged, score.findings),
         alterado_sem_registro: roundedPercent(score.closure.alterado_sem_registro, score.findings),
         ignorado: roundedPercent(score.closure.ignorado, score.findings),
+        noReply: roundedPercent(score.closure.ignorado - score.closure.repliedWithoutVerdict, score.findings),
+        repliedWithoutVerdict: roundedPercent(score.closure.repliedWithoutVerdict, score.findings),
         changedCode: roundedPercent(score.changedCode, score.findings),
         grave: roundedPercent(score.grave, score.classified),
         graveIgnored: roundedPercent(score.graveIgnored, score.grave),
+        repeats: roundedPercent(score.repeats, score.classified),
+        unique: roundedPercent(score.unique, score.classified),
       },
     })),
     graveIgnored: { ...graveIgnored, percent: roundedPercent(graveIgnored.threads, graveIgnored.graveThreads) },
