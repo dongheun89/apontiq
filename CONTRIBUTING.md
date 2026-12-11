@@ -46,7 +46,7 @@ CI runs typecheck, tests, build and smoke on every PR. No test calls the network
 
 ## Code
 
-The code rules, the safeguards of `--run` and of the classifiers, and the vocabulary are in [`AGENTS.md`](AGENTS.md), which applies to people and agents alike and which [`CLAUDE.md`](CLAUDE.md) imports. Per-area rules, skills and the Claude Code hook live in `.claude/`. The essentials:
+The code rules, the safeguards of `--run` and of the classifiers, and the vocabulary are in [`AGENTS.md`](AGENTS.md), which applies to people and agents alike and which [`CLAUDE.md`](CLAUDE.md) imports. Per-area rules, skills and the Claude Code hook live in `.claude/`, and the project settings enable the [mattpocock-skills](https://github.com/mattpocock/skills) plugin. The settings only enable it: install it once with `claude plugin install mattpocock-skills@claude-plugins-official`, whose default user scope covers every worktree. Agents work one ticket per session, each in its own git worktree. The essentials:
 
 - Only syntax that type stripping erases: no `enum`, `namespace` or parameter properties. Relative imports with the `.ts` extension, and `import type` for types.
 - No runtime dependency without an ADR in `docs/adr/`.

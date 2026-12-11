@@ -4,6 +4,9 @@
     "commit": "",
     "pr": ""
   },
+  "enabledPlugins": {
+    "mattpocock-skills@claude-plugins-official": true
+  },
   "hooks": {
     "PreToolUse": [
       {
