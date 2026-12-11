@@ -130,3 +130,5 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
   - `site/commands/` tem a referência de cada comando, e `site/commands/run.md` as flags do `--run`;
   - `site/guide/privacy.md` descreve o que vai para o modelo e o isolamento de cada chamada.
 - `CONTRIBUTING.md`: a seção Release mostra como sai uma versão, e a seção Código traz o mapa de `src/`.
+- `.claude-plugin/marketplace.json` e `plugins/apontiq/`: o marketplace e o plugin do Claude Code que os usuários instalam. Não confunda com `.claude/`, que tem as skills e a configuração de quem trabalha neste repositório.
+  - A `SKILL.md` do plugin não se edita à mão: ela é a skill que o `init` grava em inglês. Depois de mudar o texto em `src/i18n/en.ts`, rode `node scripts/plugin-skill.ts`. O `test/plugin.test.ts` falha enquanto as duas divergem.

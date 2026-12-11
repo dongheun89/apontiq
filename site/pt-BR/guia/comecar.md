@@ -61,6 +61,26 @@ git commit -m "Prepara o repositório para o Apontiq"
 
 Com o Codex, edite o `.apontiq.json` antes do `git add`, como diz o comentário, para a configuração entrar no commit de todos os clones. O `--classifier` só vale no comando em que é passado; sem ele, o `status` e o `resolve` usam o provedor do `.apontiq.json`, que é o Claude Code quando o arquivo não diz outro ([Configuração](/pt-BR/guia/configuracao)).
 
+**Ou a skill como plugin do Claude Code.** Se você só usa o Claude Code, o plugin substitui o `init` para a skill. Instale-o para o repositório (escopo de projeto), a partir da raiz dele:
+
+```bash
+claude plugin marketplace add douglaskurotaki/apontiq --scope project
+claude plugin install apontiq@apontiq --scope project
+git add .claude/settings.json
+git commit -m "Liga o plugin do Apontiq"
+```
+
+Os dois comandos gravam no `.claude/settings.json` do repositório: o primeiro declara o marketplace, e o segundo liga o plugin. Com o arquivo versionado, a skill vale só neste repositório, e cada colega roda o mesmo `claude plugin install` uma vez no próprio clone. Numa sessão do Claude Code, o `/plugin install apontiq` abre os detalhes do plugin, onde dá para escolher o mesmo escopo.
+
+Para ter a skill em todos os repositórios que você abrir, instale-a para você (escopo de usuário) numa sessão do Claude Code. Aí a skill aparece também nos repositórios que não usam o Apontiq:
+
+```
+/plugin marketplace add douglaskurotaki/apontiq
+/plugin install apontiq@apontiq
+```
+
+O plugin traz só a skill, em inglês: o mesmo texto que o `init` grava com a CLI em inglês. Para a skill em pt-BR, use o `init` com a CLI em pt-BR. Sem o `init`, a CLI usa os padrões da [configuração](/pt-BR/guia/configuracao), e o Codex e os outros agentes ficam sem o bloco do AGENTS.md. Fique com o plugin ou com a skill do `init`, não com os dois, ou o Claude Code carrega as mesmas instruções duas vezes. Para pegar uma skill mais nova: `/plugin marketplace update apontiq`.
+
 **3. Feche o ciclo de um PR.**
 
 ```bash
@@ -74,7 +94,7 @@ apontiq reply a-b252de6 --refuse "fora do escopo"       # ou a recusa, com motiv
 apontiq status --post                 # publica o commit status apontiq/fechamento
 ```
 
-Com a skill do `init`, o Claude Code roda o `preflight`, o `resolve` e o `reply` sozinho. Num repositório com poucos PRs mergeados, o `preflight` diz que ainda não há histórico para prever temas; o resto funciona igual.
+Com a skill, do `init` ou do plugin, o Claude Code roda o `preflight`, o `resolve` e o `reply` sozinho. Num repositório com poucos PRs mergeados, o `preflight` diz que ainda não há histórico para prever temas; o resto funciona igual.
 
 **4. Opcional: a Action.** Para publicar o `apontiq/fechamento` em cada PR sem rodar nada na máquina, copie o workflow da [GitHub Action](/pt-BR/github-action).
 

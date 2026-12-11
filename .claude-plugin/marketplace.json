@@ -1,0 +1,14 @@
+{
+  "name": "apontiq",
+  "description": "Apontiq for Claude Code: the CLI that predicts the review before the PR and records the decision on each finding.",
+  "owner": {
+    "name": "Douglas Kurotaki",
+    "url": "https://github.com/douglaskurotaki"
+  },
+  "plugins": [
+    {
+      "name": "apontiq",
+      "source": "./plugins/apontiq"
+    }
+  ]
+}

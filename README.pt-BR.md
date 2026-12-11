@@ -99,7 +99,7 @@ apontiq resolve                                    # 5. brief com os pendentes, 
 apontiq reply a-94181a2 --sha 3f9c2ab              # 6. registra a correção (ou --refuse "motivo")
 ```
 
-Com a skill do `init`, o Claude Code roda o `preflight`, o `resolve` e o `reply` sozinho. O passo a passo está em [Começar](https://apontiq.com/pt-BR/guia/comecar).
+Com a skill do `init`, o Claude Code roda o `preflight`, o `resolve` e o `reply` sozinho. A mesma skill vem também como plugin do Claude Code, sem o `init` e com a skill em inglês. Para o repositório em que você está, rode `claude plugin marketplace add douglaskurotaki/apontiq --scope project` e `claude plugin install apontiq@apontiq --scope project` e versione o `.claude/settings.json`. O passo a passo está em [Começar](https://apontiq.com/pt-BR/guia/comecar).
 
 ## Comandos
 

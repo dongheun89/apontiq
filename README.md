@@ -99,7 +99,7 @@ apontiq resolve                                    # 5. brief with the pending f
 apontiq reply a-94181a2 --sha 3f9c2ab              # 6. records the fix (or --refuse "reason")
 ```
 
-With the skill from `init`, Claude Code runs `preflight`, `resolve` and `reply` on its own. The step-by-step guide is in [Getting started](https://apontiq.com/guide/getting-started).
+With the skill from `init`, Claude Code runs `preflight`, `resolve` and `reply` on its own. The same skill also comes as a Claude Code plugin, without `init`. For the repository you are in, run `claude plugin marketplace add douglaskurotaki/apontiq --scope project` and `claude plugin install apontiq@apontiq --scope project`, then commit `.claude/settings.json`. The step-by-step guide is in [Getting started](https://apontiq.com/guide/getting-started).
 
 ## Commands
 

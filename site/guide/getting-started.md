@@ -61,6 +61,26 @@ git commit -m "Prepare the repository for Apontiq"
 
 With Codex, edit `.apontiq.json` before `git add`, as the comment says, so the setting goes into the commit for every clone. `--classifier` only applies to the command it is passed to; without it, `status` and `resolve` use the provider in `.apontiq.json`, which is Claude Code unless the file says otherwise ([Configuration](/guide/configuration)).
 
+**Or the skill as a Claude Code plugin.** If you only use Claude Code, the plugin replaces `init` for the skill. Install it for the repository (project scope), from the repository root:
+
+```bash
+claude plugin marketplace add douglaskurotaki/apontiq --scope project
+claude plugin install apontiq@apontiq --scope project
+git add .claude/settings.json
+git commit -m "Enable the Apontiq plugin"
+```
+
+Both commands write to the repository's `.claude/settings.json`: the first declares the marketplace, the second enables the plugin. Once the file is committed, the skill applies only to this repository, and each teammate runs the same `claude plugin install` once in their own clone. In a Claude Code session, `/plugin install apontiq` opens the plugin's details, where you can choose the same scope.
+
+To have the skill in every repository you open, install it for yourself (user scope) in a Claude Code session. The skill then also shows up in repositories that don't use Apontiq:
+
+```
+/plugin marketplace add douglaskurotaki/apontiq
+/plugin install apontiq@apontiq
+```
+
+The plugin brings only the skill, in English: the same text that `init` writes with the CLI in English. Without `init`, the CLI uses the [configuration](/guide/configuration) defaults, and Codex and other agents go without the AGENTS.md block. Keep either the plugin or the skill from `init`, not both, or Claude Code loads the same instructions twice. To get a newer skill: `/plugin marketplace update apontiq`.
+
 **3. Close the loop on a PR.**
 
 ```bash
@@ -74,7 +94,7 @@ apontiq reply a-b252de6 --refuse "out of scope"         # or the refusal, with a
 apontiq status --post                 # publishes the apontiq/fechamento (closure) commit status
 ```
 
-With the skill from `init`, Claude Code runs `preflight`, `resolve` and `reply` on its own. In a repository with few merged PRs, `preflight` says there is no history to predict themes from yet; everything else works the same.
+With the skill, from `init` or from the plugin, Claude Code runs `preflight`, `resolve` and `reply` on its own. In a repository with few merged PRs, `preflight` says there is no history to predict themes from yet; everything else works the same.
 
 **4. Optional: the Action.** To publish `apontiq/fechamento` on every PR without running anything on your machine, copy the workflow from the [GitHub Action](/github-action) page.
 
