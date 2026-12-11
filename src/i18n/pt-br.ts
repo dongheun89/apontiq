@@ -1,7 +1,7 @@
 import type { FindingState } from "../domain/finding.ts";
 import type { PullRequestState } from "../domain/types.ts";
 import type { Messages } from "./en.ts";
-import { formatTime } from "./format.ts";
+import { formatPullRequests, formatTime } from "./format.ts";
 import { plural } from "./plural.ts";
 
 const GIVE_UP = "ou use `--no-classify` para seguir só com o fechamento mecânico.";
@@ -92,6 +92,7 @@ Idioma: pt-BR com locale pt*, senão inglês (APONTIQ_LANG, LC_ALL, LC_MESSAGES,
     threadsStopped: (number) => `O GitHub parou de devolver as threads do PR #${number}.`,
     commentsStopped: (thread) => `O GitHub parou de devolver os comentários da thread ${thread}.`,
     commitsStopped: (number) => `O GitHub parou de devolver os commits do PR #${number}.`,
+    headPullRequestsStopped: (number) => `O GitHub parou de devolver os PRs do commit de cabeça do PR #${number}.`,
   },
   classifier: {
     classifying: (threads, batches, classifier) => `Classificando ${threads} threads em ${batches} lote(s) com ${classifier}…`,
@@ -219,7 +220,19 @@ Idioma: pt-BR com locale pt*, senão inglês (APONTIQ_LANG, LC_ALL, LC_MESSAGES,
     unthemedFailure: (threads) =>
       `${threads === 1 ? "1 thread ficou" : `${threads} threads ficaram`} sem tema, então o status é failure: ` +
       "sem tema não se sabe se há grave. Rode de novo para classificar só o que faltou.",
+    sameHeadFailure: (prs) =>
+      prs.length === 1
+        ? `Outro PR aberto, ${formatPullRequests(prs, "pt-BR")}, tem este mesmo commit de cabeça. O commit status é do commit, não do PR, ` +
+          "e a execução de um PR sobrescreveria a do outro: o status é failure. Feche o outro PR ou faça este apontar para um commit de cabeça diferente, e rode de novo."
+        : `Outros PRs abertos, ${formatPullRequests(prs, "pt-BR")}, têm este mesmo commit de cabeça. O commit status é do commit, não do PR, ` +
+          "e a execução de um PR sobrescreveria a de outro: o status é failure. Feche os outros PRs ou faça este apontar para um commit de cabeça diferente, e rode de novo.",
+    sameHeadUncheckedFailure: (error) =>
+      `Não deu para conferir os outros PRs abertos com este commit de cabeça (${error}), então o status é failure. Rode de novo.`,
     commitStatus: {
+      sameHeadUnchecked: "não deu para conferir os outros PRs com este commit",
+      sameHead: (prs) => (prs === 1 ? "outro PR aberto tem este mesmo commit" : `${prs} outros PRs abertos têm este mesmo commit`),
+      sameHeadList: (shown, hidden) =>
+        `${shown.length + hidden === 1 ? "PR" : "PRs"} ${shown.map((number) => `#${number}`).join(", ")}${hidden > 0 ? ` +${hidden}` : ""}`,
       unthemed: (threads) => plural(threads, "thread sem tema", "threads sem tema"),
       gravePending: (findings) => plural(findings, "grave pendente", "graves pendentes"),
       pending: (findings) => plural(findings, "pendente", "pendentes"),
@@ -229,6 +242,12 @@ Idioma: pt-BR com locale pt*, senão inglês (APONTIQ_LANG, LC_ALL, LC_MESSAGES,
       title: (number, title) => `# Achados do PR #${number}: ${title}`,
       byline: (url, state, author) => `${url} · ${PR_STATE_PT[state]} · de ${author}`,
       noFindings: "Nenhum achado neste PR.",
+      sameHead: (prs, context) =>
+        prs.length === 1
+          ? `_Outro PR aberto, ${formatPullRequests(prs, "pt-BR")}, tem este mesmo commit de cabeça: o \`${context}\` é do commit, não do PR, ` +
+            "então o `--post` publica failure até o outro PR fechar ou este ter um commit de cabeça diferente._"
+          : `_Outros PRs abertos, ${formatPullRequests(prs, "pt-BR")}, têm este mesmo commit de cabeça: o \`${context}\` é do commit, não do PR, ` +
+            "então o `--post` publica failure até os outros PRs fecharem ou este ter um commit de cabeça diferente._",
       counts: (findings, threads, parts) => `${plural(findings, "achado", "achados")} em ${plural(threads, "thread", "threads")}: ${parts}`,
       stateCount: (count, state) => plural(count, ...FINDING_STATE_PT[state]),
       graves: (count) => plural(count, "grave", "graves"),
@@ -404,8 +423,9 @@ scan: só threads novas chamam o classificador.
   --no-classify        só o fechamento mecânico e o cache, sem chamar o classificador
   --json               saída em JSON (formato estável, schemaVersion 2)
   --post               publica o commit status apontiq/fechamento no head do PR
-                       (failure com algum grave pendente ou thread que o classificador
-                       deixou sem tema, senão success); só PR aberto
+                       (failure com algum grave pendente, thread que o classificador
+                       deixou sem tema ou outro PR aberto com o mesmo commit de cabeça,
+                       senão success); só PR aberto
   --dry-run            com --post, mostra o que seria publicado sem publicar
 `,
     },

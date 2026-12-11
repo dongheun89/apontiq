@@ -61,10 +61,48 @@ query($owner: String!, $name: String!, $cursor: String, $pageSize: Int!, $orderF
   }
 }`;
 
+const HEAD_PULL_REQUESTS_PAGE = "pageInfo { hasNextPage endCursor } nodes { number state headRefOid baseRepository { nameWithOwner } }";
+
+/**
+ * The PRs that may share the head commit, and so the commit status. The
+ * commit's list has no state filter, holds PRs that only contain the commit
+ * (a stacked branch) and, once the commit is on the default branch, only the
+ * merged PR that brought it: the head branch's list covers a PR opened from
+ * the default branch. Read from the base repository, the commit lists only PRs
+ * whose head branch lives there, the ones the Action publishes the status for.
+ */
+const SAME_HEAD_FIELDS = `
+  headCommit: commits(last: 1) {
+    nodes { commit { id associatedPullRequests(first: 100) { ${HEAD_PULL_REQUESTS_PAGE} } } }
+  }
+  headRef { id associatedPullRequests(states: OPEN, first: 100) { ${HEAD_PULL_REQUESTS_PAGE} } }`;
+
 export const PULL_REQUEST_QUERY = `
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
-    pullRequest(number: $number) { ${PULL_REQUEST_FIELDS} }
+    pullRequest(number: $number) { ${PULL_REQUEST_FIELDS} ${SAME_HEAD_FIELDS} }
+  }
+}`;
+
+/**
+ * The two lists of SAME_HEAD_FIELDS, read again right before a commit status
+ * goes out: by the SHA that receives it, which a push during the run may have
+ * left behind as the PR's head.
+ */
+export const SAME_HEAD_QUERY = `
+query($owner: String!, $name: String!, $number: Int!, $sha: GitObjectID!) {
+  repository(owner: $owner, name: $name) {
+    object(oid: $sha) { ... on Commit { id associatedPullRequests(first: 100) { ${HEAD_PULL_REQUESTS_PAGE} } } }
+    pullRequest(number: $number) { headRef { id associatedPullRequests(states: OPEN, first: 100) { ${HEAD_PULL_REQUESTS_PAGE} } } }
+  }
+}`;
+
+/** The next page of either list of SAME_HEAD_FIELDS, by the node id of the commit or of the head branch. */
+export const HEAD_PULL_REQUESTS_QUERY = `
+query($id: ID!, $cursor: String!) {
+  node(id: $id) {
+    ... on Commit { associatedPullRequests(first: 100, after: $cursor) { ${HEAD_PULL_REQUESTS_PAGE} } }
+    ... on Ref { associatedPullRequests(states: OPEN, first: 100, after: $cursor) { ${HEAD_PULL_REQUESTS_PAGE} } }
   }
 }`;
 
@@ -150,6 +188,24 @@ interface ThreadNode {
   comments: { pageInfo: ForwardPage; nodes: CommentNode[] };
 }
 
+export interface HeadPullRequestNode {
+  number: number;
+  state: PullRequestState;
+  headRefOid: string;
+  baseRepository: { nameWithOwner: string } | null;
+}
+
+interface HeadPullRequests {
+  pageInfo: ForwardPage;
+  nodes: HeadPullRequestNode[];
+}
+
+/** The head commit or the head branch, with the first page of its PRs. */
+interface HeadPullRequestsOwner {
+  id: string;
+  associatedPullRequests: HeadPullRequests;
+}
+
 export interface PullRequestNode {
   number: number;
   title: string;
@@ -164,6 +220,10 @@ export interface PullRequestNode {
   author: Actor | null;
   commits: { pageInfo: BackwardPage; nodes: CommitNode[] };
   reviewThreads: { pageInfo: ForwardPage; nodes: ThreadNode[] };
+  /** Only in PULL_REQUEST_QUERY (SAME_HEAD_FIELDS). */
+  headCommit?: { nodes: Array<{ commit: HeadPullRequestsOwner }> };
+  /** null once the head branch is gone. */
+  headRef?: HeadPullRequestsOwner | null;
 }
 
 interface MergedPrsPage {
@@ -346,7 +406,54 @@ export async function fetchPullRequest(graphql: GraphQL, repo: RepoRef, number: 
   const node = await completePullRequest(graphql, repo, data.repository.pullRequest).catch((error: unknown) => {
     throw translateNotFound(error, repo, number);
   });
-  return toPullRequest(node);
+  const owners = [...(node.headCommit?.nodes.map((entry) => entry.commit) ?? []), node.headRef];
+  const sameHead = await sameHeadPullRequests(graphql, owners, { repo, number, sha: node.headRefOid });
+  return { ...toPullRequest(node), sameHeadPullRequests: sameHead };
+}
+
+/** Numbers of the other open PRs of `repo` whose head is `sha`, read anew for PR `number`'s commit status. */
+export async function fetchSameHeadPullRequests(graphql: GraphQL, repo: RepoRef, number: number, sha: string): Promise<number[]> {
+  const data = await graphql<{
+    repository: { object: Partial<HeadPullRequestsOwner> | null; pullRequest: { headRef: HeadPullRequestsOwner | null } | null } | null;
+  }>(SAME_HEAD_QUERY, { owner: repo.owner, name: repo.name, number, sha }).catch((error: unknown) => {
+    throw translateNotFound(error, repo, number);
+  });
+  if (!data.repository) throw notFound(repo);
+  if (!data.repository.pullRequest) throw new LocalizedError((messages) => messages.github.pullRequestNotFound(number, formatRepo(repo)));
+  const { object, pullRequest } = data.repository;
+  const commit = object?.id && object.associatedPullRequests ? { id: object.id, associatedPullRequests: object.associatedPullRequests } : null;
+  return sameHeadPullRequests(graphql, [commit, pullRequest.headRef], { repo, number, sha });
+}
+
+/** Every PR of the list, page by page. A list GitHub stops returning fails the command: a cut list would pass for no other PR. */
+async function allHeadPullRequests(graphql: GraphQL, owner: HeadPullRequestsOwner, number: number): Promise<HeadPullRequestNode[]> {
+  const nodes = [...owner.associatedPullRequests.nodes];
+  let page = owner.associatedPullRequests.pageInfo;
+  while (page.hasNextPage) {
+    const data = await graphql<{ node: { associatedPullRequests?: HeadPullRequests } | null }>(HEAD_PULL_REQUESTS_QUERY, { id: owner.id, cursor: page.endCursor });
+    const next = data.node?.associatedPullRequests;
+    if (!next) throw new LocalizedError((messages) => messages.github.headPullRequestsStopped(number));
+    nodes.push(...next.nodes);
+    page = next.pageInfo;
+  }
+  return nodes;
+}
+
+/** Numbers of the other open PRs of `repo` whose head is `sha`, in order, from the lists of the head commit and branch. */
+async function sameHeadPullRequests(
+  graphql: GraphQL,
+  owners: ReadonlyArray<HeadPullRequestsOwner | null | undefined>,
+  target: { repo: RepoRef; number: number; sha: string },
+): Promise<number[]> {
+  const slug = formatRepo(target.repo).toLowerCase();
+  const head = target.sha.toLowerCase();
+  const listed: HeadPullRequestNode[] = [];
+  for (const owner of owners) if (owner) listed.push(...(await allHeadPullRequests(graphql, owner, target.number)));
+  const numbers = listed
+    .filter((pr) => pr.number !== target.number && pr.state === "OPEN" && pr.headRefOid.toLowerCase() === head)
+    .filter((pr) => pr.baseRepository?.nameWithOwner.toLowerCase() === slug)
+    .map((pr) => pr.number);
+  return [...new Set(numbers)].sort((a, b) => a - b);
 }
 
 /** Number of the newest open PR whose head is `branch`, or null. */

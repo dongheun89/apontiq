@@ -2,6 +2,7 @@ import { highestSeverity } from "../domain/bot-severity.ts";
 import { FINDING_STATES, needsDecision } from "../domain/finding.ts";
 import type { Messages } from "../i18n/en.ts";
 import { messagesFor, type Language } from "../i18n/language.ts";
+import { STATUS_CONTEXT } from "./commit-status.ts";
 import type { StatusFinding, StatusReport } from "./status.ts";
 
 type Text = Messages["status"]["report"];
@@ -95,6 +96,7 @@ export function renderStatusMarkdown(report: StatusReport, language: Language): 
   const { pullRequest: pr, summary } = report;
   const out: string[] = [t.title(pr.number, pr.title), ""];
   out.push(t.byline(pr.url, pr.state, pr.author), "");
+  if (pr.state === "OPEN" && pr.sameHeadPullRequests.length > 0) out.push(t.sameHead(pr.sameHeadPullRequests, STATUS_CONTEXT), "");
   if (summary.findings === 0) {
     out.push(t.noFindings, "");
     return out.join("\n");

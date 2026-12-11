@@ -91,6 +91,8 @@ Em relação ao workflow do começo desta página:
 
 O que muda para o time: o comentário de uma conta de fora não roda o job, então o status fica como a última execução deixou. Se estava `success`, continua verde, e, se o status for obrigatório, o merge pode sair antes de esse comentário ser classificado. O próximo evento que passa pelo `if` classifica as threads que ficaram para trás. Isso inclui o comentário de fora, que chega ao classificador citado, como qualquer comentário ([O que vai para o modelo](/pt-BR/guia/privacidade#o-que-vai-para-o-modelo)). O classificador roda sem ferramentas, então um comentário não alcança a chave. O PR de fork pula o job (veja [Limitação: PR vindo de um fork](#limitacao-pr-vindo-de-um-fork)).
 
+Uma conta de fora também abre um segundo PR a partir de uma branch que já existe no repositório. O review de um bot instalado, ou um push nessa branch, roda o job para esse PR também, e o status dele cai no mesmo commit do PR do time, porque o commit status é do commit. Por isso, enquanto outro PR aberto tem o mesmo commit de cabeça, o status é `failure` nos dois PRs, com o outro PR no começo da descrição, e o passo falha: a execução de um PR nunca deixa o outro verde. Fechar o PR a mais não roda o workflow: o próximo push, review ou comentário de revisão publica o fechamento de novo, ou refaça a última execução, como em [Resolver ou reabrir uma thread](#resolver-ou-reabrir-uma-thread). O lado do comando está em [Commit status](/pt-BR/comandos/status#post).
+
 Um membro da organização com o vínculo privado pode chegar no `author_association` como uma conta de fora (`CONTRIBUTOR` ou `NONE`). Aí os comentários e os reviews dele não rodam o job, nem o `opened` e o `reopened` de um PR dele. Um push no PR dele roda o job do mesmo jeito. O GitHub não documenta esse comportamento, mas ele foi relatado em [apache/arrow#34381](https://github.com/apache/arrow/issues/34381). Para os eventos de um membro contarem, ele deixa o vínculo público: na página **People** da organização, escolhe **Public** na visibilidade ao lado do próprio nome ([Publicizing or hiding organization membership](https://docs.github.com/en/account-and-profile/how-tos/organization-membership/publicizing-or-hiding-organization-membership)).
 
 ## Fixar a versão
@@ -220,7 +222,7 @@ O cache de classificação fica no `actions/cache`, com uma chave rolante por re
 
 ## Modo aviso
 
-O status é um aviso: o merge só fica bloqueado se o time marcar `apontiq/fechamento` como obrigatório (veja [Aviso ou bloqueio](/pt-BR/comandos/status#aviso-ou-bloqueio)). Se um lote de classificação falhar, o status sai `failure` com quantas threads ficaram sem tema, e o passo falha; a próxima execução classifica só o que faltou.
+O status é um aviso: o merge só fica bloqueado se o time marcar `apontiq/fechamento` como obrigatório (veja [Aviso ou bloqueio](/pt-BR/comandos/status#aviso-ou-bloqueio)). Se um lote de classificação falhar, o status sai `failure` com quantas threads ficaram sem tema, e o passo falha; a próxima execução classifica só o que faltou. Se outro PR aberto tiver o mesmo commit de cabeça, o status também sai `failure`, com o número desse PR, e o passo falha (veja [Repositório público](#repositorio-publico)).
 
 ## Resolver ou reabrir uma thread {#resolver-ou-reabrir-uma-thread}
 

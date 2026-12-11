@@ -4,10 +4,11 @@ import { classifyWithCache } from "../classify/cached.ts";
 import type { Classifier } from "../classify/classifier.ts";
 import type { PullRequest, RepoRef } from "../domain/types.ts";
 import type { GraphQL } from "../github/graphql.ts";
-import { fetchPullRequest } from "../github/pull-requests.ts";
-import { formatRepo } from "../github/repo.ts";
+import { fetchPullRequest, fetchSameHeadPullRequests } from "../github/pull-requests.ts";
+import { formatRepo, parseRepoSlug } from "../github/repo.ts";
 import type { Rest } from "../github/rest.ts";
 import { messagesFor, type Language } from "../i18n/language.ts";
+import { errorText } from "../i18n/localized-error.ts";
 import { commitStatusPayload, STATUS_CONTEXT, type CommitStatusPayload } from "../report/commit-status.ts";
 import { renderStatusMarkdown } from "../report/status-markdown.ts";
 import { buildStatusReport, type StatusReport } from "../report/status.ts";
@@ -68,6 +69,10 @@ export interface PostedStatus extends CommitStatusPayload {
   posted: boolean;
   /** Threads the classifier left without a theme; above 0 the status is `failure`. */
   unthemed: number;
+  /** Other open PRs on the same head commit, read right before posting; any of them makes the status `failure`. */
+  sameHead: number[];
+  /** Why those PRs could not be read, in the language of the run; then the status is `failure` too. */
+  sameHeadError: string | null;
 }
 
 /**
@@ -75,19 +80,32 @@ export interface PostedStatus extends CommitStatusPayload {
  * builds the payload without calling the API. With `classifierRan`, a thread
  * still without a theme (failed batch, id the model skipped) fails the status:
  * its graves are unknown. Without a classifier (`--no-classify`) the themes
- * come from the cache alone, and a missing one does not fail it.
+ * come from the cache alone, and a missing one does not fail it. Another open
+ * PR on the same head commit fails it too: the status is the commit's, and
+ * that PR's run would publish over this one. Those PRs are read again just
+ * before the POST, not taken from the report: one may have opened or closed
+ * while the threads were classified (ADR-0014).
  */
 export async function postClosureStatus(
   report: StatusReport,
-  deps: { rest: Rest },
+  deps: { rest: Rest; graphql: GraphQL },
   options: { dryRun: boolean; classifierRan: boolean; language: Language },
 ): Promise<PostedStatus> {
   const unthemed = options.classifierRan ? report.summary.threads - report.summary.classified : 0;
-  const { state, description } = commitStatusPayload(report.summary, options.language, { unthemed });
-  const { headSha: sha, url } = report.pullRequest;
+  const { headSha: sha, url, number } = report.pullRequest;
+  let sameHead: number[] = [];
+  let sameHeadError: string | null = null;
+  try {
+    sameHead = await fetchSameHeadPullRequests(deps.graphql, parseRepoSlug(report.repo), number, sha);
+  } catch (error) {
+    // Not publishing would leave an earlier success on this SHA in place.
+    sameHeadError = errorText(error, options.language);
+  }
+  const sameHeadUnchecked = sameHeadError !== null;
+  const { state, description } = commitStatusPayload(report.summary, options.language, { unthemed, sameHead, sameHeadUnchecked });
   const body = { state, context: STATUS_CONTEXT, description, target_url: url };
   if (!options.dryRun) await deps.rest("POST", `/repos/${report.repo}/statuses/${sha}`, body);
-  return { ...body, sha, posted: !options.dryRun, unthemed };
+  return { ...body, sha, posted: !options.dryRun, unthemed, sameHead, sameHeadError };
 }
 
 function describePosted(posted: PostedStatus, language: Language): string {
@@ -132,9 +150,10 @@ export const statusCommand: Command = {
     const classifier = resolveClassifier(values, config, context.env);
     const number = await resolvePullRequestNumber(positionals[0], repo, context);
 
+    const graphql = await context.graphql();
     const report = await runStatus(
       { repo, number, batchSize: 30, concurrency: 2, graveThemes: config.graveThemes, requireOpen: values.post, language: context.language },
-      { graphql: await context.graphql(), classifier, cache: createCache(cacheDir(repo, context.env)), log: context.log },
+      { graphql, classifier, cache: createCache(cacheDir(repo, context.env)), log: context.log },
     );
     context.stdout(values.json ? `${JSON.stringify(report, null, 2)}\n` : renderStatusMarkdown(report, context.language));
 
@@ -144,16 +163,16 @@ export const statusCommand: Command = {
       const dryRun = values["dry-run"];
       const posted = await postClosureStatus(
         report,
-        { rest: dryRun ? failingRest(context.language) : await context.rest() },
+        { rest: dryRun ? failingRest(context.language) : await context.rest(), graphql },
         { dryRun, classifierRan: classifier !== null, language: context.language },
       );
       // stdout carries the JSON report with --json, so the confirmation goes to stderr then.
       if (values.json) context.log(describePosted(posted, context.language));
       else context.stdout(`\n${describePosted(posted, context.language)}\n`);
-      if (posted.unthemed > 0) {
-        context.log(t.unthemedFailure(posted.unthemed));
-        return 1;
-      }
+      if (posted.sameHeadError !== null) context.log(t.sameHeadUncheckedFailure(posted.sameHeadError));
+      if (posted.sameHead.length > 0) context.log(t.sameHeadFailure(posted.sameHead));
+      if (posted.unthemed > 0) context.log(t.unthemedFailure(posted.unthemed));
+      if (posted.sameHeadError !== null || posted.sameHead.length > 0 || posted.unthemed > 0) return 1;
     }
   },
 };

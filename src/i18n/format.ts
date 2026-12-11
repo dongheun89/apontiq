@@ -18,3 +18,8 @@ export function formatDay(iso: string, language: Language): string {
   if (language === "pt-BR") return date.toLocaleDateString("pt-BR", { timeZone: "UTC" });
   return date.toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" });
 }
+
+/** PR numbers as a list in the language: "#8 and #9" in English, "#8 e #9" in pt-BR. */
+export function formatPullRequests(numbers: readonly number[], language: Language): string {
+  return new Intl.ListFormat(LOCALE[language], { type: "conjunction" }).format(numbers.map((number) => `#${number}`));
+}

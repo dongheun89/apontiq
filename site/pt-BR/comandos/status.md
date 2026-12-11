@@ -85,7 +85,7 @@ Os bots de review dizem a gravidade no próprio comentário, e o `status` e o `r
 
 ### Saída `--json` {#json}
 
-O `--json` devolve `schemaVersion: 2`, o `pullRequest` (número, título, url, estado, autor, `headSha`), o `summary` e a lista `findings`, uma entrada por thread, na mesma ordem do markdown. O `summary` traz `threads`, `findings` (achados, com um grupo de duplicatas contado uma vez), `classified` (threads com tema), `byState` (achados por estado do grupo, nos seis estados, somando `findings`), `pending`, `decided`, `gravePending` (achados pendentes com thread grave) e `duplicateGroups`. Cada entrada traz `id` (`a-` mais 7 caracteres hex derivados do node id da thread, estável entre execuções), `threadId` (node id da thread no GitHub), `url`, `path`, `line`, `originalLine`, `reviewer`, `reviewerKind`, `state`, `theme`, `newLabel`, `verdict`, `grave`, `severity` (a severidade que o bot escreveu, `{ "level": "maxima" | "alta" | "media" | "baixa", "label": "máxima (P0)" }`, ou `null`), `summary`, `replies`, `createdAt`, `duplicateOf` (o `id` de quem lidera o grupo, ou `null`) e `groupState` (o estado do grupo de duplicatas a que o achado pertence, igual para o líder e as duplicatas, pela mesma regra do markdown e do `--post`: o primeiro estado na ordem dos seis, então um membro sem decisão mantém o grupo pendente; um achado sozinho tem o próprio estado). Campos novos podem aparecer; os existentes não mudam de nome nem somem dentro da mesma `schemaVersion`.
+O `--json` devolve `schemaVersion: 2`, o `pullRequest` (número, título, url, estado, autor, `headSha` e `sameHeadPullRequests`, os números dos outros PRs abertos com o mesmo commit de cabeça), o `summary` e a lista `findings`, uma entrada por thread, na mesma ordem do markdown. O `summary` traz `threads`, `findings` (achados, com um grupo de duplicatas contado uma vez), `classified` (threads com tema), `byState` (achados por estado do grupo, nos seis estados, somando `findings`), `pending`, `decided`, `gravePending` (achados pendentes com thread grave) e `duplicateGroups`. Cada entrada traz `id` (`a-` mais 7 caracteres hex derivados do node id da thread, estável entre execuções), `threadId` (node id da thread no GitHub), `url`, `path`, `line`, `originalLine`, `reviewer`, `reviewerKind`, `state`, `theme`, `newLabel`, `verdict`, `grave`, `severity` (a severidade que o bot escreveu, `{ "level": "maxima" | "alta" | "media" | "baixa", "label": "máxima (P0)" }`, ou `null`), `summary`, `replies`, `createdAt`, `duplicateOf` (o `id` de quem lidera o grupo, ou `null`) e `groupState` (o estado do grupo de duplicatas a que o achado pertence, igual para o líder e as duplicatas, pela mesma regra do markdown e do `--post`: o primeiro estado na ordem dos seis, então um membro sem decisão mantém o grupo pendente; um achado sozinho tem o próprio estado). Campos novos podem aparecer; os existentes não mudam de nome nem somem dentro da mesma `schemaVersion`.
 
 A `schemaVersion` passou de 1 para 2 em dois pontos: o `id` ganhou o prefixo `a-`, para não se confundir com um SHA de commit, e o `summary` passou a contar achados (na versão 1, `findings` e `byState` contavam threads; `threads`, `pending` e `decided` são novos).
 
@@ -124,7 +124,21 @@ Status publicado em a1b2c3d: apontiq/fechamento · failure · 1 thread sem tema 
 1 thread ficou sem tema, então o status é failure: sem tema não se sabe se há grave. Rode de novo para classificar só o que faltou.
 ```
 
-O GitHub aceita no máximo 140 caracteres na descrição. A causa de uma falha vem primeiro, para um corte nunca a perder, e as quatro contagens cabem com folga nos dois idiomas.
+O status é do commit, não do PR. Quando outro PR aberto do repositório tem o mesmo commit de cabeça (dois PRs da mesma branch, por exemplo), os dois publicam no mesmo SHA e vale a última execução: um PR sem achados deixaria verde outro com um achado grave pendente. Por isso o estado é `failure`, a descrição começa pelo outro PR e o comando sai com código 1, também no `--dry-run`. Feche o outro PR ou faça este apontar para um commit de cabeça diferente, e rode de novo: só trocar de branch não basta quando a branch nova aponta para o mesmo commit, e um push numa branch que os dois PRs dividem muda a cabeça dos dois. Dois PRs legítimos da mesma branch (um backport para outra base, por exemplo) ficam os dois `failure` até um deles fechar. Um PR aberto que só contém o commit, com mais commits por cima (uma branch empilhada), não conta. Se não dá para ler os outros PRs logo antes de publicar, o status também sai `failure`, com essa causa primeiro ("não deu para conferir os outros PRs com este commit"), e o comando sai com código 1. Sem `--post`, o relatório diz o mesmo abaixo do link do PR. A decisão e o que ela deixa de fora estão no [ADR-0014](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0014-portao-falha-com-outro-pr-no-mesmo-commit.md).
+
+```
+$ apontiq status 42 --post
+# Achados do PR #42: Add invoice export
+
+https://github.com/acme/api/pull/42 · aberto · de ana
+
+_Outro PR aberto, #57, tem este mesmo commit de cabeça: o `apontiq/fechamento` é do commit, não do PR, então o `--post` publica failure até o outro PR fechar ou este ter um commit de cabeça diferente._
+…
+Status publicado em a1b2c3d: apontiq/fechamento · failure · outro PR aberto tem este mesmo commit · PR #57 · 4 pendentes · 3 decididos
+Outro PR aberto, #57, tem este mesmo commit de cabeça. O commit status é do commit, não do PR, e a execução de um PR sobrescreveria a do outro: o status é failure. Feche o outro PR ou faça este apontar para um commit de cabeça diferente, e rode de novo.
+```
+
+O GitHub aceita no máximo 140 caracteres na descrição. As causas de uma falha vêm primeiro, para um corte nunca as perder, e as quatro contagens cabem com folga nos dois idiomas. Os números dos outros PRs com o mesmo commit ficam entre as causas e as contagens, só os números inteiros que cabem, com `+N` para o resto (`PRs #100001, #100002, #100003, #100004 +16`).
 
 - Só PR aberto: num PR mergeado ou fechado não há o que proteger, e o comando recusa com uma mensagem.
 - `--dry-run` mostra o estado e a descrição sem chamar a API.

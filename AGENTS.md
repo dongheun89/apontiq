@@ -82,7 +82,7 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
   - Um SHA de commit do PR fecha o achado só quando a resposta vem do autor do PR ou do autor do commit (ADR-0008). O SHA citado por um bot nunca fecha o achado; a resposta do bot ainda passa pelo veredito do classificador.
   - Sem SHA válido, decide o veredito do classificador.
   - Depois valem as flags `isResolved` e `isOutdated`, nessa ordem.
-- O portão do `status --post` falha fechado: um achado grave pendente ou uma thread sem tema dão `failure`.
+- O portão do `status --post` falha fechado: um achado grave pendente, uma thread sem tema ou outro PR aberto com o mesmo commit de cabeça (ADR-0014) dão `failure`.
 - A Action lê o `.apontiq.json` da branch base pela API, nunca do código do PR.
 - O idioma da CLI não muda identificador: os estados e os slugs de tema no `--json`, o `apontiq/fechamento`, as chaves e os valores do `.apontiq.json` e os nomes de comandos e flags são os mesmos em inglês e em pt-BR (ADR-0011).
 - As saídas `--json` do `status` e do `resolve` carregam `schemaVersion`. Dentro de uma versão, só ganham campos; renomear ou remover um campo sobe a versão. As do `scan` e do `preflight` não têm versão.

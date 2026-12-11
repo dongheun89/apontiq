@@ -91,6 +91,8 @@ Compared with the workflow at the top of this page:
 
 What changes for the team: a comment from an outside account does not run the job, so the status stays as the last run left it. If it was `success`, it stays green, and if the status is required, the PR can be merged before that comment is classified. The next event that passes the `if` classifies the threads left behind. That includes the outside comment, which reaches the classifier quoted, like any comment ([What goes to the model](/guide/privacy#what-goes-to-the-model)). The classifier runs with no tools, so a comment cannot get at the key. A PR from a fork skips the job (see [Limitation: PRs from a fork](#limitation-prs-from-a-fork)).
 
+An outside account can also open a second PR from a branch that already exists in the repository. A review by an installed bot, or a push to that branch, runs the job for that PR too, and its status lands on the same commit as the team's PR, because a commit status belongs to the commit. So while another open PR has the same head commit, the status is `failure` on both PRs, with the other PR at the start of the description, and the step fails: one PR's run never turns the other one green. Closing the extra PR does not run the workflow: the next push, review or review comment publishes the closure again, or re-run the last run, as in [Resolving or reopening a thread](#resolving-or-reopening-a-thread). The command's side is in [Commit status](/commands/status#post).
+
 An organization member whose membership is private can show up in `author_association` the way an outside account does (`CONTRIBUTOR` or `NONE`). Then their comments and reviews do not run the job, and neither does opening or reopening a PR. A push to their PR still runs it. GitHub does not document this behavior, but it has been reported in [apache/arrow#34381](https://github.com/apache/arrow/issues/34381). For a member's events to count, the member makes the membership public: on the organization's **People** page, they choose **Public** in the visibility next to their name ([Publicizing or hiding organization membership](https://docs.github.com/en/account-and-profile/how-tos/organization-membership/publicizing-or-hiding-organization-membership)).
 
 ## Pin the version
@@ -220,7 +222,7 @@ The classification cache lives in `actions/cache`, with a rolling key per reposi
 
 ## Warning mode
 
-The status is a warning: the merge is only blocked if the team marks `apontiq/fechamento` as required (see [Warning or blocking](/commands/status#warning-or-blocking)). If a classification batch fails, the status comes out `failure` with the number of threads left without a theme, and the step fails; the next run classifies only what was left.
+The status is a warning: the merge is only blocked if the team marks `apontiq/fechamento` as required (see [Warning or blocking](/commands/status#warning-or-blocking)). If a classification batch fails, the status comes out `failure` with the number of threads left without a theme, and the step fails; the next run classifies only what was left. If another open PR has the same head commit, the status also comes out `failure`, naming that PR, and the step fails (see [Public repository](#public-repository)).
 
 ## Resolving or reopening a thread {#resolving-or-reopening-a-thread}
 

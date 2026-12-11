@@ -87,7 +87,7 @@ Review bots state the severity in their own comment, and `status` and `resolve` 
 
 ### `--json` output {#json}
 
-`--json` returns `schemaVersion: 2`, the `pullRequest` (number, title, url, state, author, `headSha`), the `summary` and the `findings` list, one entry per thread, in the same order as the markdown. The `summary` carries `threads`, `findings` (findings, with a duplicate group counted once), `classified` (threads with a theme), `byState` (findings by group state, across the six states, adding up to `findings`), `pending`, `decided`, `gravePending` (pending findings with a severe thread) and `duplicateGroups`. Each entry carries `id` (`a-` plus 7 hex characters derived from the thread's node id, stable across runs), `threadId` (the thread's node id on GitHub), `url`, `path`, `line`, `originalLine`, `reviewer`, `reviewerKind`, `state`, `theme`, `newLabel`, `verdict`, `grave`, `severity` (the severity the bot wrote, `{ "level": "maxima" | "alta" | "media" | "baixa", "label": "máxima (P0)" }`, or `null`), `summary`, `replies`, `createdAt`, `duplicateOf` (the `id` of the group's leader, or `null`) and `groupState` (the state of the duplicate group the finding belongs to, the same for the leader and its duplicates, by the same rule as the markdown and `--post`: the first state in the order of the six, so a member without a decision keeps the group pending; a finding on its own has its own state). New fields may appear; existing ones are not renamed or removed within the same `schemaVersion`.
+`--json` returns `schemaVersion: 2`, the `pullRequest` (number, title, url, state, author, `headSha` and `sameHeadPullRequests`, the numbers of the other open PRs with the same head commit), the `summary` and the `findings` list, one entry per thread, in the same order as the markdown. The `summary` carries `threads`, `findings` (findings, with a duplicate group counted once), `classified` (threads with a theme), `byState` (findings by group state, across the six states, adding up to `findings`), `pending`, `decided`, `gravePending` (pending findings with a severe thread) and `duplicateGroups`. Each entry carries `id` (`a-` plus 7 hex characters derived from the thread's node id, stable across runs), `threadId` (the thread's node id on GitHub), `url`, `path`, `line`, `originalLine`, `reviewer`, `reviewerKind`, `state`, `theme`, `newLabel`, `verdict`, `grave`, `severity` (the severity the bot wrote, `{ "level": "maxima" | "alta" | "media" | "baixa", "label": "máxima (P0)" }`, or `null`), `summary`, `replies`, `createdAt`, `duplicateOf` (the `id` of the group's leader, or `null`) and `groupState` (the state of the duplicate group the finding belongs to, the same for the leader and its duplicates, by the same rule as the markdown and `--post`: the first state in the order of the six, so a member without a decision keeps the group pending; a finding on its own has its own state). New fields may appear; existing ones are not renamed or removed within the same `schemaVersion`.
 
 `schemaVersion` went from 1 to 2 in two ways: the `id` gained the `a-` prefix, so it is not mistaken for a commit SHA, and the `summary` started counting findings (in version 1, `findings` and `byState` counted threads; `threads`, `pending` and `decided` are new).
 
@@ -126,7 +126,21 @@ Status published on a1b2c3d: apontiq/fechamento · failure · 1 thread without a
 1 thread was left without a theme, so the status is failure: without a theme there is no knowing whether it is severe. Run it again to classify only what is missing.
 ```
 
-GitHub accepts at most 140 characters in the description. The cause of a failure comes first, so a cut would never drop it, and the four counts fit with room to spare in both languages.
+The status belongs to the commit, not to the PR. When another open PR in the repository has the same head commit (two PRs from the same branch, for example), both publish on the same SHA and the last run wins: a PR without findings would turn green another one with a pending severe finding. So the state is `failure`, the description starts with the other PR, and the command exits with code 1, also with `--dry-run`. Close the other PR or make this one point to a different head commit, and run it again: another branch alone is not enough when it points to the same commit, and a push to a branch both PRs share moves both heads. Two legitimate PRs from the same branch (a backport to another base, for example) both stay `failure` until one of them closes. An open PR that only contains the commit, with more commits on top (a stacked branch), does not count. If the other PRs cannot be read right before publishing, the status is `failure` too, with that cause first ("could not check the other PRs with this commit"), and the command exits with code 1. Without `--post`, the report says the same under the PR's link. The decision and what it leaves out are in [ADR-0014](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0014-portao-falha-com-outro-pr-no-mesmo-commit.md).
+
+```
+$ apontiq status 42 --post
+# Findings on PR #42: Add invoice export
+
+https://github.com/acme/api/pull/42 · open · by ana
+
+_Another open PR, #57, has this same head commit: `apontiq/fechamento` belongs to the commit, not to the PR, so `--post` publishes failure until the other PR closes or this one has a different head commit._
+…
+Status published on a1b2c3d: apontiq/fechamento · failure · another open PR has this same commit · PR #57 · 4 pending · 3 decided
+Another open PR, #57, has this same head commit. The commit status belongs to the commit, not to the PR, so one PR's run would overwrite the other's: the status is failure. Close the other PR or make this one point to a different head commit, and run it again.
+```
+
+GitHub accepts at most 140 characters in the description. The causes of a failure come first, so a cut would never drop them, and the four counts fit with room to spare in both languages. The numbers of the other PRs on the same commit go between the causes and the counts, only as many whole numbers as fit, with `+N` for the rest (`PRs #100001, #100002, #100003, #100004 +16`).
 
 - Open PRs only: a merged or closed PR has nothing left to protect, and the command refuses with a message.
 - `--dry-run` shows the state and the description without calling the API.

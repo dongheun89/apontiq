@@ -62,6 +62,8 @@ export interface StatusReport {
     state: PullRequestState;
     author: string;
     headSha: string;
+    /** Other open PRs whose head is `headSha`: they share the commit status, so `--post` publishes failure. */
+    sameHeadPullRequests: number[];
   };
   classifiers: string[];
   /** `countFindings` of the threads, plus how many threads have a theme. */
@@ -146,7 +148,15 @@ export function buildStatusReport(input: {
   return {
     schemaVersion: 2,
     repo: input.repo,
-    pullRequest: { number: pr.number, title: pr.title, url: pr.url, state: pr.state, author: pr.author, headSha: pr.headSha },
+    pullRequest: {
+      number: pr.number,
+      title: pr.title,
+      url: pr.url,
+      state: pr.state,
+      author: pr.author,
+      headSha: pr.headSha,
+      sameHeadPullRequests: pr.sameHeadPullRequests ?? [],
+    },
     classifiers: input.classifiers,
     summary: {
       ...countFindings(ordered),

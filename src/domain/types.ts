@@ -68,6 +68,12 @@ export interface PullRequest {
   threads: ReviewThread[];
   /** Set by the scan's fetch when GitHub had more threads, comments or commits than it reads. */
   truncated?: boolean;
+  /**
+   * Other open PRs of the repository whose head is this same commit. A commit
+   * status belongs to the commit, so they share `apontiq/fechamento`. Read only
+   * for a single PR (status, resolve, reply), never by the scan.
+   */
+  sameHeadPullRequests?: number[];
 }
 
 export interface RepoRef {
