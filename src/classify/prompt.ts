@@ -1,7 +1,7 @@
 import { reviewerKind } from "../domain/closure.ts";
 import { cleanCommentText, indentCommentText } from "../domain/comment-text.ts";
 import { OTHER_THEME, THEME_SLUGS, THEMES } from "../domain/taxonomy.ts";
-import { REPLY_VERDICTS, type ReviewThread, type ReviewerKind } from "../domain/types.ts";
+import { REPLY_VERDICTS, type ReviewThread, type ReviewerKind, type ThreadComment } from "../domain/types.ts";
 
 export interface ThreadToClassify {
   thread: ReviewThread;
@@ -12,6 +12,11 @@ const OPENING_LIMIT = 1500;
 const REPLY_LIMIT = 500;
 /** The most recent replies are sent: a decision usually closes the conversation. */
 const MAX_REPLIES = 3;
+/**
+ * Which replies a verdict was decided over, kept in its cache entry. Version 2
+ * adds the person's reply of `repliesSent`; entries without it predate that.
+ */
+export const REPLY_WINDOW_VERSION = 2;
 
 const ROLE: Record<ReviewerKind, string> = {
   self: "autor do PR",
@@ -73,6 +78,25 @@ export const OUTPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/**
+ * The replies sent to the model, oldest first: the most recent ones and, when
+ * none of them is a person's, the most recent person's reply before them. Bot
+ * replies after a person's decision would otherwise hide it from both verdicts.
+ */
+function repliesSent(thread: ReviewThread, prAuthor: string): ThreadComment[] {
+  const replies = thread.comments.slice(1);
+  const recent = replies.slice(-MAX_REPLIES);
+  const fromPerson = (reply: ThreadComment) => reviewerKind(reply, prAuthor) !== "bot";
+  if (recent.some(fromPerson)) return recent;
+  const person = replies.findLast(fromPerson);
+  return person ? [person, ...recent] : recent;
+}
+
+/** True when the replies sent carry a person's reply from before the most recent ones: the only threads `REPLY_WINDOW_VERSION` 2 changed. */
+export function sendsOlderPersonReply(thread: ReviewThread, prAuthor: string): boolean {
+  return repliesSent(thread, prAuthor).length > MAX_REPLIES;
+}
+
 export interface BatchPrompt {
   user: string;
   /** Short id used in the prompt → thread node id. */
@@ -84,10 +108,10 @@ export function buildBatchPrompt(batch: readonly ThreadToClassify[]): BatchPromp
   const blocks = batch.map(({ thread, prAuthor }, index) => {
     const shortId = `t${index + 1}`;
     ids.set(shortId, thread.id);
-    const [opening, ...replies] = thread.comments;
+    const opening = thread.comments[0];
     const lines = [`### id: ${shortId}`, `arquivo: ${thread.path}`];
     if (opening) lines.push(`C (${ROLE[reviewerKind(opening, prAuthor)]}):`, indentCommentText(cleanCommentText(opening.body, OPENING_LIMIT)));
-    for (const reply of replies.slice(-MAX_REPLIES)) {
+    for (const reply of repliesSent(thread, prAuthor)) {
       lines.push(`R (${ROLE[reviewerKind(reply, prAuthor)]}):`, indentCommentText(cleanCommentText(reply.body, REPLY_LIMIT)));
     }
     return lines.join("\n");

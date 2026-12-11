@@ -14,6 +14,8 @@ export interface CachedClassification extends Classification {
    * means new replies the verdict never saw. Absent in entries written before it existed.
    */
   replies?: string;
+  /** `REPLY_WINDOW_VERSION` of the replies the verdict was decided over. Absent in entries written before it existed. */
+  replyWindow?: number;
 }
 
 export type ClassificationCache = Record<string, CachedClassification>;

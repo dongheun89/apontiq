@@ -15,6 +15,10 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 - O agente do `--run` (`preflight` e `resolve`) recebe só uma lista do que passa do ambiente: sistema e terminal, as pastas `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME` e `XDG_RUNTIME_DIR` (as outras `XDG_*` ficam fora), proxy e certificados, as recusas de telemetria e a pasta de configuração da própria CLI, com o `CLAUDE_CODE_OAUTH_TOKEN` no Claude Code (ADR-0013). O resto do shell, como `NPM_TOKEN`, `DATABASE_URL` ou as credenciais de nuvem, não chega mais a ele, e quem dependia de outra variável no agente do `--run` deixa de tê-la. O Codex do `--run` não recebe mais o `CODEX_ACCESS_TOKEN`: grave o login antes, passando o token pelo stdin: `printf '%s' "$CODEX_ACCESS_TOKEN" | codex login --with-access-token`. A lista completa está em <https://apontiq.com/guide/privacy>.
 
+### Mudado
+
+- O que vai ao modelo: além do comentário de abertura e das 3 respostas mais recentes de cada thread, o classificador recebe a resposta de pessoa mais recente quando nenhuma das 3 é de pessoa, antes delas e com a mesma limpeza do texto. Assim, a decisão de uma pessoa seguida de três respostas de bots (um resumo, um agradecimento, um aviso de CI) chega aos dois vereditos: o Placar dos revisores e o `status` a leem. O envio cresce no máximo uma resposta, de até 500 caracteres, por thread. No primeiro `scan` ou `status` depois de atualizar, só as threads em que isso muda o envio são classificadas de novo, uma vez; com `--no-classify`, o placar decide essas threads pelas flags.
+
 ### Corrigido
 
 - `scan` sem classificador (`--no-classify` ou lote que falhou): a thread em que uma pessoa respondeu sem citar SHA não aparece mais como ignorada. No Fechamento e no Placar dos revisores, a coluna Ignorado se divide em "Sem resposta" e "Com resposta, sem veredito", e resposta de bot não conta como resposta. Uma linha no topo do relatório diz que, sem classificador, o Corrigido só conta o SHA citado pelo autor. No `--json`, cada contagem de fechamento ganha `repliedWithoutVerdict`; os estados não mudam.

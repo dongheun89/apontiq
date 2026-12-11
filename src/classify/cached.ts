@@ -5,7 +5,7 @@ import { messagesFor, type Language } from "../i18n/language.ts";
 import { errorText } from "../i18n/localized-error.ts";
 import type { Cache, CachedClassification } from "../store/cache.ts";
 import type { Classifier } from "./classifier.ts";
-import type { ThreadToClassify } from "./prompt.ts";
+import { REPLY_WINDOW_VERSION, sendsOlderPersonReply, type ThreadToClassify } from "./prompt.ts";
 import { runBatches } from "./run-batches.ts";
 
 export interface CachedClassifyOptions {
@@ -58,10 +58,19 @@ function lacksPeopleVerdict(cached: CachedClassification, thread: ReviewThread, 
 }
 
 /**
+ * True when the entry was decided over an older reply window on a thread where
+ * the window now sends a person's reply the older one left out. Only there do
+ * the verdicts change, so an old cache reclassifies just those once.
+ */
+function predatesReplyWindow(cached: CachedClassification, thread: ReviewThread, prAuthor: string): boolean {
+  return (cached.replyWindow ?? 1) < REPLY_WINDOW_VERSION && sendsOlderPersonReply(thread, prAuthor);
+}
+
+/**
  * Classifies the threads of `prs` that the per-repo cache lacks, holds for an
- * older taxonomy, holds for older replies or, with `needsPeopleVerdict`, holds
- * without a people-only verdict they need, and returns every classification
- * available for them.
+ * older taxonomy, older replies or an older reply window that left out a
+ * person's reply or, with `needsPeopleVerdict`, holds without a people-only
+ * verdict they need, and returns every classification available for them.
  */
 export async function classifyWithCache(prs: readonly PullRequest[], options: CachedClassifyOptions): Promise<CachedClassifyResult> {
   const cache = await options.cache.loadClassifications();
@@ -72,6 +81,7 @@ export async function classifyWithCache(prs: readonly PullRequest[], options: Ca
       const stale =
         cached?.taxonomyVersion !== TAXONOMY_VERSION ||
         repliesChanged(cached, thread) ||
+        predatesReplyWindow(cached, thread, pr.author) ||
         (options.needsPeopleVerdict === true && lacksPeopleVerdict(cached, thread, pr.author));
       if (options.reclassify || stale) pending.push({ thread, prAuthor: pr.author });
     }
@@ -102,7 +112,7 @@ export async function classifyWithCache(prs: readonly PullRequest[], options: Ca
       onBatch: async (results, done, total) => {
         const classifiedAt = new Date().toISOString();
         for (const [id, classification] of results) {
-          cache[id] = { ...classification, classifier: classifier.name, taxonomyVersion: TAXONOMY_VERSION, classifiedAt, replies: fingerprints.get(id) };
+          cache[id] = { ...classification, classifier: classifier.name, taxonomyVersion: TAXONOMY_VERSION, classifiedAt, replies: fingerprints.get(id), replyWindow: REPLY_WINDOW_VERSION };
         }
         saving = saving.then(save);
         await saving;
@@ -120,8 +130,11 @@ export async function classifyWithCache(prs: readonly PullRequest[], options: Ca
       const cached = cache[thread.id];
       if (cached?.taxonomyVersion !== TAXONOMY_VERSION) continue;
       // Not reclassified this run (no classifier, failed batch): the theme still
-      // holds, but a verdict over older replies could close what a new reply reopened.
-      classifications.set(thread.id, repliesChanged(cached, thread) ? { ...cached, verdict: "ambigua", peopleVerdict: "ambigua", staleVerdict: true } : cached);
+      // holds, but a verdict over older replies could close what a new reply reopened,
+      // and a people-only verdict from the older window never saw a person's reply.
+      if (repliesChanged(cached, thread)) classifications.set(thread.id, { ...cached, verdict: "ambigua", peopleVerdict: "ambigua", staleVerdict: true });
+      else if (predatesReplyWindow(cached, thread, pr.author)) classifications.set(thread.id, { ...cached, peopleVerdict: undefined });
+      else classifications.set(thread.id, cached);
       classifiers.add(cached.classifier);
     }
   }
