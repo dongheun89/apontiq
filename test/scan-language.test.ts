@@ -41,11 +41,11 @@ describe("scan report in English", () => {
     const markdown = renderMarkdown(report, "en");
     assert.match(markdown, /^# Review diagnosis: acme\/api\n\nMerged PRs created from Jun 6, 2026 to Dec 6, 2026\.\n/);
     assert.match(markdown, /\| PRs \| 3 \(2 with review threads\) \|\n\| Threads \| 4 \|\n\| Classified \| 3, with claude-code:sonnet \|/);
-    assert.match(markdown, /## Closure\n\nState of each finding at merge\. \*\*Ignored\*\*: no reply with a decision, thread not resolved and code untouched\./);
-    assert.match(markdown, /\| Reviewer \| Threads \| Fixed \| Refused \| Resolved without a record \| Changed without a record \| Ignored \|/);
+    assert.match(markdown, /\n\n\*\*1 of 4 threads without a classifier verdict:\*\* in them, Fixed counts only a reply in which the author of the PR or of a commit cites the SHA of a PR commit\./);
+    assert.match(markdown, /## Closure\n\nState of each finding at merge\. \*\*No reply\*\*: no reply from a person with a decision, thread not resolved and code untouched\./);
+    assert.match(markdown, /\| Reviewer \| Threads \| Fixed \| Refused \| Resolved without a record \| Changed without a record \| No reply \| Replied, no verdict \|\n/);
     assert.match(markdown, /\| Bot \| 1 \|[^\n]*\n\| Peer \| 2 \|[^\n]*\n\| PR author \(self-review\) \| 1 \|/);
-    assert.match(markdown, /\| \*\*Total\*\* \| 4 \| 25% \| 25% \| 25% \| 0% \| 25% \|/);
-    assert.match(markdown, /_1 thread without a classification: where a reply has no SHA, the state comes only from the resolved\/outdated flags\._/);
+    assert.match(markdown, /\| \*\*Total\*\* \| 4 \| 25% \| 25% \| 25% \| 0% \| 25% \| 0% \|/);
     assert.match(markdown, /\*\*Ignored severe findings:\*\* 1 of 1 \(100%\), in 1 PR: \[#7\]\(https:\/\/github\.com\/acme\/api\/pull\/7\)\./);
     assert.match(markdown, /## Themes\n\n\| Theme \| Threads \| % \| Ignored \| PRs \|/);
     assert.match(markdown, /\| autorizacao-tenant \(severe\) \| 1 \|/);
@@ -81,7 +81,10 @@ describe("scan report in English", () => {
     assert.match(scorecard, /How much each reviewer is listened to\. Each bot gets a row, by login; people are grouped into two rows, peers and the PR author, without names\./);
     assert.match(scorecard, /Replies from bots, the reviewer itself or another one, count as nobody's answer, so a bot's shares can differ from the Bot row of the Closure table\./);
     assert.match(scorecard, /\*\*Resolved, line changed\*\*: .*\*\*Severe theme\*\*: .*\*\*Severe ignored\*\*: /);
-    assert.match(scorecard, /\| Reviewer \| Findings \| PRs \| Fixed \| Refused \| Resolved, line changed \| Resolved, unchanged \| Changed without a record \| Ignored \| Changed the code \| Severe theme \| Severe ignored \|/);
+    assert.match(
+      scorecard,
+      /\| Reviewer \| Findings \| PRs \| Fixed \| Refused \| Resolved, line changed \| Resolved, unchanged \| Changed without a record \| No reply \| Replied, no verdict \| Changed the code \| Severe theme \| Severe ignored \|/,
+    );
     assert.match(scorecard, /\| Peers \| 2 \| 2 \|/);
     assert.match(scorecard, /\| PR author \(self-review\) \| 1 \| 1 \|/);
     assert.match(section(renderMarkdown(bare, "en"), "Reviewer scorecard"), /_The severe theme share and the severe ignored share depend on the classifier\._/);

@@ -11,6 +11,8 @@ import type { Classification } from "../src/domain/types.ts";
 import type { GraphQL } from "../src/github/graphql.ts";
 import type { PullRequestNode } from "../src/github/pull-requests.ts";
 import { TAXONOMY_VERSION } from "../src/domain/taxonomy.ts";
+import { buildReport, toRows } from "../src/report/aggregate.ts";
+import { renderMarkdown } from "../src/report/markdown.ts";
 import { createCache } from "../src/store/cache.ts";
 import { comment, prNode, pullRequest, thread, threadNode } from "./fixtures.ts";
 
@@ -123,7 +125,27 @@ describe("classifyWithCache freshness", () => {
 
       const options = { classifier: null, cache, batchSize: 30, concurrency: 1, reclassify: false, log: () => {}, language: "pt-BR" as const };
       const { classifications } = await classifyWithCache([pullRequest(1, [answered])], options);
-      assert.deepEqual(classifications.get(answered.id), { ...legacy("aceite"), verdict: "ambigua", peopleVerdict: "ambigua" });
+      assert.deepEqual(classifications.get(answered.id), { ...legacy("aceite"), verdict: "ambigua", peopleVerdict: "ambigua", staleVerdict: true });
+    });
+  });
+
+  it("without a classifier, the scan reads the verdict of a thread with new replies as none", async () => {
+    await withCacheDir(async (dir) => {
+      const answered = thread([comment("coderabbitai", "sem limite", { authorIsBot: true }), comment("ana", "boa, ajustei")]);
+      const cache = createCache(dir);
+      await cache.saveClassifications({ [answered.id]: { ...legacy("sem_resposta"), peopleVerdict: "sem_resposta", replies: "0:" } });
+
+      const options = { classifier: null, cache, batchSize: 30, concurrency: 1, reclassify: false, log: () => {}, language: "pt-BR" as const };
+      const prs = [pullRequest(1, [answered])];
+      const { classifications, classifiers } = await classifyWithCache(prs, options);
+      const report = buildReport({ repo: "acme/api", since: new Date("2026-06-01"), until: new Date("2026-12-01"), prs, rows: toRows(prs, classifications), classifiers });
+      assert.equal(report.classified, 1, "the theme still holds");
+      assert.equal(report.withoutVerdict, 1);
+      assert.equal(report.closure.repliedWithoutVerdict, 1);
+      assert.equal(report.reviewerScorecard[0]!.closure.repliedWithoutVerdict, 1);
+      const markdown = renderMarkdown(report, "pt-BR");
+      assert.match(markdown, /\*\*Sem classificador:\*\* o Corrigido só conta/);
+      assert.match(markdown, /\| \*\*Total\*\* \| 1 \| 0% \| 0% \| 0% \| 0% \| 0% \| 100% \|\n/);
     });
   });
 

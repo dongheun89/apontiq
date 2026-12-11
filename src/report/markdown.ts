@@ -22,10 +22,23 @@ export function percent(part: number, total: number, language: Language): string
 interface Writer {
   language: Language;
   t: Messages["report"];
+  /** Some thread has no verdict: Ignored splits into no reply and replied, no verdict. */
+  splitIgnored: boolean;
 }
 
-function closureRow(label: string, counts: ClosureCounts, { language }: Writer): string {
-  const cells = CLOSURES.map((closure) => percent(counts[closure], counts.total, language));
+/** The Ignored header, as one column or as no reply and replied, no verdict. */
+function ignoredHeaders({ t, splitIgnored }: Writer): string[] {
+  return splitIgnored ? [t.closure.noReply, t.closure.repliedWithoutVerdict] : [t.closureLabel.ignorado];
+}
+
+/** The Ignored count, as one cell or as no reply and replied, no verdict. */
+function ignoredCounts(counts: ClosureCounts, { splitIgnored }: Writer): number[] {
+  return splitIgnored ? [counts.ignorado - counts.repliedWithoutVerdict, counts.repliedWithoutVerdict] : [counts.ignorado];
+}
+
+function closureRow(label: string, counts: ClosureCounts, writer: Writer): string {
+  const shares = CLOSURES.flatMap((closure) => (closure === "ignorado" ? ignoredCounts(counts, writer) : [counts[closure]]));
+  const cells = shares.map((count) => percent(count, counts.total, writer.language));
   return `| ${label} | ${counts.total} | ${cells.join(" | ")} |`;
 }
 
@@ -35,13 +48,20 @@ export function prLinks(prs: ReadonlyArray<{ number: number; url: string }>, t: 
   return prs.length > MAX_PR_LINKS ? `${links}${t.andMore(prs.length - MAX_PR_LINKS)}` : links;
 }
 
-function scorecardLines(report: ScanReport, writer: Writer): string[] {
+function scorecardLines(report: ScanReport, closureWriter: Writer): string[] {
+  // The scorecard reads the people-only verdict, which an old cache entry lacks
+  // even when the closure table has every verdict it reads.
+  const splitIgnored = closureWriter.splitIgnored || report.reviewerScorecard.some((score) => score.closure.repliedWithoutVerdict > 0);
+  const writer: Writer = { ...closureWriter, splitIgnored };
   const { t, language } = writer;
   const { scorecard, label, closureLabel } = t;
   const withThemes = report.classified > 0;
   const out = [`## ${scorecard.heading}`, ""];
   out.push(scorecard.intro, "");
-  out.push(withThemes ? `${scorecard.legend} ${scorecard.legendGrave}` : scorecard.legend, "");
+  const legend = [scorecard.legend];
+  if (splitIgnored) legend.push(scorecard.legendWithoutVerdict);
+  if (withThemes) legend.push(scorecard.legendGrave);
+  out.push(legend.join(" "), "");
   const headers = [
     label.reviewer,
     label.findings,
@@ -51,14 +71,22 @@ function scorecardLines(report: ScanReport, writer: Writer): string[] {
     scorecard.resolvedChangedLine,
     scorecard.resolvedUnchanged,
     closureLabel.alterado_sem_registro,
-    closureLabel.ignorado,
+    ...ignoredHeaders(writer),
     scorecard.changedCode,
   ];
   if (withThemes) headers.push(scorecard.graveTheme, scorecard.graveIgnored);
   out.push(`| ${headers.join(" | ")} |`, `|${headers.map(() => "---").join("|")}|`);
   for (const score of report.reviewerScorecard) {
     const { closure, findings } = score;
-    const shares = [closure.corrigido, closure.recusado, score.resolvedChangedLine, score.resolvedUnchanged, closure.alterado_sem_registro, closure.ignorado, score.changedCode];
+    const shares = [
+      closure.corrigido,
+      closure.recusado,
+      score.resolvedChangedLine,
+      score.resolvedUnchanged,
+      closure.alterado_sem_registro,
+      ...ignoredCounts(closure, writer),
+      score.changedCode,
+    ];
     const cells = [
       score.reviewer === null ? scorecard.groupLabel[score.kind] : `\`${score.reviewer}\``,
       String(findings),
@@ -83,17 +111,18 @@ function scanSections(report: ScanReport, writer: Writer): string[] {
   out.push(`| ${label.prs} | ${t.summary.prs(report.pullRequests, report.pullRequestsWithThreads)} |`);
   out.push(`| ${label.threads} | ${report.threads} |`);
   out.push(`| ${label.classified} | ${t.summary.classified(report.classified, report.classifiers)} |`, "");
+  if (writer.splitIgnored) out.push(t.summary.withoutClassifier(report.withoutVerdict, report.threads), "");
   if (report.truncatedPullRequests > 0) out.push(`_${t.summary.truncated(report.truncatedPullRequests)}_`, "");
 
   out.push(`## ${t.closure.heading}`, "");
-  out.push(t.closure.intro, "");
-  out.push(`| ${label.reviewer} | ${label.threads} | ${CLOSURES.map((closure) => t.closureLabel[closure]).join(" | ")} |`);
-  out.push(`|---|---|${CLOSURES.map(() => "---").join("|")}|`);
+  out.push(writer.splitIgnored ? t.closure.introWithoutVerdict : t.closure.intro, "");
+  const headers = CLOSURES.flatMap((closure) => (closure === "ignorado" ? ignoredHeaders(writer) : [t.closureLabel[closure]]));
+  out.push(`| ${label.reviewer} | ${label.threads} | ${headers.join(" | ")} |`);
+  out.push(`|---|---|${headers.map(() => "---").join("|")}|`);
   for (const kind of ["bot", "peer", "self"] as const) {
     if (report.closureByKind[kind].total > 0) out.push(closureRow(t.kindLabel[kind], report.closureByKind[kind], writer));
   }
   out.push(closureRow(`**${label.total}**`, report.closure, writer), "");
-  if (report.classified < report.threads) out.push(`_${t.closure.unclassified(report.threads - report.classified)}_`, "");
 
   if (report.threads === 0) {
     out.push(`_${t.closure.noThreads}_`, "");
@@ -193,7 +222,7 @@ function teamRulesLines(section: TeamRulesSection, { t: { teamRules: t }, langua
 }
 
 export function renderMarkdown(report: ScanReport, language: Language): string {
-  const writer: Writer = { language, t: messagesFor(language).report };
+  const writer: Writer = { language, t: messagesFor(language).report, splitIgnored: report.withoutVerdict > 0 };
   const out = scanSections(report, writer);
   if (report.teamRules) out.push(...teamRulesLines(report.teamRules, writer));
   out.push(renderPreflight(report.preflight, report, language));

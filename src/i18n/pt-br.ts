@@ -620,11 +620,23 @@ Os ids (como \`a-f750f21\`, nunca um SHA) vêm do \`resolve\` ou do \`apontiq st
         `${plural(prs, "PR tinha", "PRs tinham")} mais threads, comentários ou commits do que o scan lê ` +
         "(100 threads, 20 comentários por thread e os 100 últimos commits por PR): os números desses PRs podem estar incompletos. " +
         "Para um PR só, `apontiq status` lê tudo.",
+      withoutClassifier: (withoutVerdict, threads) => {
+        const lead = withoutVerdict === threads ? "**Sem classificador:** o Corrigido" : `**${withoutVerdict} de ${threads} threads sem veredito do classificador:** nelas, o Corrigido`;
+        return (
+          `${lead} só conta a resposta em que o autor do PR ou de um commit cita o SHA de um commit do PR. ` +
+          "As outras respostas ficam sem veredito: sem o classificador, o relatório não sabe se foram correção ou recusa."
+        );
+      },
     },
     closure: {
       heading: "Fechamento",
       intro: "Estado de cada achado no merge. **Ignorado**: nenhuma resposta com decisão, thread não resolvida e código intocado.",
-      unclassified: (threads) => `${threads} threads sem classificação: nas que têm resposta sem SHA, o estado vem só das flags resolvida/desatualizada.`,
+      introWithoutVerdict:
+        "Estado de cada achado no merge. **Sem resposta**: nenhuma resposta de pessoa com decisão, thread não resolvida e código intocado. " +
+        "**Com resposta, sem veredito**: uma pessoa respondeu sem citar SHA, a thread não foi resolvida e o código ficou intocado, " +
+        "mas falta o veredito do classificador para dizer se foi correção ou recusa. As duas colunas somam o estado `ignorado`.",
+      noReply: "Sem resposta",
+      repliedWithoutVerdict: "Com resposta, sem veredito",
       noThreads: "Nenhuma thread de review nos PRs desta janela: não há temas para mostrar. Aumente `--since` ou `--max-prs`.",
     },
     graveIgnored: {
@@ -639,6 +651,8 @@ Os ids (como \`a-f750f21\`, nunca um SHA) vêm do \`resolve\` ou do \`apontiq st
       legend:
         "**Resolvido, linha alterada**: thread resolvida e com a linha já mudada, provável correção. **Resolvido, sem mudança**: resolvida com a linha intacta, provável dispensa. " +
         "**Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro: é um sinal, não prova, porque a linha pode ter mudado por outro motivo.",
+      legendWithoutVerdict:
+        "**Com resposta, sem veredito**: uma pessoa respondeu sem citar SHA, mas falta o veredito do classificador sobre as respostas de pessoas; **Sem resposta** é o resto do ignorado.",
       legendGrave: "**Tema grave**: fatia dos achados classificados que caiu em tema grave. **Graves ignorados**: fatia dos graves que chegou ao merge sem decisão.",
       groupLabel: { bot: "Bot", peer: "Colegas", self: "Autor do PR (self-review)" },
       resolvedChangedLine: "Resolvido, linha alterada",

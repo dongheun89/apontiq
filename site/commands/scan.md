@@ -118,6 +118,44 @@ This is the state of each finding (review thread) at merge, by kind of reviewer:
 
 A SHA closes the finding only when it comes from someone who can vouch for the fix ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)): the PR author or the author of the cited commit (the GitHub account linked to the commit's email). A reviewer writing "still breaks in abc1234", a bot (even a bot that authored the PR, such as Dependabot) or anyone else citing a commit closes nothing: the reply counts as a reply without a SHA, and the classifier decides. When the commit's email is not linked to any GitHub account, or is linked to an account GitHub can no longer return (suspended or deleted), only the PR author closes the finding with that SHA. The same goes for PRs read from a cache written before this rule.
 
+#### Without a classifier {#without-a-classifier}
+
+With no verdict from the classifier, no reply becomes `Refused`, and `Fixed` counts only the SHA the author cites. `--no-classify` makes no new call but reuses the cache: a thread classified earlier, with the same replies, keeps its verdict. A thread has no verdict when it was never classified (with `--no-classify`, or because its batch failed) or when it got a new reply after the cached classification and the scan did not classify it again: the cached theme still holds, but the old verdict does not. So the report does not lump everything into `Ignored`:
+
+- A line at the top, right under the summary, warns that `Fixed` counts only a cited SHA. When only some threads have no verdict, the line says how many.
+- The `Ignored` column splits in two. **No reply** is a thread where no person replied with a decision. **Replied, no verdict** is a thread where a person replied without citing a SHA, without resolving the thread and without changing the line: it may have been a fix or a refusal, and only the classifier would tell which.
+- Only a person's reply counts. A reply from a bot, the reviewer itself saying "Addressed in …" or another bot, leaves the thread in `No reply`.
+- The reviewer scorecard splits the same way. It also splits when only the verdict over people's replies is missing, in a cache entry from before that verdict, and its legend explains the two columns.
+
+```bash
+apontiq scan --repo owner/name --no-classify
+```
+
+```
+# Review diagnosis: owner/name
+
+Merged PRs created from Jun 7, 2026 to Dec 7, 2026.
+
+| | |
+|---|---|
+| PRs | 80 (61 with review threads) |
+| Threads | 289 |
+| Classified | 0 |
+
+**Without a classifier:** Fixed counts only a reply in which the author of the PR or of a commit cites the SHA of a PR commit. The other replies have no verdict: without the classifier, the report cannot tell a fix from a refusal.
+
+## Closure
+
+State of each finding at merge. **No reply**: no reply from a person with a decision, thread not resolved and code untouched. **Replied, no verdict**: a person replied without citing a SHA, the thread was not resolved and the code was left untouched, but there is no classifier verdict to tell a fix from a refusal. The two columns add up to the `ignorado` state.
+
+| Reviewer | Threads | Fixed | Refused | Resolved without a record | Changed without a record | No reply | Replied, no verdict |
+|---|---|---|---|---|---|---|---|
+| Bot | 170 | 2.9% | 0% | 31% | 22% | 28% | 16% |
+…
+```
+
+The state in the `--json` does not change: both columns are still `ignorado`. Each closure count (`closure`, `closureByKind` and the `closure` of each `reviewerScorecard` row) gains `repliedWithoutVerdict`, how many of the ignored threads had a person's reply without a verdict, and the report gains `withoutVerdict`, how many threads have no verdict. When every thread has both verdicts, the one over every reply and the one over people's replies, both numbers are 0 and the report stays as before. A cache entry from before the people-only verdict has only the first, so `withoutVerdict` is 0 but the scorecard can still split. The `status` closure and the gate do not change: there, a reply without a verdict is still pending.
+
 ### Ignored severe findings
 
 These are the themes of authorization/tenant, secrets or sensitive data, broken contract, race/lock, transaction/side effect, nil/edge case and input validation. The report links each PR where one of them was ignored.
@@ -142,12 +180,12 @@ How much each reviewer is listened to. Each bot gets a row, by login; people are
 ```
 
 - **Findings and PRs.** `Findings` counts the threads the reviewer opened, and `PRs` the merged PRs where they opened at least one.
-- **Closure shares.** They add up to 100% per row: `Fixed`, `Refused`, the two halves of resolved without a record, `Changed without a record` and `Ignored`. `Changed the code` adds up fixed, resolved with the line changed and changed without a record. It is a signal, not proof: the line may have changed for another reason.
+- **Closure shares.** They add up to 100% per row: `Fixed`, `Refused`, the two halves of resolved without a record, `Changed without a record` and `Ignored`. Without a classifier, `Ignored` becomes `No reply` and `Replied, no verdict` (see [Without a classifier](#without-a-classifier)). `Changed the code` adds up fixed, resolved with the line changed and changed without a record. It is a signal, not proof: the line may have changed for another reason.
 - **Resolved, split in two.** `Resolved, line changed` is a resolved thread that is also outdated: a likely fix. `Resolved, unchanged` is a resolved thread whose line was left as it was: a likely dismissal. It is the strongest mechanical sign of a noisy bot. When a person replied, a cited commit and then the classifier's verdict decide first, so a verdict of `aceite` (accepted) or `recusa` (refused) moves the thread to `Fixed` or `Refused`.
 - **Bot replies do not count.** A reply written by a bot, the reviewer itself or another one, is nobody's answer: a thread that only bots replied to is decided by the resolved and outdated flags. The verdict the scorecard reads also leaves bots out: the classifier gives a second verdict, over people's replies alone, so a person's "I'll check" followed by a bot's "Fixed." is not a fix. That is why a bot's shares can differ from the `Bot` row of the closure table, which still reads bot replies through the verdict over every reply. A thread that both bots and people replied to, classified before this second verdict existed, is classified again once on the next run; with `--no-classify`, the flags decide it.
 - **With the classifier.** `Severe theme` is the share of the reviewer's classified findings that fall in a severe theme, and `Severe ignored` is the share of those that reached the merge with no decision. `--no-classify` does not call the classifier but still reads the themes an earlier run left in the cache, so the two columns show up whenever some finding has a theme. With no finding classified, they are left out, and a line under the table says they depend on the classifier.
 
-In the `--json`, the `reviewerScorecard` field has one entry per row, with counts instead of shares: `reviewer` (the bot's login, or `null` for the people groups), `kind` (`bot`, `peer` or `self`), `findings`, `prs`, `closure` (the count per state, without bot replies, and `total`), `resolvedChangedLine`, `resolvedUnchanged`, `changedCode`, `classified`, `grave` and `graveIgnored`.
+In the `--json`, the `reviewerScorecard` field has one entry per row, with counts instead of shares: `reviewer` (the bot's login, or `null` for the people groups), `kind` (`bot`, `peer` or `self`), `findings`, `prs`, `closure` (the count per state, without bot replies, `total` and `repliedWithoutVerdict`), `resolvedChangedLine`, `resolvedUnchanged`, `changedCode`, `classified`, `grave` and `graveIgnored`.
 
 ### Themes
 

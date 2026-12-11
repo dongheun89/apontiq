@@ -121,7 +121,7 @@ export async function classifyWithCache(prs: readonly PullRequest[], options: Ca
       if (cached?.taxonomyVersion !== TAXONOMY_VERSION) continue;
       // Not reclassified this run (no classifier, failed batch): the theme still
       // holds, but a verdict over older replies could close what a new reply reopened.
-      classifications.set(thread.id, repliesChanged(cached, thread) ? { ...cached, verdict: "ambigua", peopleVerdict: "ambigua" } : cached);
+      classifications.set(thread.id, repliesChanged(cached, thread) ? { ...cached, verdict: "ambigua", peopleVerdict: "ambigua", staleVerdict: true } : cached);
       classifiers.add(cached.classifier);
     }
   }

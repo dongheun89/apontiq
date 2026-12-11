@@ -118,6 +118,44 @@ Se um `scan --refresh` parar no limite, a mensagem diz como retomar. Depois de s
 
 O SHA só fecha o achado quando vem de quem pode afirmar a correção ([ADR-0008](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0008-sha-so-fecha-pelo-autor.md)): o autor do PR ou o autor do commit citado (a conta do GitHub ligada ao e-mail do commit). O revisor escrevendo "ainda quebra em abc1234", um bot (mesmo um bot autor do PR, como o Dependabot) ou qualquer outra pessoa citando um commit não fecham nada: a resposta conta como uma resposta sem SHA, e o classificador decide. Quando o e-mail do commit não está ligado a nenhuma conta do GitHub, ou está ligado a uma conta que o GitHub não devolve mais (suspensa ou apagada), só o autor do PR fecha com aquele SHA. O mesmo vale para PRs lidos de um cache gravado antes dessa regra.
 
+#### Sem classificador {#sem-classificador}
+
+Sem veredito do classificador, nenhuma resposta vira Recusado, e o Corrigido só conta o SHA citado pelo autor. O `--no-classify` não faz chamada nova, mas reaproveita o cache: a thread classificada antes, com as mesmas respostas, mantém o veredito. Uma thread fica sem veredito quando nunca foi classificada (pelo `--no-classify` ou porque o lote dela falhou), ou quando recebeu resposta nova depois da classificação em cache e o scan não a classificou de novo: o tema do cache continua valendo, mas o veredito antigo não. Por isso o relatório não junta tudo em Ignorado:
+
+- Uma linha no topo, logo abaixo do resumo, avisa que o Corrigido só conta o SHA citado. Quando só parte das threads ficou sem veredito, a linha diz quantas.
+- A coluna Ignorado se divide em duas. **Sem resposta** é a thread em que nenhuma pessoa respondeu com decisão. **Com resposta, sem veredito** é a thread em que uma pessoa respondeu sem citar SHA, sem resolver a thread e sem mudar a linha: pode ter sido correção ou recusa, e só o classificador diria qual.
+- Só resposta de pessoa conta. A resposta de um bot, seja o próprio revisor dizendo "Addressed in …" ou outro bot, deixa a thread em Sem resposta.
+- O Placar dos revisores se divide do mesmo jeito. Ele se divide também quando só falta o veredito sobre as respostas de pessoas, numa entrada de cache anterior a esse veredito, e a legenda dele explica as duas colunas.
+
+```bash
+apontiq scan --repo dono/nome --no-classify
+```
+
+```
+# Diagnóstico de review: dono/nome
+
+PRs mergeados criados de 07/06/2026 a 07/12/2026.
+
+| | |
+|---|---|
+| PRs | 80 (61 com threads de review) |
+| Threads | 289 |
+| Classificadas | 0 |
+
+**Sem classificador:** o Corrigido só conta a resposta em que o autor do PR ou de um commit cita o SHA de um commit do PR. As outras respostas ficam sem veredito: sem o classificador, o relatório não sabe se foram correção ou recusa.
+
+## Fechamento
+
+Estado de cada achado no merge. **Sem resposta**: nenhuma resposta de pessoa com decisão, thread não resolvida e código intocado. **Com resposta, sem veredito**: uma pessoa respondeu sem citar SHA, a thread não foi resolvida e o código ficou intocado, mas falta o veredito do classificador para dizer se foi correção ou recusa. As duas colunas somam o estado `ignorado`.
+
+| Revisor | Threads | Corrigido | Recusado | Resolvido sem registro | Alterado sem registro | Sem resposta | Com resposta, sem veredito |
+|---|---|---|---|---|---|---|---|
+| Bot | 170 | 2,9% | 0% | 31% | 22% | 28% | 16% |
+…
+```
+
+O estado no `--json` não muda: as duas colunas continuam sendo `ignorado`. Cada contagem de fechamento (`closure`, `closureByKind` e o `closure` de cada linha do `reviewerScorecard`) ganha `repliedWithoutVerdict`, quantas das ignoradas tiveram resposta de pessoa sem veredito, e o relatório ganha `withoutVerdict`, quantas threads ficaram sem veredito. Quando toda thread tem os dois vereditos, o de todas as respostas e o só das respostas de pessoas, os dois números são 0, e o relatório fica como antes. Uma entrada de cache anterior ao veredito das pessoas só tem o primeiro: o `withoutVerdict` fica em 0, mas o Placar ainda pode se dividir. O fechamento do `status` e o portão não mudam: lá, uma resposta sem veredito continua pendente.
+
 ### Achados graves ignorados
 
 São os temas de autorização/tenant, segredo ou dado sensível, quebra de contrato, corrida/lock, transação/efeito colateral, nil/caso de borda e validação de entrada. O relatório traz o link de cada PR onde algum deles foi ignorado.
@@ -142,12 +180,12 @@ Quanto cada revisor é ouvido. Cada bot tem uma linha, pelo login; as pessoas fi
 ```
 
 - **Achados e PRs.** Achados conta as threads que o revisor abriu, e PRs, os PRs mergeados em que ele abriu pelo menos uma.
-- **Fatias do fechamento.** Somam 100% por linha: corrigido, recusado, as duas metades do resolvido sem registro, alterado sem registro e ignorado. **Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro. É um sinal, não prova: a linha pode ter mudado por outro motivo.
+- **Fatias do fechamento.** Somam 100% por linha: corrigido, recusado, as duas metades do resolvido sem registro, alterado sem registro e ignorado. Sem classificador, o ignorado vira sem resposta e com resposta, sem veredito (veja [Sem classificador](#sem-classificador)). **Mudou o código** soma corrigido, resolvido com a linha alterada e alterado sem registro. É um sinal, não prova: a linha pode ter mudado por outro motivo.
 - **Resolvido, dividido em dois.** *Resolvido, linha alterada* é a thread resolvida que também está desatualizada: provável correção. *Resolvido, sem mudança* é a thread resolvida com a linha intacta: provável dispensa. É o sinal mecânico mais forte de ruído de um bot. Quando uma pessoa respondeu, decidem antes o commit citado e depois o veredito do classificador: um `aceite` ou uma `recusa` levam a thread para corrigido ou recusado.
 - **Resposta de bot não conta.** A resposta escrita por um bot, o próprio revisor ou outro, não é resposta de ninguém: a thread que só bots responderam fica com as flags resolvida e desatualizada. O veredito que o placar lê também deixa os bots de fora: o classificador dá um segundo veredito, só sobre as respostas de pessoas, então um "vou verificar" de uma pessoa seguido de um "Corrigido." de um bot não é correção. Por isso as fatias de um bot podem diferir da linha Bot do fechamento, que ainda lê as respostas de bot pelo veredito sobre todas as respostas. A thread com resposta de bot e de pessoa, classificada antes desse segundo veredito existir, é classificada de novo uma vez na próxima execução; com `--no-classify`, decidem as flags.
 - **Com classificador.** *Tema grave* é a fatia dos achados classificados do revisor que caiu em tema grave, e *Graves ignorados*, a fatia desses que chegou ao merge sem decisão. O `--no-classify` não chama o classificador, mas ainda lê os temas que uma execução anterior deixou no cache, então as duas colunas aparecem sempre que algum achado tem tema. Sem nenhum achado classificado, elas somem, e uma linha abaixo da tabela diz que dependem do classificador.
 
-No `--json`, o campo `reviewerScorecard` traz uma entrada por linha, com contagens em vez de fatias: `reviewer` (o login do bot, ou `null` nos grupos de pessoas), `kind` (`bot`, `peer` ou `self`), `findings`, `prs`, `closure` (a contagem por estado, sem as respostas de bots, e `total`), `resolvedChangedLine`, `resolvedUnchanged`, `changedCode`, `classified`, `grave` e `graveIgnored`.
+No `--json`, o campo `reviewerScorecard` traz uma entrada por linha, com contagens em vez de fatias: `reviewer` (o login do bot, ou `null` nos grupos de pessoas), `kind` (`bot`, `peer` ou `self`), `findings`, `prs`, `closure` (a contagem por estado, sem as respostas de bots, `total` e `repliedWithoutVerdict`), `resolvedChangedLine`, `resolvedUnchanged`, `changedCode`, `classified`, `grave` e `graveIgnored`.
 
 ### Temas
 

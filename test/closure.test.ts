@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { citesPrCommit, closureOf, reviewerKind } from "../src/domain/closure.ts";
+import { citesPrCommit, closureOf, hasPersonReplies, reviewerKind } from "../src/domain/closure.ts";
 import { toRows } from "../src/report/aggregate.ts";
 import { createCache } from "../src/store/cache.ts";
 import { comment, pullRequest, thread } from "./fixtures.ts";
@@ -19,6 +19,21 @@ describe("reviewerKind", () => {
     assert.equal(reviewerKind(comment("renovate[bot]", "x"), "ana"), "bot");
     assert.equal(reviewerKind(comment("ana", "x"), "ana"), "self");
     assert.equal(reviewerKind(comment("bruno", "x"), "ana"), "peer");
+  });
+});
+
+describe("hasPersonReplies", () => {
+  const bot = (login: string, body: string) => comment(login, body, { authorIsBot: true });
+
+  it("counts a reply from any person, the reviewer included", () => {
+    assert.equal(hasPersonReplies(thread([bot("coderabbitai", "x"), comment("ana", "ok")]), "ana"), true);
+    assert.equal(hasPersonReplies(thread([comment("bruno", "x"), comment("bruno", "e aí?")]), "ana"), true);
+  });
+
+  it("ignores the opening comment and replies from bots", () => {
+    assert.equal(hasPersonReplies(thread([comment("bruno", "x")]), "ana"), false);
+    assert.equal(hasPersonReplies(thread([bot("coderabbitai", "x"), bot("coderabbitai", "Addressed in commit 1234567")]), "ana"), false);
+    assert.equal(hasPersonReplies(thread([comment("bruno", "x"), comment("renovate[bot]", "rebased")]), "ana"), false);
   });
 });
 

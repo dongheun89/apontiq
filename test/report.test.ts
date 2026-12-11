@@ -17,6 +17,9 @@ function row(path: string, theme: string | null, overrides: Partial<FindingRow> 
     outdated: false,
     closure: "ignorado",
     closureWithoutBotReplies: "ignorado",
+    hasVerdict: theme !== null,
+    repliedWithoutVerdict: false,
+    repliedWithoutPeopleVerdict: false,
     theme,
     newLabel: null,
     ...overrides,
@@ -79,7 +82,7 @@ describe("buildReport + renderMarkdown", () => {
     assert.equal(report.pullRequestsWithThreads, 2);
     assert.deepEqual(
       { ...report.closure },
-      { total: 4, corrigido: 1, recusado: 1, resolvido_sem_registro: 1, alterado_sem_registro: 0, ignorado: 1 },
+      { total: 4, corrigido: 1, recusado: 1, resolvido_sem_registro: 1, alterado_sem_registro: 0, ignorado: 1, repliedWithoutVerdict: 0 },
     );
     assert.equal(report.closureByKind.bot.ignorado, 1);
     assert.equal(report.closureByKind.peer.corrigido, 1);
@@ -194,6 +197,91 @@ describe("renderMarkdown: Regras do time", () => {
     assert.match(renderMarkdown({ ...base, teamRules: { available: false, reason: "no-local-clone", repo: "acme/api" } }, "pt-BR"), /## Regras do time\n\n_As Regras do time vêm do histórico git [^\n]*: rode o scan dentro de um clone local de acme\/api\._/);
     assert.match(renderMarkdown({ ...base, teamRules: { available: true, windowDays: 60, minThreads: 20, rules: [], deletedFiles: [], unclassifiedInWindow: 0 } }, "pt-BR"), /Nenhuma regra encontrada no histórico/);
     assert.doesNotMatch(renderMarkdown(base, "pt-BR"), /Regras do time/);
+  });
+});
+
+describe("buildReport + renderMarkdown: threads without a verdict", () => {
+  const bot = (login: string, body: string) => comment(login, body, { authorIsBot: true });
+  const personReplied = thread([bot("coderabbitai", "falta validar a entrada"), comment("ana", "boa, ajustei")]);
+  const botReplied = thread([bot("coderabbitai", "nome ruim"), bot("coderabbitai", "Addressed in commit 1234567"), bot("github-actions", "Corrigido.")]);
+  const fixedBySha = thread([comment("bruno", "N+1"), comment("ana", "feito em a1b2c3d")]);
+  const silent = thread([comment("bruno", "log faltando")]);
+  const all = [personReplied, botReplied, fixedBySha, silent];
+  const classifications = new Map<string, Classification>([
+    [personReplied.id, { theme: "validacao-entrada", newLabel: null, verdict: "ambigua", peopleVerdict: "ambigua" }],
+    [botReplied.id, { theme: "nomeacao-estilo", newLabel: null, verdict: "sem_resposta", peopleVerdict: "sem_resposta" }],
+    [fixedBySha.id, { theme: "n-mais-1", newLabel: null, verdict: "ambigua" }],
+    [silent.id, { theme: "log-metrica", newLabel: null, verdict: "sem_resposta" }],
+  ]);
+  const window = { since: new Date("2026-06-06T00:00:00Z"), until: new Date("2026-12-06T00:00:00Z") };
+  const build = (threads: typeof all, classified: ReadonlyMap<string, Classification> = new Map()) => {
+    const prs = [pullRequest(7, threads)];
+    return buildReport({ repo: "acme/api", ...window, prs, rows: toRows(prs, classified), classifiers: classified.size > 0 ? ["claude-code:sonnet"] : [] });
+  };
+  const header = "| Revisor | Threads | Corrigido | Recusado | Resolvido sem registro | Alterado sem registro | Sem resposta | Com resposta, sem veredito |";
+
+  it("puts a person's reply without a SHA in replied, no verdict, not in no reply", () => {
+    const report = build([personReplied]);
+    assert.equal(report.closure.ignorado, 1);
+    assert.equal(report.closure.repliedWithoutVerdict, 1);
+    assert.equal(report.closureByKind.bot.repliedWithoutVerdict, 1);
+    const markdown = renderMarkdown(report, "pt-BR");
+    assert.ok(markdown.includes(`${header}\n`), markdown);
+    assert.match(markdown, /\| \*\*Total\*\* \| 1 \| 0% \| 0% \| 0% \| 0% \| 0% \| 100% \|\n/);
+  });
+
+  it("leaves a thread only bots replied to in no reply", () => {
+    const report = build([botReplied]);
+    assert.equal(report.closure.ignorado, 1);
+    assert.equal(report.closure.repliedWithoutVerdict, 0);
+    const markdown = renderMarkdown(report, "pt-BR");
+    assert.ok(markdown.includes(`${header}\n`), markdown);
+    assert.match(markdown, /\| \*\*Total\*\* \| 1 \| 0% \| 0% \| 0% \| 0% \| 100% \| 0% \|\n/);
+  });
+
+  it("splits each reviewer kind and the reviewer scorecard the same way", () => {
+    const report = build(all);
+    assert.deepEqual(
+      { ...report.closure },
+      { total: 4, corrigido: 1, recusado: 0, resolvido_sem_registro: 0, alterado_sem_registro: 0, ignorado: 3, repliedWithoutVerdict: 1 },
+    );
+    const markdown = renderMarkdown(report, "pt-BR");
+    assert.match(markdown, /\| Bot \| 2 \| 0% \| 0% \| 0% \| 0% \| 50% \| 50% \|\n\| Colega \| 2 \| 50% \| 0% \| 0% \| 0% \| 50% \| 0% \|\n/);
+    const coderabbit = report.reviewerScorecard.find((score) => score.reviewer === "coderabbitai[bot]");
+    assert.equal(coderabbit?.closure.repliedWithoutVerdict, 1);
+    assert.match(markdown, /\| Alterado sem registro \| Sem resposta \| Com resposta, sem veredito \| Mudou o código \|/);
+    assert.match(markdown, /\| `coderabbitai\[bot\]` \| 2 \| 1 \| 0% \| 0% \| 0% \| 0% \| 0% \| 50% \| 50% \| 0% \|/);
+  });
+
+  it("says at the top, before the closure, that without a classifier only a cited SHA counts as fixed", () => {
+    const markdown = renderMarkdown(build(all), "pt-BR");
+    const line = "**Sem classificador:** o Corrigido só conta a resposta em que o autor do PR ou de um commit cita o SHA de um commit do PR.";
+    assert.ok(markdown.includes(`\n\n${line}`), markdown);
+    assert.ok(markdown.indexOf(line) < markdown.indexOf("## Fechamento"));
+    assert.doesNotMatch(markdown, /threads sem classificação: nas que têm resposta sem SHA/);
+
+    const partial = renderMarkdown(build(all, new Map([[silent.id, classifications.get(silent.id)!]])), "pt-BR");
+    assert.match(partial, /\*\*3 de 4 threads sem veredito do classificador:\*\* nelas, o Corrigido só conta a resposta/);
+  });
+
+  it("renders the split in English", () => {
+    const markdown = renderMarkdown(build(all), "en");
+    assert.match(markdown, /\*\*Without a classifier:\*\* Fixed counts only a reply in which the author of the PR or of a commit cites the SHA of a PR commit\./);
+    assert.match(markdown, /\| Reviewer \| Threads \| Fixed \| Refused \| Resolved without a record \| Changed without a record \| No reply \| Replied, no verdict \|\n/);
+    assert.match(markdown, /\*\*No reply\*\*: [^\n]*\*\*Replied, no verdict\*\*: /);
+  });
+
+  it("changes nothing in the report when every thread has a verdict", () => {
+    const report = build(all, classifications);
+    assert.equal(report.closure.repliedWithoutVerdict, 0);
+    assert.equal(report.closure.ignorado, 3);
+    assert.ok(report.reviewerScorecard.every((score) => score.closure.repliedWithoutVerdict === 0));
+    const markdown = renderMarkdown(report, "pt-BR");
+    assert.ok(markdown.includes("| Revisor | Threads | Corrigido | Recusado | Resolvido sem registro | Alterado sem registro | Ignorado |\n"), markdown);
+    assert.match(markdown, /Estado de cada achado no merge\. \*\*Ignorado\*\*: nenhuma resposta com decisão, thread não resolvida e código intocado\.\n/);
+    assert.match(markdown, /\| Alterado sem registro \| Ignorado \| Mudou o código \|/);
+    assert.equal(report.withoutVerdict, 0);
+    assert.doesNotMatch(markdown, /Sem classificador|sem veredito do classificador|Sem resposta|Com resposta, sem veredito/);
   });
 });
 
