@@ -1,4 +1,5 @@
 import { closureOf, hasBotAndPersonReplies, hasPersonReplies, reviewerKind, withoutBotReplies } from "../domain/closure.ts";
+import { groupDuplicates, knownLine } from "../domain/finding.ts";
 import { measurePreflight, type MeasuredRun, type PreflightMeasure } from "../domain/preflight-measure.ts";
 import { pathPriors, type PathPrior } from "../domain/priors.ts";
 import { isGrave } from "../domain/taxonomy.ts";
@@ -12,6 +13,10 @@ export interface FindingRow {
   prUrl: string;
   threadUrl: string;
   path: string;
+  /** `knownLine` of the thread: with `theme` and `path`, what `groupDuplicates` compares. */
+  line: number | null;
+  /** When the opening comment was written. */
+  openedAt: string;
   kind: ReviewerKind;
   /** Login of whoever opened the thread. */
   reviewer: string;
@@ -50,6 +55,8 @@ export function toRows(prs: readonly PullRequest[], classifications: ReadonlyMap
         prUrl: pr.url,
         threadUrl: opening.url,
         path: thread.path,
+        line: knownLine(thread),
+        openedAt: opening.createdAt,
         kind: reviewerKind(opening, pr.author),
         reviewer: opening.author,
         outdated: thread.isOutdated,
@@ -99,6 +106,10 @@ export interface ReviewerScore {
   classified: number;
   grave: number;
   graveIgnored: number;
+  /** Of `classified`: duplicates (`groupDuplicates`) of a finding that another reviewer opened earlier in the same PR. */
+  repeats: number;
+  /** Of `classified`: findings that no other reviewer pointed out in the same PR. */
+  unique: number;
 }
 
 export interface ScanReport {
@@ -156,7 +167,40 @@ function botLogin(login: string): string {
   return `${login.replace(/\[bot\]$/, "")}[bot]`;
 }
 
+/**
+ * Who opened the finding, for repetition: the person's login, not the scorecard
+ * row, so a peer repeating another peer counts even though both are "peers".
+ */
+function reviewerId(row: FindingRow): string {
+  return row.kind === "bot" ? botLogin(row.reviewer) : row.reviewer;
+}
+
+interface Repetition {
+  repeats: boolean;
+  unique: boolean;
+}
+
+/** Each classified row against the other reviewers' findings of the same PR; unclassified rows are left out. */
+function repetitionByRow(rows: readonly FindingRow[]): Map<FindingRow, Repetition> {
+  const byPr = new Map<number, FindingRow[]>();
+  for (const row of rows) if (row.theme !== null) byPr.set(row.pr, [...(byPr.get(row.pr) ?? []), row]);
+  const repetition = new Map<FindingRow, Repetition>();
+  for (const prRows of byPr.values()) {
+    for (const group of groupDuplicates(prRows)) {
+      for (const row of group) {
+        const others = group.filter((other) => reviewerId(other) !== reviewerId(row));
+        repetition.set(row, {
+          repeats: others.some((other) => Date.parse(other.openedAt) < Date.parse(row.openedAt)),
+          unique: others.length === 0,
+        });
+      }
+    }
+  }
+  return repetition;
+}
+
 function reviewerScorecard(rows: readonly FindingRow[], grave: (theme: string) => boolean): ReviewerScore[] {
+  const repetition = repetitionByRow(rows);
   const groups = new Map<string, { reviewer: string | null; kind: ReviewerKind; rows: FindingRow[] }>();
   for (const row of rows) {
     const reviewer = row.kind === "bot" ? botLogin(row.reviewer) : null;
@@ -184,6 +228,8 @@ function reviewerScorecard(rows: readonly FindingRow[], grave: (theme: string) =
       classified: classified.length,
       grave: graveRows.length,
       graveIgnored: graveRows.filter((row) => row.closureWithoutBotReplies === "ignorado").length,
+      repeats: classified.filter((row) => repetition.get(row)?.repeats).length,
+      unique: classified.filter((row) => repetition.get(row)?.unique).length,
     };
   });
   return scores.sort(

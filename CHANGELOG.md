@@ -7,6 +7,7 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 ### Adicionado
 
 - Página da GitHub Action: workflow para repositório público. O job só roda em PR de uma branch do próprio repositório e nos eventos de quem tem acesso (dono, membro, colaborador ou app instalado), com o `concurrency` dentro do job. Assim, o comentário de uma conta de fora não roda a classificação cobrada na chave do time nem cancela a execução em andamento. O push na branch do PR (`synchronize`) roda o job seja quem for o autor do PR, porque atualizar essa branch exige escrita no repositório: o push no PR de um membro com o vínculo privado também roda o job. O exemplo de repositório privado não muda.
+- Placar dos revisores: com classificador, as colunas "repete" e "único". Repete é a fatia dos achados de um revisor que repetem um achado aberto antes por outro revisor no mesmo PR, pela regra de duplicata do `status` (mesmo tema, mesmo arquivo, linhas a até 10 de distância); único é a fatia dos que nenhum outro revisor apontou. O bot que aponta duas vezes o mesmo ponto não repete ninguém, e o colega que repete outro colega conta, sem nome. Sem achados classificados (nem no cache), as colunas somem, como as de tema grave. No `--json`, cada linha do `reviewerScorecard` ganha `repeats` e `unique`.
 
 ### Corrigido
 

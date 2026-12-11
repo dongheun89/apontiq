@@ -12,7 +12,7 @@ import { renderMarkdown } from "../src/report/markdown.ts";
 import { cacheDir, createCache, type CachedClassification } from "../src/store/cache.ts";
 import { comment, fakeContext, prNode, pullRequest, thread, threadNode } from "./fixtures.ts";
 
-const bot = (login: string, body: string): ThreadComment => comment(login, body, { authorIsBot: true });
+const bot = (login: string, body: string, overrides: Partial<ThreadComment> = {}): ThreadComment => comment(login, body, { authorIsBot: true, ...overrides });
 
 const resolvedChanged = thread([bot("coderabbitai", "N+1 no loop")], { isResolved: true, isOutdated: true });
 const resolvedUnchanged = thread([bot("coderabbitai", "nome ruim")], { isResolved: true });
@@ -165,15 +165,16 @@ describe("reviewer scorecard", () => {
 
     const bare = report(false);
     assert.deepEqual(bare.reviewerScorecard.map((row) => row.classified), [0, 0, 0, 0]);
+    assert.deepEqual(bare.reviewerScorecard.map((row) => [row.repeats, row.unique]), [[0, 0], [0, 0], [0, 0], [0, 0]]);
     const table = section(renderMarkdown(bare, "pt-BR"));
-    assert.doesNotMatch(table, /Tema grave|Graves ignorados/);
+    assert.doesNotMatch(table, /Tema grave|Graves ignorados|Repete|Único/);
     assert.match(
       table,
       /\| Revisor \| Achados \| PRs \| Corrigido \| Recusado \| Resolvido, linha alterada \| Resolvido, sem mudança \| Alterado sem registro \| Sem resposta \| Com resposta, sem veredito \| Mudou o código \|\n/,
     );
     assert.match(table, /\| `coderabbitai\[bot\]` \| 4 \| 2 \| 0% \| 0% \| 25% \| 25% \| 0% \| 50% \| 0% \| 25% \|\n/);
     assert.match(table, /\| Colegas \| 2 \| 2 \| 0% \| 0% \| 0% \| 0% \| 50% \| 0% \| 50% \| 50% \|\n/);
-    assert.match(table, /fatia em tema grave e a de graves ignorados dependem do classificador/);
+    assert.match(table, /fatias de tema grave, de graves ignorados, de repete e de único dependem do classificador/);
   });
 
   it("splits on its own when only the people-only verdict is missing", () => {
@@ -192,11 +193,87 @@ describe("reviewer scorecard", () => {
     assert.match(table, /\*\*Com resposta, sem veredito\*\*: /);
   });
 
+  it("counts every classified finding as unique when no other reviewer pointed at the same spot", () => {
+    for (const row of report(true).reviewerScorecard) {
+      assert.deepEqual([row.repeats, row.unique], [0, row.classified], `${row.reviewer ?? row.kind}`);
+    }
+    const table = section(renderMarkdown(report(true), "pt-BR"));
+    assert.match(table, /\| Tema grave \| Graves ignorados \| Repete \| Único \|\n/);
+    assert.match(table, /\| `coderabbitai\[bot\]` \| 4 \| 2 \| .* \| 50% \| 100% \| 0% \| 100% \|\n/);
+  });
+
   it("is left out when the window has no review threads", () => {
     const quiet = [pullRequest(9, [])];
     const empty = buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs: quiet, rows: toRows(quiet, new Map()), classifiers: [] });
     assert.deepEqual(empty.reviewerScorecard, []);
     assert.doesNotMatch(renderMarkdown(empty, "pt-BR"), /Placar dos revisores/);
+  });
+});
+
+describe("reviewer scorecard: repetition between reviewers", () => {
+  const at = (time: string) => ({ createdAt: `2026-11-01T${time}:00Z` });
+  const spot = (line: number) => ({ path: "app/clients/billing_client.rb", line, originalLine: line });
+  const timeout = (id: string) => [id, { theme: "timeout-retry-externo", newLabel: null, verdict: "sem_resposta" }] as const;
+
+  function scorecard(pulls: ReturnType<typeof pullRequest>[], classified: ReadonlyArray<readonly [string, Classification]>) {
+    const rows = toRows(pulls, new Map(classified));
+    return buildReport({ repo: "acme/api", since: new Date(), until: new Date(), prs: pulls, rows, classifiers: ["claude-code:sonnet"] });
+  }
+
+  function byRow(scan: ReturnType<typeof scorecard>) {
+    return Object.fromEntries(scan.reviewerScorecard.map((row) => [row.reviewer ?? row.kind, [row.findings, row.repeats, row.unique]]));
+  }
+
+  it("marks the reviewer who points at the same spot later as repeating, not the one who opened it first", () => {
+    const first = thread([bot("coderabbitai", "chamada externa sem timeout", at("12:00"))], spot(10));
+    const later = thread([bot("copilot-pull-request-reviewer", "falta timeout na chamada", at("12:30"))], spot(12));
+    const scan = scorecard([pullRequest(9, [first, later])], [timeout(first.id), timeout(later.id)]);
+
+    assert.deepEqual(byRow(scan), { "coderabbitai[bot]": [1, 0, 0], "copilot-pull-request-reviewer[bot]": [1, 1, 0] });
+    const table = section(renderMarkdown(scan, "pt-BR"));
+    assert.match(table, /\| `coderabbitai\[bot\]` \| 1 \| 1 \| .* \| 0% \| 0% \|\n/);
+    assert.match(table, /\| `copilot-pull-request-reviewer\[bot\]` \| 1 \| 1 \| .* \| 100% \| 0% \|\n/);
+    assert.match(table, /\*\*Repete\*\*: /);
+  });
+
+  it("counts neither as repeating nor as unique two reviewers who point at the same spot at the same instant", () => {
+    const one = thread([bot("coderabbitai", "chamada externa sem timeout", at("12:00"))], spot(10));
+    const other = thread([bot("copilot-pull-request-reviewer", "falta timeout na chamada", at("12:00"))], spot(12));
+    const scan = scorecard([pullRequest(9, [one, other])], [timeout(one.id), timeout(other.id)]);
+
+    assert.deepEqual(byRow(scan), { "coderabbitai[bot]": [1, 0, 0], "copilot-pull-request-reviewer[bot]": [1, 0, 0] });
+  });
+
+  it("does not count a bot pointing twice at the same spot as a repetition", () => {
+    const once = thread([bot("coderabbitai", "chamada externa sem timeout", at("12:00"))], spot(10));
+    const twice = thread([bot("coderabbitai", "de novo: chamada sem timeout", at("12:30"))], spot(14));
+    const scan = scorecard([pullRequest(9, [once, twice])], [timeout(once.id), timeout(twice.id)]);
+
+    assert.deepEqual(byRow(scan), { "coderabbitai[bot]": [2, 0, 2] });
+  });
+
+  it("counts a peer repeating another peer, though both land in the same row", () => {
+    const ana = thread([comment("ana", "falta timeout aqui", at("12:00"))], spot(10));
+    const bruno = thread([comment("bruno", "sem timeout essa chamada trava", at("12:30"))], spot(12));
+    const scan = scorecard([pullRequest(9, [ana, bruno], { author: "carla" })], [timeout(ana.id), timeout(bruno.id)]);
+
+    assert.deepEqual(byRow(scan), { peer: [2, 1, 0] });
+  });
+
+  it("compares findings within one PR only", () => {
+    const here = thread([bot("coderabbitai", "chamada externa sem timeout", at("12:00"))], spot(10));
+    const there = thread([bot("copilot-pull-request-reviewer", "falta timeout na chamada", at("12:30"))], spot(10));
+    const scan = scorecard([pullRequest(9, [here]), pullRequest(10, [there])], [timeout(here.id), timeout(there.id)]);
+
+    assert.deepEqual(byRow(scan), { "coderabbitai[bot]": [1, 0, 1], "copilot-pull-request-reviewer[bot]": [1, 0, 1] });
+  });
+
+  it("finds an outdated thread's repetition by the line it was opened on", () => {
+    const first = thread([bot("coderabbitai", "chamada externa sem timeout", at("12:00"))], { ...spot(10), line: null, isOutdated: true });
+    const later = thread([bot("copilot-pull-request-reviewer", "falta timeout na chamada", at("12:30"))], spot(12));
+    const scan = scorecard([pullRequest(9, [first, later])], [timeout(first.id), timeout(later.id)]);
+
+    assert.deepEqual(byRow(scan), { "coderabbitai[bot]": [1, 0, 0], "copilot-pull-request-reviewer[bot]": [1, 1, 0] });
   });
 });
 
@@ -223,10 +300,10 @@ describe("apontiq scan --json", () => {
       assert.equal(await main(["scan", "--repo", "acme/api", "--no-classify", "--json"], ctx), 0, ctx.logs.join("\n"));
       const json = JSON.parse(ctx.out.join(""));
       assert.deepEqual(
-        json.reviewerScorecard.map((row: ReviewerScore) => [row.reviewer, row.kind, row.findings, row.resolvedChangedLine]),
+        json.reviewerScorecard.map((row: ReviewerScore) => [row.reviewer, row.kind, row.findings, row.resolvedChangedLine, row.repeats, row.unique]),
         [
-          ["coderabbitai[bot]", "bot", 1, 1],
-          [null, "peer", 1, 0],
+          ["coderabbitai[bot]", "bot", 1, 1, 0, 0],
+          [null, "peer", 1, 0, 0, 0],
         ],
       );
     } finally {

@@ -654,13 +654,18 @@ Os ids (como \`a-f750f21\`, nunca um SHA) vêm do \`resolve\` ou do \`apontiq st
       legendWithoutVerdict:
         "**Com resposta, sem veredito**: uma pessoa respondeu sem citar SHA, mas falta o veredito do classificador sobre as respostas de pessoas; **Sem resposta** é o resto do ignorado.",
       legendGrave: "**Tema grave**: fatia dos achados classificados que caiu em tema grave. **Graves ignorados**: fatia dos graves que chegou ao merge sem decisão.",
+      legendRepetition:
+        "**Repete**: fatia dos achados classificados que repetem um achado aberto antes por outro revisor no mesmo PR (mesmo tema, mesmo arquivo, linhas a até 10 de distância). **Único**: fatia dos que nenhum outro revisor apontou no PR. " +
+        "O bot que aponta duas vezes o mesmo ponto não repete ninguém; entre pessoas, cada uma é um revisor, então o colega que repete outro colega conta.",
       groupLabel: { bot: "Bot", peer: "Colegas", self: "Autor do PR (self-review)" },
       resolvedChangedLine: "Resolvido, linha alterada",
       resolvedUnchanged: "Resolvido, sem mudança",
       changedCode: "Mudou o código",
       graveTheme: "Tema grave",
       graveIgnored: "Graves ignorados",
-      graveNote: "A fatia em tema grave e a de graves ignorados dependem do classificador.",
+      repeats: "Repete",
+      unique: "Único",
+      classifierNote: "As fatias de tema grave, de graves ignorados, de repete e de único dependem do classificador.",
     },
     themes: {
       noClassification: "Sem classificação: rode sem `--no-classify` para ver temas e o review previsto por caminho.",

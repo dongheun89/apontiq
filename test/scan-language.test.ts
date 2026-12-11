@@ -80,14 +80,14 @@ describe("scan report in English", () => {
     const scorecard = section(renderMarkdown(report, "en"), "Reviewer scorecard");
     assert.match(scorecard, /How much each reviewer is listened to\. Each bot gets a row, by login; people are grouped into two rows, peers and the PR author, without names\./);
     assert.match(scorecard, /Replies from bots, the reviewer itself or another one, count as nobody's answer, so a bot's shares can differ from the Bot row of the Closure table\./);
-    assert.match(scorecard, /\*\*Resolved, line changed\*\*: .*\*\*Severe theme\*\*: .*\*\*Severe ignored\*\*: /);
+    assert.match(scorecard, /\*\*Resolved, line changed\*\*: .*\*\*Severe theme\*\*: .*\*\*Severe ignored\*\*: .*\*\*Repeats\*\*: .*\*\*Unique\*\*: /);
     assert.match(
       scorecard,
-      /\| Reviewer \| Findings \| PRs \| Fixed \| Refused \| Resolved, line changed \| Resolved, unchanged \| Changed without a record \| No reply \| Replied, no verdict \| Changed the code \| Severe theme \| Severe ignored \|/,
+      /\| Reviewer \| Findings \| PRs \| Fixed \| Refused \| Resolved, line changed \| Resolved, unchanged \| Changed without a record \| No reply \| Replied, no verdict \| Changed the code \| Severe theme \| Severe ignored \| Repeats \| Unique \|/,
     );
     assert.match(scorecard, /\| Peers \| 2 \| 2 \|/);
     assert.match(scorecard, /\| PR author \(self-review\) \| 1 \| 1 \|/);
-    assert.match(section(renderMarkdown(bare, "en"), "Reviewer scorecard"), /_The severe theme share and the severe ignored share depend on the classifier\._/);
+    assert.match(section(renderMarkdown(bare, "en"), "Reviewer scorecard"), /_The severe theme, severe ignored, repeats and unique shares depend on the classifier\._/);
   });
 });
 

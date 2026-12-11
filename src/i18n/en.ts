@@ -690,13 +690,18 @@ The ids (such as \`a-f750f21\`, never a SHA) come from \`resolve\` or from \`apo
         "**Replied, no verdict**: a person replied without citing a SHA, but there is no classifier verdict over people's replies; **No reply** is the rest of the ignored.",
       legendGrave:
         "**Severe theme**: share of the classified findings that fell in a severe theme. **Severe ignored**: share of the severe ones that reached the merge without a decision.",
+      legendRepetition:
+        "**Repeats**: share of the classified findings that repeat one another reviewer opened earlier in the same PR (same theme, same file, lines at most 10 apart). **Unique**: share that no other reviewer pointed out in the PR. " +
+        "A bot pointing twice at the same spot repeats no one; among people, each person is a reviewer, so a peer repeating another peer counts.",
       groupLabel: { bot: "Bot", peer: "Peers", self: "PR author (self-review)" } satisfies Record<ReviewerKind, string>,
       resolvedChangedLine: "Resolved, line changed",
       resolvedUnchanged: "Resolved, unchanged",
       changedCode: "Changed the code",
       graveTheme: "Severe theme",
       graveIgnored: "Severe ignored",
-      graveNote: "The severe theme share and the severe ignored share depend on the classifier.",
+      repeats: "Repeats",
+      unique: "Unique",
+      classifierNote: "The severe theme, severe ignored, repeats and unique shares depend on the classifier.",
     },
     themes: {
       noClassification: "No classification: run without `--no-classify` to see the themes and the predicted review by path.",

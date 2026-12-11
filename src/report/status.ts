@@ -7,6 +7,7 @@ import {
   findingSummary,
   groupDuplicates,
   groupStateOf,
+  knownLine,
   needsDecision,
   type FindingCounts,
   type FindingState,
@@ -113,13 +114,8 @@ function compareRanks(a: number[], b: number[]): number {
   return 0;
 }
 
-/** Best known line: the current one, else where the thread was opened. */
-function position(finding: Finding): number | null {
-  return finding.line ?? finding.originalLine;
-}
-
 function byPosition(a: Finding, b: Finding): number {
-  return a.path.localeCompare(b.path) || (position(a) ?? 0) - (position(b) ?? 0) || a.createdAt.localeCompare(b.createdAt);
+  return a.path.localeCompare(b.path) || (knownLine(a) ?? 0) - (knownLine(b) ?? 0) || a.createdAt.localeCompare(b.createdAt);
 }
 
 function groupRank(group: readonly Finding[]): number[] {
@@ -138,8 +134,7 @@ export function buildStatusReport(input: {
   const findings = toFindings(input.pr, input.classifications, (theme) => isGrave(theme) || extraGrave.has(theme));
 
   // The oldest thread leads its group: later ones repeat it.
-  // Outdated threads lose `line`; their original line is close enough to spot a repeat.
-  const located = findings.map((finding) => ({ finding, theme: finding.theme, path: finding.path, line: position(finding) }));
+  const located = findings.map((finding) => ({ finding, theme: finding.theme, path: finding.path, line: knownLine(finding) }));
   const groups = groupDuplicates(located).map((group) => group.map((entry) => entry.finding)).map((group) => [...group].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
   groups.sort((a, b) => compareRanks(groupRank(a), groupRank(b)) || byPosition(a[0]!, b[0]!));
   const ordered: StatusFinding[] = groups.flatMap((group) => {

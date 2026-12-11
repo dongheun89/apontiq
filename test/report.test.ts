@@ -12,6 +12,8 @@ function row(path: string, theme: string | null, overrides: Partial<FindingRow> 
     prUrl: "u",
     threadUrl: "t",
     path,
+    line: 10,
+    openedAt: "2026-11-01T12:00:00Z",
     kind: "bot",
     reviewer: "coderabbitai",
     outdated: false,

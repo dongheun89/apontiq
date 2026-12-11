@@ -60,7 +60,7 @@ function scorecardLines(report: ScanReport, closureWriter: Writer): string[] {
   out.push(scorecard.intro, "");
   const legend = [scorecard.legend];
   if (splitIgnored) legend.push(scorecard.legendWithoutVerdict);
-  if (withThemes) legend.push(scorecard.legendGrave);
+  if (withThemes) legend.push(scorecard.legendGrave, scorecard.legendRepetition);
   out.push(legend.join(" "), "");
   const headers = [
     label.reviewer,
@@ -74,7 +74,7 @@ function scorecardLines(report: ScanReport, closureWriter: Writer): string[] {
     ...ignoredHeaders(writer),
     scorecard.changedCode,
   ];
-  if (withThemes) headers.push(scorecard.graveTheme, scorecard.graveIgnored);
+  if (withThemes) headers.push(scorecard.graveTheme, scorecard.graveIgnored, scorecard.repeats, scorecard.unique);
   out.push(`| ${headers.join(" | ")} |`, `|${headers.map(() => "---").join("|")}|`);
   for (const score of report.reviewerScorecard) {
     const { closure, findings } = score;
@@ -93,11 +93,18 @@ function scorecardLines(report: ScanReport, closureWriter: Writer): string[] {
       String(score.prs),
       ...shares.map((count) => percent(count, findings, language)),
     ];
-    if (withThemes) cells.push(percent(score.grave, score.classified, language), percent(score.graveIgnored, score.grave, language));
+    if (withThemes) {
+      cells.push(
+        percent(score.grave, score.classified, language),
+        percent(score.graveIgnored, score.grave, language),
+        percent(score.repeats, score.classified, language),
+        percent(score.unique, score.classified, language),
+      );
+    }
     out.push(`| ${cells.join(" | ")} |`);
   }
   out.push("");
-  if (!withThemes) out.push(`_${scorecard.graveNote}_`, "");
+  if (!withThemes) out.push(`_${scorecard.classifierNote}_`, "");
   return out;
 }
 
