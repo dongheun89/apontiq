@@ -35,6 +35,58 @@ jobs:
 
 The Claude API key is the choice for a team repository. In a personal repository, the Claude Code subscription token in `claude-code-oauth-token` works too. See [Which credential to use](#which-credential-to-use).
 
+This workflow is for a private repository. In a public one, use the workflow in [Public repository](#public-repository).
+
+## Public repository {#public-repository}
+
+In a public repository, any GitHub account can comment on a PR. When the PR's branch is in the repository itself, the event runs with the secrets: with the workflow above, every outside comment runs a classification billed to the team's key (or to the subscription). And with `concurrency` at the workflow level, that event cancels the run in progress. In a private repository only people with access can comment, so the problem does not exist there.
+
+In a public repository, use this workflow:
+
+```yaml
+name: Apontiq
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  pull_request_review_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  statuses: write
+  pull-requests: read
+  contents: read
+
+jobs:
+  fechamento:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository && (
+        github.event.sender.type == 'Bot' ||
+        github.event.sender.login == github.repository_owner ||
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+          github.event.comment.author_association || github.event.review.author_association || github.event.pull_request.author_association)
+      )
+    concurrency:
+      group: apontiq-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: douglaskurotaki/apontiq@v0.2.0
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+Compared with the workflow at the top of this page:
+
+- The `if` runs the job only on PRs from a branch in the repository, and only when the author of the comment, of the review or, in the other events, of the PR is an owner, member or collaborator (`author_association`), or when the event comes from the owner of a personal repository or from an app installed on the repository (`sender.type == 'Bot'`, such as a review bot). The event does not say whether whoever triggered it has access, so the `if` goes by the author: when someone with access edits, deletes or dismisses an outside account's comment or review, the job is skipped too.
+- `concurrency` moves into the job: an event that skips the job does not join the group, so it does not cancel the run in progress.
+
+What changes for the team: a comment from an outside account does not run the job, so the status stays as the last run left it. If it was `success`, it stays green, and if the status is required, the PR can be merged before that comment is classified. The next event that passes the `if` classifies the threads left behind. That includes the outside comment, which reaches the classifier quoted, like any comment ([What goes to the model](/guide/privacy#what-goes-to-the-model)). The classifier runs with no tools, so a comment cannot get at the key. A PR from a fork skips the job (see [Limitation: PRs from a fork](#limitation-prs-from-a-fork)).
+
+An organization member whose membership is private can show up in `author_association` the way an outside account does (`CONTRIBUTOR` or `NONE`). Then their comments and reviews do not run the job, and neither does a push to a PR they opened, whoever makes it: the new commit gets no `apontiq/fechamento` until a review or a reply from someone with access, and if the status is required, the merge waits. GitHub does not document this behavior, but it has been reported in [apache/arrow#34381](https://github.com/apache/arrow/issues/34381). For a member's events to count, the member makes the membership public: on the organization's **People** page, they choose **Public** in the visibility next to their name ([Publicizing or hiding organization membership](https://docs.github.com/en/account-and-profile/how-tos/organization-membership/publicizing-or-hiding-organization-membership)).
+
 ## Pin the version
 
 The Action does not download Apontiq from npm: it runs the source at its own ref. With `@v0.2.0`, it runs the 0.2.0 code, because the release workflow only publishes a tag that matches the version in `package.json`. Version tags (`vX.Y.Z`) start at `v0.2.0` and do not move: the repository blocks deleting or moving them. The log starts with the version that ran, in the job's [language](#language):
@@ -164,6 +216,6 @@ The classification cache lives in `actions/cache`, with a rolling key per reposi
 
 The status is a warning: the merge is only blocked if the team marks `apontiq/fechamento` as required (see [Warning or blocking](/commands/status#warning-or-blocking)). If a classification batch fails, the status comes out `failure` with the number of threads left without a theme, and the step fails; the next run classifies only what was left.
 
-## Limitation: PRs from a fork
+## Limitation: PRs from a fork {#limitation-prs-from-a-fork}
 
-GitHub does not give secrets or write access to a `pull_request` from a fork. In that case the Action runs with `--no-classify` and, since the token is read-only, it does not post the status: the closure only shows up in the job log. Do not switch the trigger to `pull_request_target` to get around this: it runs with secrets and write access on code that is not the team's.
+GitHub does not give secrets or write access to a `pull_request` from a fork. In that case the Action runs with `--no-classify` and, since the token is read-only, it does not post the status: the closure only shows up in the job log. With the [public repository](#public-repository) workflow, the job is skipped on a PR from a fork. Do not switch the trigger to `pull_request_target` to get around this: it runs with secrets and write access on code that is not the team's.

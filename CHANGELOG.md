@@ -4,6 +4,10 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 ## [Não lançado]
 
+### Adicionado
+
+- Página da GitHub Action: workflow para repositório público. O job só roda em PR de uma branch do próprio repositório e nos eventos de quem tem acesso (dono, membro, colaborador ou app instalado), com o `concurrency` dentro do job. Assim, o comentário de uma conta de fora não roda a classificação cobrada na chave do time nem cancela a execução em andamento. O exemplo de repositório privado não muda.
+
 ### Corrigido
 
 - `scan` sem classificador (`--no-classify` ou lote que falhou): a thread em que uma pessoa respondeu sem citar SHA não aparece mais como ignorada. No Fechamento e no Placar dos revisores, a coluna Ignorado se divide em "Sem resposta" e "Com resposta, sem veredito", e resposta de bot não conta como resposta. Uma linha no topo do relatório diz que, sem classificador, o Corrigido só conta o SHA citado pelo autor. No `--json`, cada contagem de fechamento ganha `repliedWithoutVerdict`; os estados não mudam.
