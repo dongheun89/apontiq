@@ -526,6 +526,35 @@ describe("runPreflight", () => {
     }
   });
 
+  it("stops before calling either agent when the repository root is the home folder", async () => {
+    const base = await mkdtemp(join(tmpdir(), "apontiq-preflight-home-"));
+    const home = process.env.HOME;
+    process.env.HOME = "/work/api";
+    try {
+      let spawned = 0;
+      const spawnAgent: StreamCommand = async () => {
+        spawned += 1;
+        return 0;
+      };
+      const context = fakeContext({ env: { APONTIQ_CACHE_DIR: base }, now: () => NOW, git: fakeGit(GIT), spawnAgent });
+      const cache = createCache(join(base, "acme", "api"));
+      const { prs, classifications } = seededHistory();
+      await cache.savePullRequests(prs);
+      await cache.saveClassifications(classifications);
+
+      for (const agent of ["claude", "codex"]) {
+        context.logs.length = 0;
+        assert.equal(await main(["preflight", "--repo", "acme/api", "--run", agent], context), 1);
+        assert.match(context.logs.join("\n"), /A raiz do repositório, \/work\/api, é a sua home ou a contém\. O --run entrega ao agente a árvore de trabalho inteira/);
+      }
+      assert.equal(spawned, 0);
+    } finally {
+      if (home === undefined) delete process.env.HOME;
+      else process.env.HOME = home;
+      await rm(base, { recursive: true, force: true });
+    }
+  });
+
   it("asks for a scan when there is no cache", async () => {
     await withCache(async (_dir, cache) => {
       await assert.rejects(runPreflight(OPTIONS, { git: fakeGit(GIT), cwd: "/work/api", cache }), /Rode `apontiq scan --repo acme\/api` primeiro/);

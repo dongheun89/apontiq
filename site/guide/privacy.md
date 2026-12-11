@@ -28,7 +28,7 @@ The classifier does not receive the repository's files or the diff. A code snipp
 | Claude Code | `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN`; `ANTHROPIC_CONFIG_DIR`, set by Apontiq to an empty folder created for the run, as above; the [corporate network](https://code.claude.com/docs/en/network-config) ones, `CLAUDE_CODE_CERT_STORE`, `CLAUDE_CODE_CLIENT_CERT`, `CLAUDE_CODE_CLIENT_KEY` and `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`; `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` |
 | Codex | `CODEX_HOME`, `CODEX_CA_CERTIFICATE` and `ALL_PROXY` |
 
-Codex runs commands that can read their environment, so it gets no login token: it uses the login saved in `CODEX_HOME`. If you authenticate Codex with `CODEX_ACCESS_TOKEN`, save it first, passing the token on stdin: `printf '%s' "$CODEX_ACCESS_TOKEN" | codex login --with-access-token`. The list covers the environment, not files: Codex's sandbox can still read files on disk, such as `~/.npmrc`.
+Codex runs commands that can read their environment, so it gets no login token: it uses the login saved in `CODEX_HOME`. If you authenticate Codex with `CODEX_ACCESS_TOKEN`, save it first, passing the token on stdin: `printf '%s' "$CODEX_ACCESS_TOKEN" | codex login --with-access-token`. The list covers the environment. For files, Codex's commands read only the repository and the system minimum, which on macOS includes `/tmp`, never your home folder (`~/.npmrc`, `~/.aws`, `~/.ssh`): see [`--run`](/commands/run).
 
 **Each call runs in isolation.**
 

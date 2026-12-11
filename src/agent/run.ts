@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { open, readdir, readlink, stat } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { homedir } from "node:os";
+import { access, open, readdir, readlink, realpath, stat } from "node:fs/promises";
+import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { agentEnv, withEmptyProfilesDir } from "../child-env.ts";
 import { WORKTREE_SENSITIVE_DIRS, isSensitivePath, porcelainPaths } from "../domain/sensitive-paths.ts";
 import type { Git } from "../git.ts";
@@ -15,28 +16,81 @@ export function isRunAgent(value: unknown): value is RunAgent {
   return typeof value === "string" && (RUN_AGENTS as readonly string[]).includes(value);
 }
 
-/** Spawns a process with `input` on stdin and its stdout/stderr on the terminal; resolves to the exit code. */
-export type StreamCommand = (bin: string, args: string[], input: string, options: { env: NodeJS.ProcessEnv; cwd: string }) => Promise<number | null>;
+export interface StreamOptions {
+  env: NodeJS.ProcessEnv;
+  cwd: string;
+  /** Spawn `bin` by the real path of the file the PATH gives, symlinks followed. */
+  realPath?: boolean;
+}
 
-export const streamCommand: StreamCommand = (bin, args, input, options) =>
-  new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { env: options.env, cwd: options.cwd, stdio: ["pipe", "inherit", "inherit"] });
+/** Spawns a process with `input` on stdin and its stdout/stderr on the terminal; resolves to the exit code. */
+export type StreamCommand = (bin: string, args: string[], input: string, options: StreamOptions) => Promise<number | null>;
+
+export const streamCommand: StreamCommand = async (bin, args, input, options) => {
+  const command = options.realPath ? await realExecutablePath(bin, options.env) : bin;
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { env: options.env, cwd: options.cwd, stdio: ["pipe", "inherit", "inherit"] });
     child.on("error", reject);
     child.on("close", (code) => resolve(code));
     // An agent that exits before reading all of stdin must not crash apontiq with EPIPE.
     child.stdin.on("error", () => {});
     child.stdin.end(input);
   });
+};
+
+/**
+ * The real path of the first executable file named `bin` in the absolute entries of
+ * the PATH of `env`. The bare name when there is none, so spawn fails with ENOENT.
+ * Windows keeps the bare name: spawn looks for `.exe` there, not this file.
+ */
+export async function realExecutablePath(bin: string, env: NodeJS.ProcessEnv): Promise<string> {
+  if (process.platform === "win32") return bin;
+  for (const dir of (env.PATH ?? "").split(delimiter)) {
+    if (!isAbsolute(dir)) continue;
+    try {
+      // The dir first: the kernel follows a symlink before the `..` after it, which join would drop.
+      const real = await realpath(join(await realpath(dir), bin));
+      if (!(await stat(real)).isFile()) continue;
+      await access(real, constants.X_OK);
+      return real;
+    } catch {
+      continue;
+    }
+  }
+  return bin;
+}
+
+/**
+ * The empty and relative entries of a PATH. spawn resolves them from the agent's
+ * cwd, the repository root, so they would run a binary the PR put in the tree.
+ * Windows searches the cwd anyway and often ends PATH with `;`, so it is not checked.
+ */
+export function relativePathEntries(path: string | undefined): string[] {
+  if (process.platform === "win32" || path === undefined) return [];
+  return path.split(delimiter).filter((entry) => !isAbsolute(entry));
+}
+
+/** Whether `root` is the home folder or a folder above it, by real paths. */
+export async function holdsHome(root: string, home: string = homedir()): Promise<boolean> {
+  const real = (path: string) => realpath(path).catch(() => resolve(path));
+  const inside = relative(await real(root), await real(home));
+  return inside === "" || (inside !== ".." && !inside.startsWith(`..${sep}`) && !isAbsolute(inside));
+}
 
 interface Invocation {
   bin: string;
   args: string[];
+  realPath: boolean;
 }
 
 // Editing only, never anything that leaves the machine (ADR-0006). claude: restricted
 // mode ignores the dev's and the PR's settings (allow lists, hooks), --strict-mcp-config
 // drops MCP servers, and --tools leaves only reading and editing files. codex: no user
-// config or execpolicy rules, and the network forced off over any config file.
+// config or execpolicy rules, and a permission profile whose commands read only the
+// working tree and the system minimum, never the home, with the network off (ADR-0015).
+// --sandbox or sandbox_mode would make codex ignore the profile and read the whole disk.
+// Spawned by its real path: codex re-runs its own path inside the sandbox, and only that
+// path is readable there, not the target of a symlink such as Homebrew's.
 const INVOCATIONS: Record<RunAgent, Invocation> = {
   claude: {
     bin: "claude",
@@ -47,6 +101,7 @@ const INVOCATIONS: Record<RunAgent, Invocation> = {
       "--tools", "Read,Edit,Write,Glob,Grep",
       "--permission-mode", "acceptEdits",
     ],
+    realPath: false,
   },
   codex: {
     bin: "codex",
@@ -54,10 +109,12 @@ const INVOCATIONS: Record<RunAgent, Invocation> = {
       "exec",
       "--ignore-user-config",
       "--ignore-rules",
-      "--sandbox", "workspace-write",
-      "-c", "sandbox_workspace_write.network_access=false",
+      "-c", 'default_permissions="apontiq"',
+      "-c", 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"}}',
+      "-c", "permissions.apontiq.network.enabled=false",
       "-",
     ],
+    realPath: true,
   },
 };
 
@@ -79,8 +136,14 @@ export interface RunAgentDeps {
 export async function runAgent(options: RunAgentOptions, deps: RunAgentDeps): Promise<number> {
   const invocation = INVOCATIONS[options.agent];
   // Only the allowlist, whatever the classifier's auth: the agent runs on the subscription (ADR-0010), and codex's commands read its environment (ADR-0013).
+  const relativeEntries = relativePathEntries(agentEnv(deps.env, options.agent).PATH);
+  if (relativeEntries.length > 0) throw new Error(messagesFor(deps.language).run.relativePath(options.agent, relativeEntries));
   const spawn = (anthropicConfigDir?: string) =>
-    deps.spawn(invocation.bin, invocation.args, options.brief, { env: agentEnv(deps.env, options.agent, { anthropicConfigDir }), cwd: options.root });
+    deps.spawn(invocation.bin, invocation.args, options.brief, {
+      env: agentEnv(deps.env, options.agent, { anthropicConfigDir }),
+      cwd: options.root,
+      realPath: invocation.realPath,
+    });
   try {
     return (await (options.agent === "claude" ? withEmptyProfilesDir(spawn) : spawn())) ?? 1;
   } catch (error) {

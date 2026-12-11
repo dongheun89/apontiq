@@ -28,7 +28,7 @@ O classificador não recebe os arquivos do repositório nem o diff. Um trecho de
 | Claude Code | `CLAUDE_CONFIG_DIR` e `CLAUDE_CODE_OAUTH_TOKEN`; `ANTHROPIC_CONFIG_DIR`, que o Apontiq aponta para uma pasta vazia criada para a execução, como acima; as da [rede corporativa](https://code.claude.com/docs/en/network-config), `CLAUDE_CODE_CERT_STORE`, `CLAUDE_CODE_CLIENT_CERT`, `CLAUDE_CODE_CLIENT_KEY` e `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE`; `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING` e `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` |
 | Codex | `CODEX_HOME`, `CODEX_CA_CERTIFICATE` e `ALL_PROXY` |
 
-O Codex roda comandos que podem ler o ambiente dele, então não recebe token de login: usa o login salvo em `CODEX_HOME`. Se você autentica o Codex pelo `CODEX_ACCESS_TOKEN`, grave-o antes, passando o token pelo stdin: `printf '%s' "$CODEX_ACCESS_TOKEN" | codex login --with-access-token`. A lista cobre o ambiente, não os arquivos: o sandbox do Codex ainda lê arquivos do disco, como o `~/.npmrc`.
+O Codex roda comandos que podem ler o ambiente dele, então não recebe token de login: usa o login salvo em `CODEX_HOME`. Se você autentica o Codex pelo `CODEX_ACCESS_TOKEN`, grave-o antes, passando o token pelo stdin: `printf '%s' "$CODEX_ACCESS_TOKEN" | codex login --with-access-token`. A lista cobre o ambiente. Nos arquivos, os comandos do Codex leem só o repositório e o mínimo do sistema, que no macOS inclui o `/tmp`, nunca a sua home (`~/.npmrc`, `~/.aws`, `~/.ssh`): veja o [`--run`](/pt-BR/comandos/run).
 
 **As chamadas rodam isoladas.**
 

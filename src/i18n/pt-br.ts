@@ -296,10 +296,14 @@ Idioma: pt-BR com locale pt*, senão inglês (APONTIQ_LANG, LC_ALL, LC_MESSAGES,
     invalidAgent: (agents, value) => `--run precisa ser ${agents.join(" ou ")}, recebi "${value}".`,
     notWithJson: "--run não combina com --json.",
     notInClone: "--run edita a árvore de trabalho: rode o comando dentro de um clone do repositório.",
+    rootHoldsHome: (root) =>
+      `A raiz do repositório, ${root}, é a sua home ou a contém. O --run entrega ao agente a árvore de trabalho inteira, que incluiria o ~/.npmrc, o ~/.ssh e as suas outras credenciais. Rode-o a partir de um repositório numa pasta própria.`,
     agentMissing: {
       claude: "Não achei o `claude` no PATH. Instale o Claude Code e rode `claude` uma vez para entrar com a sua conta.",
       codex: "Não achei o `codex` no PATH. Instale o Codex CLI e rode `codex login` para entrar com a sua conta do ChatGPT.",
     },
+    relativePath: (agent, entries) =>
+      `O PATH tem uma entrada vazia ou relativa (${entries.map((entry) => JSON.stringify(entry)).join(", ")}). O --run inicia o agente a partir da raiz do repositório, onde essa entrada rodaria um \`${agent}\` que o PR pôs na árvore de trabalho. Corrija o PATH, tirando as entradas vazias (\`::\`, ou um \`:\` no começo ou no fim) e as relativas, como \`.\`, e rode de novo.`,
     running: (agent, root) => `Executando o brief com o ${agent} em ${root}. Ele só edita arquivos; nada é enviado ao GitHub.`,
     agentFailed: (agent, code) => `O ${agent} terminou com código ${code}. Revise as mudanças antes de seguir.`,
     sensitivePaths:

@@ -1,4 +1,4 @@
-import { hooksDir, runAgent, snapshotWorktree, streamCommand, type RunAgent, type StreamCommand } from "../agent/run.ts";
+import { holdsHome, hooksDir, runAgent, snapshotWorktree, streamCommand, type RunAgent, type StreamCommand } from "../agent/run.ts";
 import { touchedSensitivePaths } from "../domain/sensitive-paths.ts";
 import { sensitivePathsWarning } from "../report/run-mode.ts";
 import type { Classifier } from "../classify/classifier.ts";
@@ -153,6 +153,8 @@ export async function runBriefWithAgent(agent: RunAgent, brief: string, nextStep
   const t = messagesFor(context.language).run;
   const root = await repoRoot(context.git, context.cwd);
   if (!root) throw new Error(t.notInClone);
+  // Both agents read the whole working tree, which here would hold ~/.npmrc and ~/.ssh (ADR-0015).
+  if (await holdsHome(root)) throw new Error(t.rootHoldsHome(root));
   context.log(t.running(agent, root));
   const hooks = await hooksDir(context.git, root);
   const before = await snapshotWorktree(context.git, root, hooks);

@@ -74,7 +74,7 @@ Mudar um destes muda o produto. Por isso a mudança atualiza o ADR citado ou gan
   - nunca sobrescreve o `.apontiq.json`;
   - só sobrescreve a skill com `--force`;
   - mantém idempotente o bloco entre `<!-- apontiq:start -->` e `<!-- apontiq:end -->` do AGENTS.md que ele gera.
-- O `--run` do `preflight` e do `resolve` só edita a árvore de trabalho. Nada de push, resposta no GitHub, bypass de permissão ou ferramenta que execute código (ADR-0006).
+- O `--run` do `preflight` e do `resolve` só edita a árvore de trabalho. Nada de push, resposta no GitHub, bypass de permissão ou ferramenta que execute código (ADR-0006). O Codex roda no perfil de permissão que lê só a árvore de trabalho e o mínimo do sistema, nunca com `--sandbox` ou `sandbox_mode`, que o trocariam pelo sandbox que lê o disco inteiro (ADR-0015).
 - O ambiente dos processos filhos sai de `src/child-env.ts`, sempre sem tokens do GitHub e sem as credenciais de API e de nuvem dos dois provedores, para a assinatura pagar (ADR-0002).
   - O classificador recebe o de `childEnv`, uma cópia do ambiente sem essas variáveis. A única exceção é o modo `api-key` (`classifier.auth` ou `--classifier-auth`), que mantém só as do próprio provedor (ADR-0010).
   - O agente do `--run` recebe o de `agentEnv`: só a lista do que passa, `RUN_AGENT_ENV` (ADR-0013). Ele nunca recebe chave, em nenhum modo, e o Codex não recebe token de login, porque os comandos dele leem o ambiente.

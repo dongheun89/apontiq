@@ -27,7 +27,7 @@ Detalhes:
 - **As variáveis do perfil e da federação da Anthropic** (`ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`) e as da identidade de workload da OpenAI ficam fora: elas vêm antes do login da assinatura e cobrariam outra conta. Pelo mesmo motivo, o agente claude recebe o `ANTHROPIC_CONFIG_DIR` apontando para uma pasta vazia criada para a execução e apagada no fim, e não a do shell (#207).
 - **Os classificadores não mudam:** continuam com o `childEnv`. O do Claude roda com `--tools ""`, o do Codex com `--sandbox read-only`, e só a decisão em enum volta ao Apontiq.
 
-O que a lista não fecha: o sandbox `workspace-write` do Codex lê o disco inteiro. Um comando do agente ainda alcança `~/.npmrc`, `~/.aws/credentials` e o próprio `$CODEX_HOME/auth.json`. A lista tira as credenciais do ambiente, não dos arquivos.
+O que a lista não fecha: o sandbox `workspace-write` do Codex lê o disco inteiro. Um comando do agente ainda alcança `~/.npmrc`, `~/.aws/credentials` e o próprio `$CODEX_HOME/auth.json`. A lista tira as credenciais do ambiente, não dos arquivos. O [ADR-0015](0015-codex-do-run-so-le-a-arvore-de-trabalho.md) fecha isso: o Codex do `--run` passa a rodar num perfil de permissão que não lê a home.
 
 ## Considered Options
 

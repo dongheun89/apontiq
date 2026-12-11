@@ -319,10 +319,14 @@ Language: English, or pt-BR with a pt* locale (APONTIQ_LANG, LC_ALL, LC_MESSAGES
     invalidAgent: (agents: readonly string[], value: string) => `--run must be ${agents.join(" or ")}, got "${value}".`,
     notWithJson: "--run does not combine with --json.",
     notInClone: "--run edits the working tree: run the command inside a clone of the repository.",
+    rootHoldsHome: (root: string) =>
+      `The repository root, ${root}, is your home folder or holds it. --run hands the agent the whole working tree, which would include ~/.npmrc, ~/.ssh and your other credentials. Run it from a repository in a folder of its own.`,
     agentMissing: {
       claude: "`claude` is not on the PATH. Install Claude Code and run `claude` once to sign in with your account.",
       codex: "`codex` is not on the PATH. Install the Codex CLI and run `codex login` to sign in with your ChatGPT account.",
     } satisfies Record<RunAgent, string>,
+    relativePath: (agent: string, entries: readonly string[]) =>
+      `PATH has an empty or relative entry (${entries.map((entry) => JSON.stringify(entry)).join(", ")}). --run starts the agent from the repository root, where that entry would run a \`${agent}\` the PR put in the working tree. Fix your PATH, removing empty entries (\`::\`, or a \`:\` at either end) and relative ones such as \`.\`, and run it again.`,
     running: (agent: string, root: string) => `Running the brief with ${agent} in ${root}. It only edits files; nothing is sent to GitHub.`,
     agentFailed: (agent: string, code: number) => `${agent} exited with code ${code}. Review the changes before moving on.`,
     sensitivePaths:
