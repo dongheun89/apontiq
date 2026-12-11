@@ -2,19 +2,20 @@
 
 Atualiza o [ADR-0006](0006-run-so-edita.md) e fecha o que o [ADR-0013](0013-agente-do-run-so-com-lista-do-que-passa.md) deixou aberto. O `--run codex` rodava no sandbox `workspace-write`, que restringe só a escrita: um comando do agente lia o disco inteiro, inclusive `~/.npmrc`, `~/.aws/credentials`, `~/.ssh/` e o `$CODEX_HOME/auth.json` (#208). Um comentário injetado podia pedir a cópia de um desses arquivos para a árvore de trabalho, e o segredo sairia no commit e no push do dev. A rede desligada não impede isso.
 
-O dono decidiu em 2026-12-11.
+O dono decidiu em 2026-12-11. No mesmo dia, o #219 fechou também o `/tmp` e o `/var/tmp`, que o `:minimal` do macOS abria, e subiu o Codex pedido para a 0.156.0.
 
 O `codex exec` do `--run` troca o `--sandbox workspace-write` por um perfil de permissão do Codex, passado por `-c`, com o `--ignore-user-config` de antes:
 
 ```bash
 codex exec --ignore-user-config --ignore-rules \
   -c 'default_permissions="apontiq"' \
-  -c 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"}}' \
+  -c 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"},"/tmp"="deny","/var/tmp"="deny"}' \
   -c 'permissions.apontiq.network.enabled=false' \
   -
 ```
 
-- **`:minimal`** dá leitura ao mínimo do sistema que as ferramentas comuns pedem. **`:workspace_roots` com `"."`** dá leitura e escrita na árvore de trabalho, que é o cwd, a raiz do repositório. O resto não é lido: nem a home (o `--run` recusa uma raiz que a contenha, como diz abaixo), nem o `$TMPDIR`. A exceção é uma home dentro de uma pasta que o `:minimal` lê, como o `/tmp` no macOS.
+- **`:minimal`** dá leitura ao mínimo do sistema que as ferramentas comuns pedem. **`:workspace_roots` com `"."`** dá leitura e escrita na árvore de trabalho, que é o cwd, a raiz do repositório. O resto não é lido: nem a home (o `--run` recusa uma raiz que a contenha, como diz abaixo), nem o `$TMPDIR` de fora da árvore. Um `TMPDIR` dentro da árvore é lido e gravado como o resto dela.
+- **`"/tmp"="deny"` e `"/var/tmp"="deny"`** fecham as duas pastas temporárias do sistema, para leitura e escrita (#219). No macOS, o `:minimal` as abre para leitura e escrita, como espaço de rascunho das ferramentas, e um segredo deixado num arquivo temporário ali, ou uma home dentro do `/tmp`, iria para a árvore. O `deny` é o valor que a documentação do Codex dá para "sem acesso", e uma entrada mais específica vence uma mais ampla: a árvore de trabalho dentro do `/tmp` continua com leitura e escrita. O Codex resolve o `/tmp` para o `/private/tmp` (e o `/var/tmp` para o `/private/var/tmp`), então não é preciso nomear os dois. No Windows, que não tem essas pastas, o perfil vai sem as duas entradas: lá o Codex recusa um caminho sem letra de drive (``filesystem path `/tmp` must be absolute``) e não rodaria.
 - **A rede fica desligada** (`network.enabled=false`).
 - **O perfil vale para os comandos e as edições do agente**, não para o processo do Codex. Ele continua lendo o `auth.json` e autenticando pela assinatura.
 - **Nada de `--sandbox` nem de `sandbox_mode`.** Qualquer um dos dois faz o Codex voltar ao sandbox antigo e ignorar o perfil. Um teste garante isso.
@@ -50,29 +51,45 @@ No macOS, com o Codex 0.174.0, num diretório descartável e com um arquivo-isca
 - Um `preflight --run codex` real, num repositório descartável, autenticou pela assinatura e editou a árvore.
 - Com o `--ignore-user-config`, o `.codex/config.toml` do projeto não é carregado: a confiança no projeto fica no `config.toml` do usuário, que é ignorado. Então um PR não alarga o perfil. Sem essa flag, num projeto confiável, o `[permissions.apontiq.filesystem]` do projeto soma entradas ao perfil.
 
+As entradas do `/tmp` e do `/var/tmp` (#219) foram conferidas no macOS com `codex sandbox`, que aplica só o perfil, a partir de um repositório numa pasta de `mktemp -d`, com um `CODEX_HOME` vazio e um arquivo-isca na home, criado e apagado no teste. As versões antigas vieram dos binários publicados em openai/codex, conferidos pelo digest da release e pela assinatura:
+
+| Codex | lê ou escreve `/tmp` e `/private/tmp` | lê ou escreve `/var/tmp` | lê o `$TMPDIR` | lê e escreve a árvore | lê a isca da home | lê `/etc/hosts` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.133.0, 0.155.1 | sim | sim | não | sim | não | sim |
+| 0.156.0, 0.177.1 | não | não | não | sim | não | sim |
+
+Com a 0.131.0 e a 0.132.0, o Codex recusa o perfil e não roda o comando. Com a 0.156.0 e a 0.177.1, um repositório dentro do `/tmp` continua com leitura e escrita na árvore, e o resto do `/tmp` fica fechado. Na 0.131.0 e na 0.132.0, a grafia antiga (`"/tmp"="none"`) é aceita, mas não fecha nada, nem nomeando também o `/private/tmp`.
+
+O `--run codex` de verdade rodou só com o Codex 0.177.1: um `resolve --no-classify --run codex` com o código do #219, pela assinatura, num clone descartável de um repositório de teste numa pasta de `mktemp -d`. O agente editou a árvore e decidiu todos os achados do brief, os comandos dele rodaram pelo `/bin/zsh -lc`, e o Apontiq saiu com 0. Só falharam o `git`, que pede as ferramentas do Xcode (como diz abaixo), e um `rg` numa pasta que não existe. As outras versões rodaram só no `codex sandbox`.
+
 ## Versões do Codex
 
-O Apontiq não confere a versão do Codex, porque nenhuma versão ignora o perfil em silêncio e abre a leitura. A conclusão vem das notas de versão e do código do Codex; as versões antigas não foram rodadas:
+O `--run codex` pede o Codex 0.156.0 ou mais novo. O Apontiq documenta esse mínimo, mas não confere a versão. A faixa que ignora parte do perfil em silêncio, da 0.133.0 à 0.155.x, deixa aberto o que já estava aberto antes do #219: as pastas temporárias e, no macOS, uma home dentro delas. Onde não diz que rodou, a conclusão vem das notas de versão e do código do Codex:
 
 - **Antes da 0.122.0:** o `codex exec` não conhece o `--ignore-user-config` e para com erro de argumento, como já acontecia.
-- **Da 0.122.0 à 0.130.x:** o Codex já lê perfis (desde a 0.113.0), mas chama o `:workspace_roots` de `:project_roots`. Ele avisa da chave desconhecida e a ignora. O perfil fica só com o `:minimal`, e o agente não edita a árvore. A falha é fechada.
-- **A partir da 0.131.0:** o perfil vale como descrito, e o `--run codex` pede essa versão ou uma mais nova.
+- **Da 0.122.0 à 0.132.x:** o Codex já lê perfis (desde a 0.113.0), mas só conhece `read`, `write` e `none` (o `deny` chegou na 0.133.0, no [commit 3c76081](https://github.com/openai/codex/commit/3c760818767ed2e2271673e2ff7771039e873fe7) do Codex). Ele recusa o perfil inteiro com um erro de configuração (`data did not match any variant of untagged enum FilesystemPermissionToml`), e o agente não começa. A falha é fechada. Rodado no `codex sandbox` com a 0.131.0 e a 0.132.0.
+- **Da 0.133.0 à 0.155.x:** o perfil vale, menos as duas entradas `deny`. O `:minimal` do macOS libera leitura e escrita no `/tmp`, no `/var/tmp` e nos `/private/` deles depois das regras do perfil, e as duas pastas ficam abertas, como antes do #219. A home continua fechada, menos uma home dentro do `/tmp` ou do `/var/tmp`: o agente a lê e pode copiá-la para a árvore. O agente edita a árvore. Rodado no `codex sandbox` com a 0.133.0 e a 0.155.1.
+- **A partir da 0.156.0:** o espaço de rascunho do macOS passa pelas exclusões do perfil ([commit d84ebff](https://github.com/openai/codex/commit/d84ebff59295a5fc897bd7b703ade933c5312198) do Codex), e o `deny` fecha as duas pastas. Rodado no `codex sandbox` com a 0.156.0 e a 0.177.1, e num `--run codex` real com a 0.177.1.
 
 ## O que fica aberto ou muda
 
-- **O `/tmp` é lido.** O `:minimal` do macOS inclui o `/tmp`; o `$TMPDIR` do usuário fica fora. Uma home dentro do `/tmp` fica, então, legível.
 - **A proteção é da home, não de credenciais dentro da árvore de trabalho.** Um repositório que guarda uma credencial, como um clone em `~/.codex` com o `auth.json`, a entrega ao agente junto com a árvore.
 - **O agente não roda o que está fora do mínimo do sistema.** Ficam de fora as ferramentas do Homebrew e do nvm, e o `git`, que lê o `~/.gitconfig` (no macOS, o `/usr/bin/git` ainda depende das ferramentas do Xcode). Os comandos do sistema (`cat`, `sed`, `grep`, `find`) funcionam, e a busca e a edição do próprio Codex também. Quem confere o diff é o dev, como no Claude ([ADR-0006](0006-run-so-edita.md)).
-- **O agente não escreve mais no `/tmp` nem no `$TMPDIR`.**
+- **O agente não tem pasta temporária fora da árvore.** O `/tmp`, o `/var/tmp` e o `$TMPDIR` ficam fechados, então o `mktemp` falha, e o here-document do zsh (`<<`) também, porque o zsh o grava no `/tmp`. O do `/bin/bash` e o do `/bin/sh` do macOS continuam funcionando. As edições do Codex não dependem disso. A exceção é a própria árvore, cuja entrada vence a negação: um repositório dentro do `/tmp` continua com leitura e escrita, e um `TMPDIR` que aponte para dentro da árvore também, e aí o `mktemp` funciona.
+- **No Linux, as entradas do `/tmp` e do `/var/tmp` só negam**, pelo código do Codex 0.177.1, sem rodar. Lá, o `:minimal` já não monta o `/tmp` da máquina: o bubblewrap começa de uma raiz vazia e só de leitura e monta só `/bin`, `/sbin`, `/usr`, `/etc`, `/lib`, `/lib64` e os do Nix. Uma pasta negada vira um tmpfs vazio, só de leitura, com permissão `000` (ou `111`, quando a árvore de trabalho fica dentro dela e é montada de novo por cima), e uma pasta que não existe é pulada.
 - **Num worktree ligado** (`git worktree add`), o `.git` da árvore aponta para o clone principal, que fica fora do perfil.
 - **A busca no Windows não rodou num Windows real.** Os testes usam uma plataforma falsa, e o comportamento do `spawn`, do `cmd.exe` e do `NoDefaultCurrentDirectoryInExePath` vem da documentação do Node e da Microsoft e do código do libuv.
-- **Linux e Windows não foram conferidos.** No Linux, o Codex aplica o perfil com bubblewrap e seccomp. No macOS, um perfil que ele não consegue aplicar faz o comando ser recusado, em vez de rodar sem sandbox.
+- **Linux e Windows não foram conferidos.** No Linux, o Codex aplica o perfil com bubblewrap e seccomp. No macOS, um perfil que ele não consegue aplicar faz o comando ser recusado, em vez de rodar sem sandbox. A recusa do `/tmp` sem drive no Windows vem do código do Codex 0.177.1.
 - **O perfil é beta no Codex** e pode mudar. Fontes: [Permissions](https://learn.chatgpt.com/codex/permissions) e [Config reference](https://learn.chatgpt.com/codex/config-file/config-reference).
 
 ## Considered Options
 
 - **Procurar segredos no diff depois do agente (o caminho 2 da #208):** seria defesa em profundidade para os dois agentes, mas só pega formatos conhecidos. Fica para quando o perfil não der conta.
 - **Só documentar o limite e recomendar o `--run claude` (o caminho 3):** era o mínimo, se o Codex não tivesse como restringir a leitura.
+- **`"none"` no lugar de `"deny"`:** o Codex 0.131.0 e o 0.132.0 aceitariam o perfil, mas sem fechar o `/tmp` (rodado), então o mínimo seria o mesmo. Desde a 0.133.0, o `none` é um apelido do `deny` que o Codex diz manter só por um tempo; quando ele sair, o `--run codex` pararia em toda versão nova.
+- **`":slash_tmp"="deny"`, o nome do Codex para o `/tmp`:** dispensaria a exceção do Windows para o `/tmp`, mas o Codex só o reconhece desde a 0.137.0 (antes, avisa do nome desconhecido e o ignora), e não há nome para o `/var/tmp`.
+- **Conferir a versão do Codex antes do brief:** fecharia a faixa da 0.133.0 à 0.155.x, mas pediria uma segunda chamada ao `codex`, pela mesma busca do binário (caminho real, `cmd.exe` no Windows), com a saída capturada, que hoje vai direto ao terminal. Nessa faixa, ficam abertas as pastas temporárias e, no macOS, uma home dentro delas, como antes do #219.
+- **Negar só o `/tmp`, como pedia o #219:** o `/var/tmp` ficaria com leitura e escrita no macOS, pelo mesmo `:minimal`, e o mesmo segredo poderia estar lá.
 - **Ler a raiz toda e negar só a home (`":root"="read"` e `"~"="deny"`):** o `git`, o Homebrew e o nvm voltariam a rodar, mas o agente leria o resto do disco (`/etc`, outros volumes, o `$TMPDIR`). E um Codex instalado dentro da home, como pelo nvm, cairia na mesma negação.
 - **Liberar no perfil a leitura da pasta do binário, em vez de chamar pelo caminho real:** daria o mesmo resultado, com uma entrada a mais no perfil, montada a partir de um caminho da máquina do dev.
 - **No Windows, `shell: true` para o `.cmd`:** o Node junta os argumentos sem citá-los, o que quebraria as aspas do perfil do Codex, e avisa da depreciação (DEP0190). E, sem `ComSpec` no ambiente, o Node chamaria o `cmd.exe` pelo nome, que também é procurado na raiz.

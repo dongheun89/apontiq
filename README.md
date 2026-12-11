@@ -172,7 +172,7 @@ apontiq resolve
 apontiq resolve 42 --run codex
 ```
 
-`--run codex` needs Codex 0.131.0 or newer.
+`--run codex` needs Codex 0.156.0 or newer.
 
 [`resolve` reference](https://apontiq.com/commands/resolve) · [`--run`](https://apontiq.com/commands/run)
 

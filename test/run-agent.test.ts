@@ -82,9 +82,9 @@ describe("runAgent", () => {
     assert.equal(ENV.ANTHROPIC_API_KEY, "sk-ant", "the caller's env is not mutated");
   });
 
-  it("runs codex exec without the user config, under a permission profile that reads only the working tree and the system minimum, with the network off, by its real path, without the OpenAI keys", async () => {
+  it("runs codex exec without the user config, under a permission profile that reads only the working tree and the system minimum, never the system temp folders, with the network off, by its real path, without the OpenAI keys", async () => {
     const { spawn, calls } = recorder();
-    await runAgent({ agent: "codex", brief: "# Brief", root: "/work/api" }, { spawn, env: ENV, language: "pt-BR" });
+    await runAgent({ agent: "codex", brief: "# Brief", root: "/work/api" }, { spawn, env: ENV, language: "pt-BR", platform: "darwin" });
 
     const [call] = calls;
     assert.equal(call!.bin, "codex");
@@ -93,7 +93,7 @@ describe("runAgent", () => {
       "--ignore-user-config",
       "--ignore-rules",
       "-c", 'default_permissions="apontiq"',
-      "-c", 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"}}',
+      "-c", 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"},"/tmp"="deny","/var/tmp"="deny"}',
       "-c", "permissions.apontiq.network.enabled=false",
       "-",
     ]);
@@ -103,6 +103,15 @@ describe("runAgent", () => {
     assert.equal(call!.env.OPENAI_API_KEY, undefined);
     assert.equal(call!.env.CODEX_API_KEY, undefined);
     assert.equal(call!.env.HOME, "/home/ana");
+  });
+
+  it("denies codex the system temp folders on Linux too, but not on Windows, where codex rejects a path without a drive", async () => {
+    const { spawn, calls } = recorder();
+    await runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn, env: {}, language: "pt-BR", platform: "linux" });
+    await runAgent({ agent: "codex", brief: "x", root: String.raw`C:\r` }, { spawn, env: {}, language: "pt-BR", platform: "win32" });
+    const [linux, windows] = calls.map((call) => call.args.find((arg) => arg.startsWith("permissions.apontiq.filesystem=")));
+    assert.equal(linux, 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"},"/tmp"="deny","/var/tmp"="deny"}');
+    assert.equal(windows, 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"}}');
   });
 
   it("never brings codex back to the legacy sandbox, which reads the whole disk", async () => {

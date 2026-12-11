@@ -230,9 +230,13 @@ export async function holdsHome(root: string, home: string = homedir()): Promise
 
 interface Invocation {
   bin: string;
-  args: string[];
+  args: (platform: NodeJS.Platform) => string[];
   realPath: boolean;
 }
+
+// The :minimal of macOS reads and writes /tmp and /var/tmp; deny closes them from codex
+// 0.156.0 on (ADR-0015). Windows has neither, and its codex rejects a path without a drive.
+const CODEX_TEMP_DENIED = ',"/tmp"="deny","/var/tmp"="deny"';
 
 // Editing only, never anything that leaves the machine (ADR-0006). claude: restricted
 // mode ignores the dev's and the PR's settings (allow lists, hooks), --strict-mcp-config
@@ -245,7 +249,7 @@ interface Invocation {
 const INVOCATIONS: Record<RunAgent, Invocation> = {
   claude: {
     bin: "claude",
-    args: [
+    args: () => [
       "-p",
       "--restricted",
       "--strict-mcp-config",
@@ -256,12 +260,12 @@ const INVOCATIONS: Record<RunAgent, Invocation> = {
   },
   codex: {
     bin: "codex",
-    args: [
+    args: (platform) => [
       "exec",
       "--ignore-user-config",
       "--ignore-rules",
       "-c", 'default_permissions="apontiq"',
-      "-c", 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"}}',
+      "-c", `permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"}${platform === "win32" ? "" : CODEX_TEMP_DENIED}}`,
       "-c", "permissions.apontiq.network.enabled=false",
       "-",
     ],
@@ -292,7 +296,7 @@ export async function runAgent(options: RunAgentOptions, deps: RunAgentDeps): Pr
   const relativeEntries = relativePathEntries(agentEnv(deps.env, options.agent).PATH, deps.platform);
   if (relativeEntries.length > 0) throw new Error(messagesFor(deps.language).run.relativePath(options.agent, relativeEntries));
   const spawn = (anthropicConfigDir?: string) =>
-    deps.spawn(invocation.bin, invocation.args, options.brief, {
+    deps.spawn(invocation.bin, invocation.args(deps.platform ?? process.platform), options.brief, {
       env: agentEnv(deps.env, options.agent, { anthropicConfigDir }),
       cwd: options.root,
       realPath: invocation.realPath,
