@@ -127,7 +127,7 @@ describe("team rules section in English", () => {
       "en",
     );
     const rules = section(markdown, "Team rules");
-    assert.match(rules, /Rules added to CLAUDE\.md, AGENTS\.md and the skills, read from the git history: 3 rules \(1 removed later\), 2 tied to a theme\. 2 rules in force in the window have no theme: run without `--no-classify`\./);
+    assert.match(rules, /Rules added to CLAUDE\.md, AGENTS\.md, the skills and `\.claude\/rules\/`, read from the git history: 3 rules \(1 removed later\), 2 tied to a theme\. 2 rules in force in the window have no theme: run without `--no-classify`\./);
     assert.match(rules, /For each rule, the theme's share of the classified threads in the 60 days before and after the date it came in\. .* Only rules with at least 20 classified threads in each window show up\./);
     assert.match(rules, /- The rule "Toda classe nova tem spec espelho\." came in on Jun 1, 2026 \(AGENTS\.md, 4444444\); the theme spec-espelho-faltando went from 10% \(2 of 20 threads\) to 25% \(5 of 20\), over 60 days before and after\./);
     assert.match(rules, /_1 rule tied to a theme was left out for lack of threads in the windows \(full list in `--json`\)\._/);
@@ -143,12 +143,12 @@ describe("team rules section in English", () => {
 
   it("says why the history is not available, in each language", () => {
     const outside = { ...base, teamRules: { available: false as const, reason: "no-local-clone" as const, repo: "acme/api" } };
-    assert.match(renderMarkdown(outside, "en"), /## Team rules\n\n_The team rules come from the git history of CLAUDE\.md, AGENTS\.md and the skills: run the scan inside a local clone of acme\/api\._/);
-    assert.match(renderMarkdown(outside, "pt-BR"), /## Regras do time\n\n_As Regras do time vêm do histórico git do CLAUDE\.md, do AGENTS\.md e das skills: rode o scan dentro de um clone local de acme\/api\._/);
+    assert.match(renderMarkdown(outside, "en"), /## Team rules\n\n_The team rules come from the git history of CLAUDE\.md, AGENTS\.md, the skills and `\.claude\/rules\/`: run the scan inside a local clone of acme\/api\._/);
+    assert.match(renderMarkdown(outside, "pt-BR"), /## Regras do time\n\n_As Regras do time vêm do histórico git do CLAUDE\.md, do AGENTS\.md, das skills e de `\.claude\/rules\/`: rode o scan dentro de um clone local de acme\/api\._/);
     const unreadable = { ...base, teamRules: { available: false as const, reason: "git-history-unreadable" as const, root: "/work/api", error: "fatal: bad revision 'HEAD'" } };
     assert.match(renderMarkdown(unreadable, "en"), /_Could not read the git history of the rules in \/work\/api: fatal: bad revision 'HEAD'_/);
     assert.match(renderMarkdown(unreadable, "pt-BR"), /_Não consegui ler o histórico git das regras em \/work\/api: fatal: bad revision 'HEAD'_/);
-    assert.match(renderMarkdown({ ...base, teamRules: { ...available, rules: [] } }, "en"), /_No rule found in the history of CLAUDE\.md, AGENTS\.md or the skills \(`\.claude\/skills\/\*\*\/SKILL\.md`\)\._/);
+    assert.match(renderMarkdown({ ...base, teamRules: { ...available, rules: [] } }, "en"), /_No rule found in the history of CLAUDE\.md, AGENTS\.md, the skills \(`\.claude\/skills\/\*\*\/SKILL\.md`\) or the rules by area \(`\.claude\/rules\/\*\*\/\*\.md`\)\._/);
   });
 });
 

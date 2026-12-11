@@ -348,8 +348,9 @@ cada thread por tema com o seu Claude Code (claude -p) ou Codex (codex exec), na
 e imprime o relatório: fechamento dos achados, Placar dos revisores (o
 quanto cada bot, os colegas e o autor do PR são ouvidos), temas e review
 previsto por caminho. Dentro de um clone local do repositório, a seção
-Regras do time lê o histórico git do CLAUDE.md, do AGENTS.md e das
-skills e mostra, por regra, a fatia do tema antes e depois de ela entrar.
+Regras do time lê o histórico git do CLAUDE.md, do AGENTS.md, das skills
+e de \`.claude/rules/\` e mostra, por regra, a fatia do tema antes e depois
+de ela entrar.
 
 Os PRs lidos ficam no cache, página a página. O scan seguinte busca só os
 PRs mergeados ou atualizados depois do anterior, e os mais antigos que
@@ -387,8 +388,8 @@ review do cache do \`apontiq scan\`. Imprime um brief para o agente do dev
 probabilidade histórica e exemplos de comentários passados.
 
 Quando o diretório é um clone do repositório, liga cada tema previsto às
-Regras do time (CLAUDE.md, AGENTS.md, skills) que o \`apontiq scan\` já
-classificou naquele tema.
+Regras do time (CLAUDE.md, AGENTS.md, skills, \`.claude/rules/\`) que o
+\`apontiq scan\` já classificou naquele tema.
 
 Também mostra as Regras do time em vigor cujo texto cita um caminho do diff
 (arquivo, diretório ou nome de arquivo), mesmo sem tema previsto, e conta as
@@ -709,11 +710,11 @@ Os ids (como \`a-f750f21\`, nunca um SHA) vêm do \`resolve\` ou do \`apontiq st
     },
     teamRules: {
       heading: "Regras do time",
-      noLocalClone: (repo) => `As Regras do time vêm do histórico git do CLAUDE.md, do AGENTS.md e das skills: rode o scan dentro de um clone local de ${repo}.`,
+      noLocalClone: (repo) => `As Regras do time vêm do histórico git do CLAUDE.md, do AGENTS.md, das skills e de \`.claude/rules/\`: rode o scan dentro de um clone local de ${repo}.`,
       historyUnreadable: (root, error) => `Não consegui ler o histórico git das regras em ${root}: ${error}`,
-      none: "Nenhuma regra encontrada no histórico do CLAUDE.md, do AGENTS.md ou das skills (`.claude/skills/**/SKILL.md`).",
+      none: "Nenhuma regra encontrada no histórico do CLAUDE.md, do AGENTS.md, das skills (`.claude/skills/**/SKILL.md`) ou das regras por área (`.claude/rules/**/*.md`).",
       summary: (rules, removed, withTheme, withoutTheme) =>
-        `Regras adicionadas ao CLAUDE.md, ao AGENTS.md e às skills, lidas do histórico git: ${plural(rules, "regra", "regras")}` +
+        `Regras adicionadas ao CLAUDE.md, ao AGENTS.md, às skills e a \`.claude/rules/\`, lidas do histórico git: ${plural(rules, "regra", "regras")}` +
         `${removed > 0 ? ` (${removed} ${removed === 1 ? "removida" : "removidas"} depois)` : ""}, ` +
         `${withTheme} ${withTheme === 1 ? "ligada" : "ligadas"} a um tema.` +
         (withoutTheme > 0

@@ -374,8 +374,8 @@ classifies each thread by theme with your Claude Code (claude -p) or Codex
 findings, reviewer scorecard (how much each bot, the peers and the PR
 author are listened to), themes and predicted review by path. Inside a
 local clone of the repository, the team rules section reads the git history
-of CLAUDE.md, AGENTS.md and the skills and shows, for each rule, the
-theme's share before and after the rule came in.
+of CLAUDE.md, AGENTS.md, the skills and \`.claude/rules/\` and shows, for
+each rule, the theme's share before and after the rule came in.
 
 The PRs read stay in the cache, page by page. The next scan fetches only the
 PRs merged or updated after the previous one, and the older ones still
@@ -413,8 +413,8 @@ developer's agent (Claude Code, Codex): the themes these paths tend to get,
 the historical probability and examples of past comments.
 
 When the directory is a clone of the repository, it links each predicted
-theme to the team rules (CLAUDE.md, AGENTS.md, skills) that \`apontiq scan\`
-has already classified under that theme.
+theme to the team rules (CLAUDE.md, AGENTS.md, skills, \`.claude/rules/\`)
+that \`apontiq scan\` has already classified under that theme.
 
 It also shows the team rules in force whose text cites a path in the diff
 (file, directory or file name), even without a predicted theme, and counts
@@ -750,11 +750,11 @@ The ids (such as \`a-f750f21\`, never a SHA) come from \`resolve\` or from \`apo
     teamRules: {
       heading: "Team rules",
       noLocalClone: (repo: string) =>
-        `The team rules come from the git history of CLAUDE.md, AGENTS.md and the skills: run the scan inside a local clone of ${repo}.`,
+        `The team rules come from the git history of CLAUDE.md, AGENTS.md, the skills and \`.claude/rules/\`: run the scan inside a local clone of ${repo}.`,
       historyUnreadable: (root: string, error: string) => `Could not read the git history of the rules in ${root}: ${error}`,
-      none: "No rule found in the history of CLAUDE.md, AGENTS.md or the skills (`.claude/skills/**/SKILL.md`).",
+      none: "No rule found in the history of CLAUDE.md, AGENTS.md, the skills (`.claude/skills/**/SKILL.md`) or the rules by area (`.claude/rules/**/*.md`).",
       summary: (rules: number, removed: number, withTheme: number, withoutTheme: number) =>
-        `Rules added to CLAUDE.md, AGENTS.md and the skills, read from the git history: ${plural(rules, "rule", "rules")}` +
+        `Rules added to CLAUDE.md, AGENTS.md, the skills and \`.claude/rules/\`, read from the git history: ${plural(rules, "rule", "rules")}` +
         `${removed > 0 ? ` (${removed} removed later)` : ""}, ${withTheme} tied to a theme.` +
         (withoutTheme > 0
           ? ` ${plural(withoutTheme, "rule in force in the window has no theme", "rules in force in the window have no theme")}: run without \`--no-classify\`.`

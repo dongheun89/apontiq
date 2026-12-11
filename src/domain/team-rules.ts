@@ -92,12 +92,14 @@ export function ruleEffect(input: {
 
 /**
  * Rules files read from the history, as git pathspecs. `**` also matches the
- * root, so nested CLAUDE.md/AGENTS.md files count too.
+ * root, so nested CLAUDE.md/AGENTS.md files count too, and so does a rule file
+ * directly in `.claude/rules/`.
  */
 export const RULE_PATHSPECS: readonly string[] = [
   ":(glob)**/CLAUDE.md",
   ":(glob)**/AGENTS.md",
   ":(glob).claude/skills/**/SKILL.md",
+  ":(glob).claude/rules/**/*.md",
 ];
 
 /**
@@ -210,7 +212,18 @@ function looksLikeRule(kind: "bullet" | "prose", parts: readonly string[]): stri
   return words(text) >= MIN_PROSE_WORDS && text.length >= MIN_PROSE_CHARS ? text : null;
 }
 
-/** Splits a file into bullets and paragraphs, skipping code fences and noise. */
+/**
+ * Index of the first line after the front matter: the block between a `---` on
+ * the first line and the next `---`. Its `paths` list in `.claude/rules/` is
+ * configuration, and without this each quoted path would read as a bullet.
+ */
+function afterFrontMatter(lines: readonly NewLine[]): number {
+  if (lines[0]?.text.trim() !== "---") return 0;
+  const end = lines.findIndex((line, index) => index > 0 && line.text.trim() === "---");
+  return end === -1 ? 0 : end + 1;
+}
+
+/** Splits a file into bullets and paragraphs, skipping the front matter, code fences and noise. */
 function unitsOf(lines: readonly NewLine[]): Unit[] {
   const found: Unit[] = [];
   let kind: "bullet" | "prose" = "prose";
@@ -225,7 +238,7 @@ function unitsOf(lines: readonly NewLine[]): Unit[] {
     unitLines = [];
     added = false;
   };
-  for (const line of lines) {
+  for (const line of lines.slice(afterFrontMatter(lines))) {
     const trimmed = line.text.trim();
     if (FENCE.test(trimmed)) {
       close();
