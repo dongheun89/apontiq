@@ -1,3 +1,7 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 // A comment can steer the model or agent (prompt injection); with a GitHub token in
 // its environment it could reach the repository. The subscription login stays.
 export const GITHUB_TOKENS = ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
@@ -7,22 +11,29 @@ export type ModelCli = "claude" | "codex";
 
 // Claude Code authenticates with these ahead of the subscription login (its documented
 // authentication precedence): a cloud provider switch, then ANTHROPIC_AUTH_TOKEN, then
-// ANTHROPIC_API_KEY. `codex exec` authenticates only with CODEX_API_KEY, not OPENAI_API_KEY,
-// so in api-key mode the codex classifier hands OPENAI_API_KEY over under the other name.
+// ANTHROPIC_API_KEY, then an Anthropic profile named in ANTHROPIC_PROFILE or the two
+// federation variables together. Codex picks workload identity ahead of its keys and of
+// the saved login as soon as either of its variables is set, but signs in only with both.
+// `codex exec` authenticates only with CODEX_API_KEY, not OPENAI_API_KEY, so in api-key
+// mode the codex classifier hands OPENAI_API_KEY over under the other name.
 const CLAUDE_CLOUD_SWITCHES = ["CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_MANTLE", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"];
-const KEYS: Record<ModelCli, readonly string[]> = {
-  claude: ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"],
-  codex: ["CODEX_API_KEY", "OPENAI_API_KEY"],
+/** Each group signs the CLI in on its own when every name in it is set. */
+const SIGN_INS: Record<ModelCli, readonly (readonly string[])[]> = {
+  claude: [["ANTHROPIC_AUTH_TOKEN"], ["ANTHROPIC_API_KEY"], ["ANTHROPIC_PROFILE"], ["ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGANIZATION_ID"]],
+  codex: [["CODEX_API_KEY"], ["OPENAI_API_KEY"], ["OPENAI_FEDERATION_RULE_ID", "OPENAI_IDENTITY_TOKEN_FILE"]],
 };
 
 /**
  * What each CLI would bill to an API or cloud account instead of the subscription:
- * the keys and switches above, plus the credentials, region and project that Claude
- * Code's Bedrock, Vertex and Foundry pages document (ADR-0010).
+ * the sign-ins and switches above, plus the credentials, region and project that Claude
+ * Code's Bedrock, Vertex and Foundry pages document (ADR-0010), and the rest of the
+ * Anthropic profile and federation setup from the WIF reference that Claude Code's
+ * authentication page points to: the profiles' directory, the identity token, the
+ * service account and the workspace.
  */
 export const API_CREDENTIALS: Record<ModelCli, readonly string[]> = {
   claude: [
-    ...KEYS.claude,
+    ...SIGN_INS.claude.flat(),
     ...CLAUDE_CLOUD_SWITCHES,
     "AWS_BEARER_TOKEN_BEDROCK",
     "AWS_ACCESS_KEY_ID",
@@ -37,25 +48,57 @@ export const API_CREDENTIALS: Record<ModelCli, readonly string[]> = {
     "ANTHROPIC_FOUNDRY_API_KEY",
     "ANTHROPIC_FOUNDRY_AUTH_TOKEN",
     "ANTHROPIC_FOUNDRY_RESOURCE",
+    "ANTHROPIC_CONFIG_DIR",
+    "ANTHROPIC_IDENTITY_TOKEN_FILE",
+    "ANTHROPIC_IDENTITY_TOKEN",
+    "ANTHROPIC_SERVICE_ACCOUNT_ID",
+    "ANTHROPIC_WORKSPACE_ID",
   ],
-  codex: KEYS.codex,
+  codex: SIGN_INS.codex.flat(),
 };
+
+// The subscription login each CLI takes from the environment. Claude Code ranks
+// CLAUDE_CODE_OAUTH_TOKEN above a profile or federation, and Codex documents no order
+// between CODEX_ACCESS_TOKEN and its key, so api-key mode drops its provider's token.
+const SUBSCRIPTION_TOKENS: Record<ModelCli, string> = { claude: "CLAUDE_CODE_OAUTH_TOKEN", codex: "CODEX_ACCESS_TOKEN" };
 
 /**
  * The environment for a classifier: a copy of `env` without the GitHub tokens and
  * without the API credentials of both CLIs, except those of `keep`, the provider
- * the user put in `api-key` mode. The `--run` agent gets `agentEnv` instead.
+ * the user put in `api-key` mode, which loses its subscription token. Names match in
+ * any case, as Windows reads `gh_token` as GH_TOKEN. Unless that
+ * provider is claude, `anthropicConfigDir` becomes Claude Code's profiles folder.
+ * The `--run` agent gets `agentEnv`.
  */
-export function childEnv(env: NodeJS.ProcessEnv, keep?: ModelCli): NodeJS.ProcessEnv {
+export function childEnv(env: NodeJS.ProcessEnv, keep?: ModelCli, anthropicConfigDir?: string): NodeJS.ProcessEnv {
   const copy = { ...env };
   const credentials = (Object.keys(API_CREDENTIALS) as ModelCli[]).filter((cli) => cli !== keep).flatMap((cli) => API_CREDENTIALS[cli]);
-  for (const key of [...GITHUB_TOKENS, ...credentials]) delete copy[key];
+  const drop = new Set([...GITHUB_TOKENS, ...credentials, ...(keep ? [SUBSCRIPTION_TOKENS[keep]] : [])]);
+  for (const key of Object.keys(copy)) if (drop.has(key.toUpperCase())) delete copy[key];
+  if (keep !== "claude" && anthropicConfigDir !== undefined) copy.ANTHROPIC_CONFIG_DIR = anthropicConfigDir;
   return copy;
+}
+
+/**
+ * Runs `fn` with an empty folder made for it, removed afterwards: Claude Code's profiles
+ * folder on the subscription. An active federation profile in the default folder
+ * (`~/.config/anthropic`) ranks above the subscription login, so dropping
+ * ANTHROPIC_CONFIG_DIR is not enough. `mkdtemp` picks a random name and creates the
+ * folder for the current user only, so nobody can plant a profile there first.
+ */
+export async function withEmptyProfilesDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
+  const dir = await mkdtemp(join(tmpdir(), "apontiq-anthropic-"));
+  try {
+    return await fn(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 /** Whether `env` gives `cli` something to authenticate with in place of the subscription login. */
 export function hasApiCredential(env: NodeJS.ProcessEnv, cli: ModelCli): boolean {
-  return KEYS[cli].some((key) => (env[key]?.trim() ?? "") !== "") || (cli === "claude" && activeCloudSwitch(env) !== undefined);
+  const isSet = (key: string) => (env[key]?.trim() ?? "") !== "";
+  return SIGN_INS[cli].some((group) => group.every(isSet)) || (cli === "claude" && activeCloudSwitch(env) !== undefined);
 }
 
 /** The Claude Code cloud switch turned on in `env`, if any: it takes precedence over every key. */
@@ -101,14 +144,20 @@ const NEVER_TO_AGENT = new Set([...GITHUB_TOKENS, ...API_CREDENTIALS.claude, ...
 /**
  * The environment for the `--run` agent: only the names of `allow`, in any case
  * (Windows keeps `Path` and `SystemRoot`; proxies also come in lowercase), and never
- * a GitHub token or an API credential, even when `allow` names one.
+ * a GitHub token or an API credential, even when `allow` names one. The claude agent
+ * gets `anthropicConfigDir` as its profiles folder.
  */
-export function agentEnv(env: NodeJS.ProcessEnv, agent: ModelCli, allow: readonly string[] = RUN_AGENT_ENV[agent]): NodeJS.ProcessEnv {
+export function agentEnv(
+  env: NodeJS.ProcessEnv,
+  agent: ModelCli,
+  { allow = RUN_AGENT_ENV[agent], anthropicConfigDir }: { allow?: readonly string[]; anthropicConfigDir?: string } = {},
+): NodeJS.ProcessEnv {
   const kept: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(env)) {
     const name = key.toUpperCase();
     if (NEVER_TO_AGENT.has(name)) continue;
     if (allow.some((entry) => (entry.endsWith("*") ? name.startsWith(entry.slice(0, -1)) : name === entry))) kept[key] = value;
   }
+  if (agent === "claude" && anthropicConfigDir !== undefined) kept.ANTHROPIC_CONFIG_DIR = anthropicConfigDir;
   return kept;
 }

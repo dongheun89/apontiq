@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { describe, it } from "node:test";
 import { ClassifierAuthError } from "../src/classify/auth-error.ts";
 import { ClassifierError, parseItems } from "../src/classify/classifier.ts";
@@ -258,6 +259,76 @@ describe("claude-code classifier", () => {
     assert.ok(!apiKey!.args.includes("--bare"));
   });
 
+  it("drops the subscription token in api-key mode, since Claude Code would pick it over a profile or federation", async () => {
+    const calls: NodeJS.ProcessEnv[] = [];
+    const run: RunCommand = async (_bin, _args, _input, options) => {
+      calls.push(options.env);
+      return { code: 0, stdout: okOutput, stderr: "" };
+    };
+    const env = { ANTHROPIC_PROFILE: "ci", CLAUDE_CODE_OAUTH_TOKEN: "oauth-assinatura" };
+    await createClaudeCodeClassifier({ model: "haiku", run, env, auth: "api-key" }).classify(batch());
+    await createClaudeCodeClassifier({ model: "haiku", run, env }).classify(batch());
+    const [apiKey, subscription] = calls;
+
+    assert.equal(apiKey!.ANTHROPIC_PROFILE, "ci");
+    assert.equal(apiKey!.CLAUDE_CODE_OAUTH_TOKEN, undefined);
+    assert.equal(subscription!.CLAUDE_CODE_OAUTH_TOKEN, "oauth-assinatura");
+    assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, "oauth-assinatura");
+  });
+
+  it("drops the tokens and credentials in any case, since Windows reads `gh_token` as GH_TOKEN", async () => {
+    const calls: NodeJS.ProcessEnv[] = [];
+    const run: RunCommand = async (_bin, _args, _input, options) => {
+      calls.push(options.env);
+      return { code: 0, stdout: okOutput, stderr: "" };
+    };
+    const env = { Claude_Code_Oauth_Token: "oauth-assinatura", gh_token: "ghp-a", anthropic_api_key: "sk-ant", ANTHROPIC_PROFILE: "ci" };
+    await createClaudeCodeClassifier({ model: "haiku", run, env, auth: "api-key" }).classify(batch());
+    await createClaudeCodeClassifier({ model: "haiku", run, env }).classify(batch());
+    const [apiKey, subscription] = calls;
+
+    assert.equal(apiKey!.Claude_Code_Oauth_Token, undefined, "a profile would lose to the subscription token");
+    assert.equal(apiKey!.gh_token, undefined);
+    assert.equal(apiKey!.anthropic_api_key, "sk-ant");
+    assert.equal(subscription!.Claude_Code_Oauth_Token, "oauth-assinatura");
+    assert.equal(subscription!.gh_token, undefined);
+    assert.equal(subscription!.anthropic_api_key, undefined);
+  });
+
+  it("hands Claude Code an empty profiles folder made for each call on the subscription, removed after it even when the call fails", async () => {
+    const seen: { dir: string | undefined; entries: string[] | undefined }[] = [];
+    const record = (env: NodeJS.ProcessEnv) => {
+      const dir = env.ANTHROPIC_CONFIG_DIR;
+      seen.push({ dir, entries: dir && existsSync(dir) ? readdirSync(dir) : undefined });
+    };
+    const ok: RunCommand = async (_bin, _args, _input, options) => {
+      record(options.env);
+      return { code: 0, stdout: okOutput, stderr: "" };
+    };
+    const failing: RunCommand = async (_bin, _args, _input, options) => {
+      record(options.env);
+      return { code: 1, stdout: "", stderr: "boom" };
+    };
+    const crashing: RunCommand = async (_bin, _args, _input, options) => {
+      record(options.env);
+      throw new Error("spawn failed");
+    };
+    const env = { ANTHROPIC_CONFIG_DIR: "/etc/anthropic" };
+    await createClaudeCodeClassifier({ model: "haiku", run: ok, env }).classify(batch());
+    await createClaudeCodeClassifier({ model: "haiku", run: ok, env }).classify(batch());
+    await assert.rejects(createClaudeCodeClassifier({ model: "haiku", run: failing, env }).classify(batch()), /boom/);
+    await assert.rejects(createClaudeCodeClassifier({ model: "haiku", run: crashing, env }).classify(batch()), /spawn failed/);
+    await createClaudeCodeClassifier({ model: "haiku", run: ok, env: { ...env, ANTHROPIC_PROFILE: "ci" }, auth: "api-key" }).classify(batch());
+
+    for (const { dir, entries } of seen.slice(0, 4)) {
+      assert.ok(dir !== undefined && isAbsolute(dir) && dir !== "/etc/anthropic", `the user's folder may hold an active federation profile: ${dir}`);
+      assert.deepEqual(entries, [], dir);
+      assert.equal(existsSync(dir), false, `removed after the call: ${dir}`);
+    }
+    assert.notEqual(seen[0]!.dir, seen[1]!.dir, "one folder per call");
+    assert.deepEqual(seen[4], { dir: "/etc/anthropic", entries: undefined }, "api-key keeps the user's folder");
+  });
+
   it("stops before any call in api-key mode when the env has no Claude credential", () => {
     let called = false;
     const run: RunCommand = async () => {
@@ -275,6 +346,28 @@ describe("claude-code classifier", () => {
     }
     for (const env of [{ ANTHROPIC_API_KEY: "sk-ant" }, { CLAUDE_CODE_USE_BEDROCK: "1" }, { CLAUDE_CODE_USE_VERTEX: "true" }, { ANTHROPIC_AUTH_TOKEN: "gw" }]) {
       assert.doesNotThrow(() => createClaudeCodeClassifier({ model: "haiku", run, env, auth: "api-key" }), JSON.stringify(env));
+    }
+    assert.equal(called, false);
+  });
+
+  it("takes an Anthropic profile or federation as the credential in api-key mode, as Claude Code selects them", () => {
+    let called = false;
+    const run: RunCommand = async () => {
+      called = true;
+      return { code: 0, stdout: okOutput, stderr: "" };
+    };
+    const federation = { ANTHROPIC_FEDERATION_RULE_ID: "fdrl_acme", ANTHROPIC_ORGANIZATION_ID: "org-acme" };
+    for (const env of [{ ANTHROPIC_PROFILE: "ci" }, federation]) {
+      assert.doesNotThrow(() => createClaudeCodeClassifier({ model: "haiku", run, env, auth: "api-key" }), JSON.stringify(env));
+    }
+    const incomplete = [
+      { ANTHROPIC_PROFILE: " " },
+      { ANTHROPIC_FEDERATION_RULE_ID: "fdrl_acme" },
+      { ...federation, ANTHROPIC_ORGANIZATION_ID: "" },
+      { ANTHROPIC_IDENTITY_TOKEN_FILE: "/var/run/secrets/anthropic.com/token", ANTHROPIC_WORKSPACE_ID: "wrkspc_acme", ANTHROPIC_CONFIG_DIR: "/etc/anthropic" },
+    ];
+    for (const env of incomplete) {
+      assert.throws(() => createClaudeCodeClassifier({ model: "haiku", run, env, auth: "api-key" }), ClassifierAuthError, JSON.stringify(env));
     }
     assert.equal(called, false);
   });
@@ -309,10 +402,18 @@ const CLAUDE_CREDENTIALS = [
   "CLOUD_ML_REGION",
   "GOOGLE_APPLICATION_CREDENTIALS",
   "ANTHROPIC_FOUNDRY_API_KEY",
+  "ANTHROPIC_PROFILE",
+  "ANTHROPIC_FEDERATION_RULE_ID",
+  "ANTHROPIC_ORGANIZATION_ID",
+  "ANTHROPIC_IDENTITY_TOKEN_FILE",
+  "ANTHROPIC_IDENTITY_TOKEN",
+  "ANTHROPIC_SERVICE_ACCOUNT_ID",
+  "ANTHROPIC_WORKSPACE_ID",
 ] as const;
-const CODEX_CREDENTIALS = ["OPENAI_API_KEY", "CODEX_API_KEY"] as const;
+const CODEX_CREDENTIALS = ["OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_FEDERATION_RULE_ID", "OPENAI_IDENTITY_TOKEN_FILE"] as const;
 const CREDENTIALS_ENV: Record<string, string> = {
   PATH: "/bin",
+  ANTHROPIC_CONFIG_DIR: "/home/ana/.config/anthropic-ci",
   CLAUDE_CODE_OAUTH_TOKEN: "oauth-assinatura",
   GH_TOKEN: "ghp-a",
   GITHUB_TOKEN: "ghp-b",
@@ -444,6 +545,7 @@ describe("codex classifier", () => {
     for (const key of [...CLAUDE_CREDENTIALS, ...CODEX_CREDENTIALS, ...GITHUB_TOKENS]) assert.equal(subscription!.env[key], undefined, key);
     for (const key of CODEX_CREDENTIALS) assert.equal(apiKey!.env[key], CREDENTIALS_ENV[key], key);
     for (const key of [...CLAUDE_CREDENTIALS, ...GITHUB_TOKENS]) assert.equal(apiKey!.env[key], undefined, key);
+    assert.equal(apiKey!.env.ANTHROPIC_CONFIG_DIR, undefined);
     const withoutTempPaths = (args: string[]) => args.filter((arg) => !arg.includes("apontiq-codex-"));
     assert.deepEqual(withoutTempPaths(apiKey!.args), withoutTempPaths(subscription!.args));
   });
@@ -461,6 +563,17 @@ describe("codex classifier", () => {
     assert.equal(source.CODEX_API_KEY, " ");
   });
 
+  it("drops the ChatGPT access token in api-key mode and keeps it on the subscription", async () => {
+    const { run, calls } = fakeCodex(okMessage);
+    const env = { CODEX_API_KEY: "sk-cx", CODEX_ACCESS_TOKEN: "token-assinatura" };
+    await createCodexClassifier({ run, env, auth: "api-key" }).classify(batch());
+    await createCodexClassifier({ run, env }).classify(batch());
+
+    assert.equal(calls[0]!.env.CODEX_API_KEY, "sk-cx");
+    assert.equal(calls[0]!.env.CODEX_ACCESS_TOKEN, undefined);
+    assert.equal(calls[1]!.env.CODEX_ACCESS_TOKEN, "token-assinatura");
+  });
+
   it("stops before any call in api-key mode when the env has no Codex key", () => {
     const { run, calls } = fakeCodex(okMessage);
     for (const env of [{ ANTHROPIC_API_KEY: "sk-ant" }, { OPENAI_API_KEY: "" }]) {
@@ -472,6 +585,16 @@ describe("codex classifier", () => {
     }
     assert.doesNotThrow(() => createCodexClassifier({ run, env: { CODEX_API_KEY: "sk-cx" }, auth: "api-key" }));
     assert.doesNotThrow(() => createCodexClassifier({ run, env: { OPENAI_API_KEY: "sk-oa" }, auth: "api-key" }));
+    assert.equal(calls.length, 0);
+  });
+
+  it("takes workload identity as the credential in api-key mode only with both of its variables", () => {
+    const { run, calls } = fakeCodex(okMessage);
+    const workload = { OPENAI_FEDERATION_RULE_ID: "idpm_acme", OPENAI_IDENTITY_TOKEN_FILE: "/var/run/secrets/openai.com/identity-token" };
+    assert.doesNotThrow(() => createCodexClassifier({ run, env: workload, auth: "api-key" }));
+    for (const env of [{ OPENAI_FEDERATION_RULE_ID: "idpm_acme" }, { ...workload, OPENAI_IDENTITY_TOKEN_FILE: " " }]) {
+      assert.throws(() => createCodexClassifier({ run, env, auth: "api-key" }), ClassifierAuthError, JSON.stringify(env));
+    }
     assert.equal(calls.length, 0);
   });
 

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { open, readdir, readlink, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { agentEnv } from "../child-env.ts";
+import { agentEnv, withEmptyProfilesDir } from "../child-env.ts";
 import { WORKTREE_SENSITIVE_DIRS, isSensitivePath, porcelainPaths } from "../domain/sensitive-paths.ts";
 import type { Git } from "../git.ts";
 import { messagesFor, type Language } from "../i18n/language.ts";
@@ -79,9 +79,10 @@ export interface RunAgentDeps {
 export async function runAgent(options: RunAgentOptions, deps: RunAgentDeps): Promise<number> {
   const invocation = INVOCATIONS[options.agent];
   // Only the allowlist, whatever the classifier's auth: the agent runs on the subscription (ADR-0010), and codex's commands read its environment (ADR-0013).
-  const env = agentEnv(deps.env, options.agent);
+  const spawn = (anthropicConfigDir?: string) =>
+    deps.spawn(invocation.bin, invocation.args, options.brief, { env: agentEnv(deps.env, options.agent, { anthropicConfigDir }), cwd: options.root });
   try {
-    return (await deps.spawn(invocation.bin, invocation.args, options.brief, { env, cwd: options.root })) ?? 1;
+    return (await (options.agent === "claude" ? withEmptyProfilesDir(spawn) : spawn())) ?? 1;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Error(messagesFor(deps.language).run.agentMissing[options.agent]);
     throw error;

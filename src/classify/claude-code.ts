@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
-import { childEnv, hasApiCredential } from "../child-env.ts";
+import { childEnv, hasApiCredential, withEmptyProfilesDir } from "../child-env.ts";
 import { authFailure, missingApiCredential } from "./auth-error.ts";
 import { ClassifierError, parseItems, type Classifier } from "./classifier.ts";
 import type { ClassifierAuth } from "./factory.ts";
@@ -69,7 +69,6 @@ function structuredCall(options: ClaudeCodeOptions): (systemPrompt: string, sche
   const source = options.env ?? process.env;
 
   if (auth === "api-key" && !hasApiCredential(source, "claude")) throw missingApiCredential("claude");
-  const env = childEnv(source, auth === "api-key" ? "claude" : undefined);
 
   return async (systemPrompt, schema, input) => {
     const args = [
@@ -84,10 +83,12 @@ function structuredCall(options: ClaudeCodeOptions): (systemPrompt: string, sche
       "--json-schema", JSON.stringify(schema),
     ];
 
+    // cwd outside any repo keeps project CLAUDE.md and settings out of the call.
+    const call = (profiles?: string) =>
+      run(bin, args, input, { env: childEnv(source, auth === "api-key" ? "claude" : undefined, profiles), cwd: tmpdir(), timeoutMs: options.timeoutMs ?? 300_000 });
     let result: RunResult;
     try {
-      // cwd outside any repo keeps project CLAUDE.md and settings out of the call.
-      result = await run(bin, args, input, { env, cwd: tmpdir(), timeoutMs: options.timeoutMs ?? 300_000 });
+      result = await (auth === "api-key" ? call() : withEmptyProfilesDir(call));
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === "ENOENT") throw new ClassifierError(({ classifier }) => classifier.notInstalled.claude);
