@@ -135,7 +135,7 @@ A partir da 1.0, a tag `v1` vai acompanhar a última versão 1.x.y: com `@v1`, o
 
 | Entrada | Padrão | O que faz |
 |---|---|---|
-| `anthropic-api-key` | — | Chave da Claude API, para repositório de time, a partir da 0.2.0. Com ela, as threads novas são classificadas pelo `claude -p` com `--classifier-auth api-key`, cobradas na conta da chave, a não ser que o ambiente do job ligue o `CLAUDE_CODE_USE_BEDROCK`, o `CLAUDE_CODE_USE_VERTEX` ou o `CLAUDE_CODE_USE_FOUNDRY`, que o Claude Code põe na frente da chave (o log diz qual). Vence o `claude-code-oauth-token` |
+| `anthropic-api-key` | — | Chave da Claude API, para repositório de time, a partir da 0.2.0. Com ela, as threads novas são classificadas pelo `claude -p` com `--classifier-auth api-key`, cobradas na conta da chave, a não ser que o ambiente do job ligue o `CLAUDE_CODE_USE_BEDROCK`, o `CLAUDE_CODE_USE_VERTEX`, o `CLAUDE_CODE_USE_FOUNDRY`, o `CLAUDE_CODE_USE_ANTHROPIC_AWS` ou o `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD`, que o Claude Code põe na frente da chave (o log diz qual). Vence o `claude-code-oauth-token` |
 | `claude-code-oauth-token` | — | Token da assinatura do Claude Code, para repositório pessoal. Com ele, as threads novas são classificadas pelo `claude -p` nessa assinatura. Sem ele nem a chave, a Action roda com `--no-classify` |
 | `model` | `haiku` | Modelo usado na classificação |
 | `language` | `en` | Idioma da descrição do commit status e do log do job: `en` ou `pt-BR`, a partir da 0.2.0 (veja [Idioma](#idioma)) |

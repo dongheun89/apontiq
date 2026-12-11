@@ -34,7 +34,7 @@ O [`apontiq init`](/pt-BR/comandos/init) cria o arquivo com os padrões. Chave d
 | `APONTIQ_LANG` | Idioma da CLI: um valor `pt*` dá pt-BR, e qualquer outro, inglês. Sem ela, decidem `LC_ALL`, `LC_MESSAGES` e `LANG` (veja [Idioma](/pt-BR/comandos/#idioma)) |
 | `APONTIQ_CACHE_DIR` | Pasta do cache, no lugar de `~/.cache/apontiq` |
 | `XDG_CACHE_HOME` | Base do cache quando `APONTIQ_CACHE_DIR` não está definido |
-| `ANTHROPIC_API_KEY`, `CODEX_API_KEY`, `OPENAI_API_KEY`, variáveis do Bedrock, do Vertex e do Foundry, do perfil e da federação da Anthropic (`ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID`…) e da identidade de workload do Codex (`OPENAI_FEDERATION_RULE_ID`, `OPENAI_IDENTITY_TOKEN_FILE`) | Só com `classifier.auth: "api-key"` (ou `--classifier-auth api-key`): a credencial do classificador. Fora disso, o Apontiq as tira de toda chamada de modelo e de agente ([Dados e privacidade](/pt-BR/guia/privacidade#modo-api-key)) |
+| `ANTHROPIC_API_KEY`, `CODEX_API_KEY`, `OPENAI_API_KEY`, variáveis do Bedrock, do Vertex, do Foundry, do Claude Platform on AWS e do Claude Models on Google Cloud, do perfil e da federação da Anthropic (`ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID`…) e da identidade de workload do Codex (`OPENAI_FEDERATION_RULE_ID`, `OPENAI_IDENTITY_TOKEN_FILE`) | Só com `classifier.auth: "api-key"` (ou `--classifier-auth api-key`): a credencial do classificador. Fora disso, o Apontiq as tira de toda chamada de modelo e de agente ([Dados e privacidade](/pt-BR/guia/privacidade#modo-api-key)) |
 
 ## Cache
 

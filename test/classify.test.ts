@@ -372,6 +372,26 @@ describe("claude-code classifier", () => {
     assert.equal(called, false);
   });
 
+  it("takes Claude Platform on AWS or Claude Models on Google Cloud as the credential in api-key mode only when its switch is on", () => {
+    let called = false;
+    const run: RunCommand = async () => {
+      called = true;
+      return { code: 0, stdout: okOutput, stderr: "" };
+    };
+    for (const env of [{ CLAUDE_CODE_USE_ANTHROPIC_AWS: "1" }, { CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD: "true" }]) {
+      assert.doesNotThrow(() => createClaudeCodeClassifier({ model: "haiku", run, env, auth: "api-key" }), JSON.stringify(env));
+    }
+    const off = [
+      { ANTHROPIC_AWS_API_KEY: "aws-key", ANTHROPIC_AWS_WORKSPACE_ID: "wrkspc_acme" },
+      { CLAUDE_CODE_USE_ANTHROPIC_AWS: "0", ANTHROPIC_AWS_API_KEY: "aws-key" },
+      { CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD: "false", ANTHROPIC_GOOGLE_CLOUD_PROJECT: "acme", ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID: "wrkspc_acme" },
+    ];
+    for (const env of off) {
+      assert.throws(() => createClaudeCodeClassifier({ model: "haiku", run, env, auth: "api-key" }), ClassifierAuthError, JSON.stringify(env));
+    }
+    assert.equal(called, false);
+  });
+
   it("points at the key, not at the login, when api-key mode fails on authentication", async () => {
     const invalidKey: RunCommand = async () => ({ code: 1, stdout: JSON.stringify({ is_error: true, result: "Invalid API key · Fix external API key" }), stderr: "" });
     const classifier = createClaudeCodeClassifier({ model: "sonnet", run: invalidKey, env: { ANTHROPIC_API_KEY: "sk-velha" }, auth: "api-key" });
@@ -402,6 +422,14 @@ const CLAUDE_CREDENTIALS = [
   "CLOUD_ML_REGION",
   "GOOGLE_APPLICATION_CREDENTIALS",
   "ANTHROPIC_FOUNDRY_API_KEY",
+  "CLAUDE_CODE_USE_ANTHROPIC_AWS",
+  "ANTHROPIC_AWS_API_KEY",
+  "ANTHROPIC_AWS_WORKSPACE_ID",
+  "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+  "ANTHROPIC_GOOGLE_CLOUD_PROJECT",
+  "GOOGLE_CLOUD_PROJECT",
+  "ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID",
+  "ANTHROPIC_GOOGLE_CLOUD_LOCATION",
   "ANTHROPIC_PROFILE",
   "ANTHROPIC_FEDERATION_RULE_ID",
   "ANTHROPIC_ORGANIZATION_ID",

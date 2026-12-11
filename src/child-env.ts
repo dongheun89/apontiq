@@ -16,7 +16,18 @@ export type ModelCli = "claude" | "codex";
 // the saved login as soon as either of its variables is set, but signs in only with both.
 // `codex exec` authenticates only with CODEX_API_KEY, not OPENAI_API_KEY, so in api-key
 // mode the codex classifier hands OPENAI_API_KEY over under the other name.
-const CLAUDE_CLOUD_SWITCHES = ["CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_MANTLE", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"];
+/**
+ * In the routing order that Claude Code's provider pages give: Bedrock and Foundry
+ * ahead of Claude Platform on AWS, ahead of Claude Models on Google Cloud, ahead of Vertex.
+ */
+const CLAUDE_CLOUD_SWITCHES = [
+  "CLAUDE_CODE_USE_BEDROCK",
+  "CLAUDE_CODE_USE_MANTLE",
+  "CLAUDE_CODE_USE_FOUNDRY",
+  "CLAUDE_CODE_USE_ANTHROPIC_AWS",
+  "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+  "CLAUDE_CODE_USE_VERTEX",
+];
 /** Each group signs the CLI in on its own when every name in it is set. */
 const SIGN_INS: Record<ModelCli, readonly (readonly string[])[]> = {
   claude: [["ANTHROPIC_AUTH_TOKEN"], ["ANTHROPIC_API_KEY"], ["ANTHROPIC_PROFILE"], ["ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGANIZATION_ID"]],
@@ -25,8 +36,9 @@ const SIGN_INS: Record<ModelCli, readonly (readonly string[])[]> = {
 
 /**
  * What each CLI would bill to an API or cloud account instead of the subscription:
- * the sign-ins and switches above, plus the credentials, region and project that Claude
- * Code's Bedrock, Vertex and Foundry pages document (ADR-0010), and the rest of the
+ * the sign-ins and switches above, plus the credentials, region, project and workspace
+ * that Claude Code's Bedrock, Vertex, Foundry, Claude Platform on AWS and Claude Models
+ * on Google Cloud (Anthropic managed) pages document (ADR-0010), and the rest of the
  * Anthropic profile and federation setup from the WIF reference that Claude Code's
  * authentication page points to: the profiles' directory, the identity token, the
  * service account and the workspace.
@@ -48,6 +60,12 @@ export const API_CREDENTIALS: Record<ModelCli, readonly string[]> = {
     "ANTHROPIC_FOUNDRY_API_KEY",
     "ANTHROPIC_FOUNDRY_AUTH_TOKEN",
     "ANTHROPIC_FOUNDRY_RESOURCE",
+    "ANTHROPIC_AWS_API_KEY",
+    "ANTHROPIC_AWS_WORKSPACE_ID",
+    "ANTHROPIC_GOOGLE_CLOUD_PROJECT",
+    "GOOGLE_CLOUD_PROJECT",
+    "ANTHROPIC_GOOGLE_CLOUD_WORKSPACE_ID",
+    "ANTHROPIC_GOOGLE_CLOUD_LOCATION",
     "ANTHROPIC_CONFIG_DIR",
     "ANTHROPIC_IDENTITY_TOKEN_FILE",
     "ANTHROPIC_IDENTITY_TOKEN",

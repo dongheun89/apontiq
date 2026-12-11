@@ -56,7 +56,13 @@ describe("runAction", () => {
   });
 
   it("names the cloud switch, not the key, when the job env puts a cloud provider ahead of the API key", async () => {
-    for (const [name, value] of [["CLAUDE_CODE_USE_BEDROCK", "1"], ["CLAUDE_CODE_USE_VERTEX", "true"]]) {
+    const switches = [
+      ["CLAUDE_CODE_USE_BEDROCK", "1"],
+      ["CLAUDE_CODE_USE_VERTEX", "true"],
+      ["CLAUDE_CODE_USE_ANTHROPIC_AWS", "1"],
+      ["CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD", "1"],
+    ];
+    for (const [name, value] of switches) {
       const { calls, logs, deps } = harness();
       await runAction({ ...BASE_ENV, ANTHROPIC_API_KEY: "sk-ant-api03-x", [name!]: value }, deps);
       assert.deepEqual(calls[0]!.slice(-4, -2), ["--classifier-auth", "api-key"]);
@@ -67,6 +73,20 @@ describe("runAction", () => {
     const { logs, deps } = harness();
     await runAction({ ...BASE_ENV, ANTHROPIC_API_KEY: "sk-ant-api03-x", CLAUDE_CODE_USE_BEDROCK: "0" }, deps);
     assert.match(logs.join("\n"), /Classificação pela chave de API \(anthropic-api-key\)/);
+  });
+
+  it("names the switch Claude Code routes to when the job env turns on more than one", async () => {
+    const cases: [Record<string, string>, string][] = [
+      [{ CLAUDE_CODE_USE_VERTEX: "1", CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD: "1" }, "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD"],
+      [{ CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD: "1", CLAUDE_CODE_USE_ANTHROPIC_AWS: "1" }, "CLAUDE_CODE_USE_ANTHROPIC_AWS"],
+      [{ CLAUDE_CODE_USE_ANTHROPIC_AWS: "1", CLAUDE_CODE_USE_FOUNDRY: "1" }, "CLAUDE_CODE_USE_FOUNDRY"],
+      [{ CLAUDE_CODE_USE_ANTHROPIC_AWS: "1", CLAUDE_CODE_USE_BEDROCK: "1" }, "CLAUDE_CODE_USE_BEDROCK"],
+    ];
+    for (const [switches, expected] of cases) {
+      const { logs, deps } = harness();
+      await runAction({ ...BASE_ENV, ANTHROPIC_API_KEY: "sk-ant-api03-x", ...switches }, deps);
+      assert.match(logs.join("\n"), new RegExp(`conta de nuvem do ${expected},`), JSON.stringify(switches));
+    }
   });
 
   it("falls back to --no-classify and says graves are not detected when neither credential is set", async () => {
