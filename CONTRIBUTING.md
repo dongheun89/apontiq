@@ -40,6 +40,8 @@ npm pack --dry-run       # lists what goes to npm: only the build, package.json,
 
 A single file: `node --disable-warning=ExperimentalWarning --test test/closure.test.ts`.
 
+New behavior comes with tests, and a bug fix comes with a test that fails without the fix.
+
 CI runs typecheck, tests, build and smoke on every PR. No test calls the network, GitHub or a real model: the orchestration is tested with GraphQL and classifier fakes, and the fixtures use made-up data (`acme/api`). Data from real repositories (PRs, comments, reports) never goes into this repository, which is public.
 
 ## Code

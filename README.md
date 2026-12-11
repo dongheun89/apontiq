@@ -16,6 +16,7 @@
   <a href="https://github.com/douglaskurotaki/apontiq/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/apontiq?color=34D399"></a>
   <a href="https://nodejs.org"><img alt="Node 24 or newer" src="https://img.shields.io/node/v/apontiq"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/douglaskurotaki/apontiq"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/douglaskurotaki/apontiq/badge"></a>
+  <a href="https://www.bestpractices.dev/projects/17995"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/17995/badge"></a>
 </p>
 
 <p align="center">
