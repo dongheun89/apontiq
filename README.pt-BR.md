@@ -189,7 +189,7 @@ apontiq reply a-94181a2 --refuse "fora do escopo"
 
 ### GitHub Action
 
-Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@v0.2.0` e, num secret opcional, uma chave da Claude API (para repositório de time) ou o token da assinatura (para um pessoal). A entrada `language` define o idioma da descrição do status e do log: `en` por padrão, ou `pt-BR`. O workflow completo está em [GitHub Action](https://apontiq.com/pt-BR/github-action), junto com o de [repositório público](https://apontiq.com/pt-BR/github-action#repositorio-publico), onde comentário de fora não pode rodar a classificação.
+Publica o `apontiq/fechamento` em cada PR, sem nada instalado na máquina do time, com `uses: douglaskurotaki/apontiq@v0.3.0` e, num secret opcional, uma chave da Claude API (para repositório de time) ou o token da assinatura (para um pessoal). A entrada `language` define o idioma da descrição do status e do log: `en` por padrão, ou `pt-BR`. O workflow completo está em [GitHub Action](https://apontiq.com/pt-BR/github-action), junto com o de [repositório público](https://apontiq.com/pt-BR/github-action#repositorio-publico), onde comentário de fora não pode rodar a classificação.
 
 Este repositório usa o próprio Apontiq: o workflow [`apontiq.yml`](https://github.com/douglaskurotaki/apontiq/blob/main/.github/workflows/apontiq.yml) publica o `apontiq/fechamento` em cada PR aberto de uma branch daqui, como no [#108](https://github.com/douglaskurotaki/apontiq/pull/108). Como o repositório é público, o job só roda nos eventos de quem tem acesso e de apps instalados, e pula o PR de fork, como no workflow de [repositório público](https://apontiq.com/pt-BR/github-action#repositorio-publico).
 

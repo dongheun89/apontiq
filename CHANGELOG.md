@@ -4,6 +4,8 @@ Todas as mudanças relevantes do Apontiq ficam neste arquivo, mantido à mão. O
 
 ## [Não lançado]
 
+## [0.3.0] - 2026-12-11
+
 ### Adicionado
 
 - Plugin do Claude Code: o repositório é também um marketplace, e o plugin `apontiq@apontiq` instala a skill do Apontiq sem rodar o `init`. A página Começar recomenda o escopo de projeto (`claude plugin marketplace add douglaskurotaki/apontiq --scope project` e `claude plugin install apontiq@apontiq --scope project`), que liga o plugin só no repositório pelo `.claude/settings.json` versionado. O escopo de usuário (`/plugin marketplace add douglaskurotaki/apontiq` e `/plugin install apontiq@apontiq`) fica como opção para ter a skill em todos os repositórios. A skill do plugin é a mesma que o `init` grava com a CLI em inglês; para a skill em pt-BR, continua o `init`. O plugin não vai para o pacote do npm.
@@ -123,7 +125,8 @@ Primeira versão no npm: `npm install -g apontiq`. Licença MIT. Publicada da m�
 - O portão do `apontiq/fechamento` falha fechado: o `status`, o `resolve` e o `reply` leem todas as páginas de threads, de comentários de cada thread e de commits do PR (um "Corrigido em <sha>" no 21º comentário ou o SHA de um commit antigo passam a contar). Com classificador, `status --post` publica `failure` quando alguma thread ficou sem tema (lote que falhou, id que o modelo pulou), diz quantas na descrição e sai com código 1. O `scan` mantém os cortes por PR e avisa no relatório quantos PRs tinham mais threads, comentários ou commits do que ele lê.
 - `apontiq reply` avisa e para quando a thread já está corrigida ou recusada; `--force` responde mesmo assim, e o `--dry-run` mostra o aviso. Thread resolvida ou desatualizada sem registro passa sem `--force`: a resposta é o registro que falta, e o push da correção desatualiza a thread antes do `reply --sha`. No brief do `resolve`, a thread duplicata leva "duplicata de `<id>`".
 
-[Não lançado]: https://github.com/douglaskurotaki/apontiq/compare/v0.2.0...HEAD
+[Não lançado]: https://github.com/douglaskurotaki/apontiq/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/douglaskurotaki/apontiq/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/douglaskurotaki/apontiq/releases/tag/v0.2.0
 [0.1.2]: https://www.npmjs.com/package/apontiq/v/0.1.2
 [0.1.1]: https://www.npmjs.com/package/apontiq/v/0.1.1

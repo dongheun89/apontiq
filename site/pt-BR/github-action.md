@@ -28,7 +28,7 @@ jobs:
   fechamento:
     runs-on: ubuntu-latest
     steps:
-      - uses: douglaskurotaki/apontiq@v0.2.0
+      - uses: douglaskurotaki/apontiq@v0.3.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -74,7 +74,7 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
-      - uses: douglaskurotaki/apontiq@v0.2.0
+      - uses: douglaskurotaki/apontiq@v0.3.0
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
@@ -97,10 +97,10 @@ Um membro da organização com o vínculo privado pode chegar no `author_associa
 
 ## Fixar a versão
 
-A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.2.0`, roda o código da 0.2.0, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) começam na `v0.2.0` e não se movem: o repositório bloqueia apagar ou mover uma delas. O log começa com a versão que rodou, no [idioma](#idioma) do job (os exemplos de log desta página estão em pt-BR):
+A Action não baixa o Apontiq do npm: ela roda a fonte do próprio ref. Com `@v0.3.0`, roda o código da 0.3.0, porque o workflow de release só publica uma tag igual à versão do `package.json`. As tags de versão (`vX.Y.Z`) começam na `v0.2.0` e não se movem: o repositório bloqueia apagar ou mover uma delas. O log começa com a versão que rodou, no [idioma](#idioma) do job (os exemplos de log desta página estão em pt-BR):
 
 ```text
-Apontiq 0.2.0, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.2.0.
+Apontiq 0.3.0, rodando a fonte em /home/runner/work/_actions/douglaskurotaki/apontiq/v0.3.0.
 ```
 
 Para fixar pelo commit, use o SHA completo no lugar da tag e deixe a versão num comentário:
