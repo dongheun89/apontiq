@@ -222,6 +222,22 @@ O cache de classificação fica no `actions/cache`, com uma chave rolante por re
 
 O status é um aviso: o merge só fica bloqueado se o time marcar `apontiq/fechamento` como obrigatório (veja [Aviso ou bloqueio](/pt-BR/comandos/status#aviso-ou-bloqueio)). Se um lote de classificação falhar, o status sai `failure` com quantas threads ficaram sem tema, e o passo falha; a próxima execução classifica só o que faltou.
 
+## Resolver ou reabrir uma thread {#resolver-ou-reabrir-uma-thread}
+
+Resolver ou reabrir uma thread não roda o workflow: o GitHub não tem [gatilho de workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) para isso, e nem `pull_request`, nem `pull_request_review`, nem `pull_request_review_comment` disparam. O fechamento conta a thread resolvida ([ADR-0005](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0005-fechamento-mecanico-primeiro.md)), então até a próxima execução o `apontiq/fechamento` fica com o estado da última:
+
+- uma thread grave resolvida continua com `failure` e segura o merge, se o status for obrigatório;
+- uma thread grave reaberta sem comentário volta a ficar pendente, mas o status continua `success`.
+
+O próximo push, review ou comentário de revisão (na linha do código) atualiza o status; um comentário geral no PR não atualiza, porque `issue_comment` não é gatilho. No workflow de [repositório público](#repositorio-publico), o review ou o comentário de revisão só vale quando vem de quem tem acesso. Para atualizá-lo na hora, refaça a última execução do PR: o `status` lê as threads de novo e publica o estado atual no commit de cabeça do PR, não no commit do evento original. Ele lê o `.apontiq.json` da branch base no commit do evento original, então uma configuração mudada depois não é aplicada: para aplicá-la, gere uma execução nova, com um push, um review ou um comentário de revisão.
+
+```bash
+gh run list --workflow apontiq.yml --branch <branch do PR> --limit 5 --json databaseId,event,conclusion,displayTitle
+gh run rerun <id>
+```
+
+O `<id>` é o `databaseId` da execução escolhida, e o `--workflow` recebe o nome do arquivo do workflow. **Re-run all jobs**, na página da execução na aba **Actions**, faz o mesmo. Só quem tem escrita no repositório pode refazer uma execução, e o GitHub só permite até 30 dias depois dela ([Re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)). No workflow de [repositório público](#repositorio-publico), o re-run repete o `if` sobre o evento original, então escolha uma execução em que o job rodou: uma com `conclusion` `success`, não `skipped`.
+
 ## Limitação: PR vindo de um fork {#limitacao-pr-vindo-de-um-fork}
 
 O GitHub não entrega secrets nem escrita ao `pull_request` de um fork. Nesse caso a Action roda com `--no-classify` e, como o token é somente leitura, não publica o status: o fechamento aparece só no log do job. No workflow de [repositório público](#repositorio-publico), o PR de fork pula o job. Não troque o gatilho por `pull_request_target` para contornar isso: ele roda com secrets e escrita sobre código que não é do time.
