@@ -2,12 +2,13 @@
 
 Atualiza o [ADR-0006](0006-run-so-edita.md) e fecha o que o [ADR-0013](0013-agente-do-run-so-com-lista-do-que-passa.md) deixou aberto. O `--run codex` rodava no sandbox `workspace-write`, que restringe só a escrita: um comando do agente lia o disco inteiro, inclusive `~/.npmrc`, `~/.aws/credentials`, `~/.ssh/` e o `$CODEX_HOME/auth.json` (#208). Um comentário injetado podia pedir a cópia de um desses arquivos para a árvore de trabalho, e o segredo sairia no commit e no push do dev. A rede desligada não impede isso.
 
-O dono decidiu em 2026-12-11. No mesmo dia, o #219 fechou também o `/tmp` e o `/var/tmp`, que o `:minimal` do macOS abria, e subiu o Codex pedido para a 0.156.0.
+O dono decidiu em 2026-12-11. No mesmo dia, o #219 fechou também o `/tmp` e o `/var/tmp`, que o `:minimal` do macOS abria, e subiu o Codex pedido para a 0.156.0. O #220 passou a política de aprovação explícita, para calar um aviso do `codex exec`.
 
 O `codex exec` do `--run` troca o `--sandbox workspace-write` por um perfil de permissão do Codex, passado por `-c`, com o `--ignore-user-config` de antes:
 
 ```bash
 codex exec --ignore-user-config --ignore-rules \
+  -c 'approval_policy="never"' \
   -c 'default_permissions="apontiq"' \
   -c 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"},"/tmp"="deny","/var/tmp"="deny"}' \
   -c 'permissions.apontiq.network.enabled=false' \
@@ -18,6 +19,7 @@ codex exec --ignore-user-config --ignore-rules \
 - **`"/tmp"="deny"` e `"/var/tmp"="deny"`** fecham as duas pastas temporárias do sistema, para leitura e escrita (#219). No macOS, o `:minimal` as abre para leitura e escrita, como espaço de rascunho das ferramentas, e um segredo deixado num arquivo temporário ali, ou uma home dentro do `/tmp`, iria para a árvore. O `deny` é o valor que a documentação do Codex dá para "sem acesso", e uma entrada mais específica vence uma mais ampla: a árvore de trabalho dentro do `/tmp` continua com leitura e escrita. O Codex resolve o `/tmp` para o `/private/tmp` (e o `/var/tmp` para o `/private/var/tmp`), então não é preciso nomear os dois. No Windows, que não tem essas pastas, o perfil vai sem as duas entradas: lá o Codex recusa um caminho sem letra de drive (``filesystem path `/tmp` must be absolute``) e não rodaria.
 - **A rede fica desligada** (`network.enabled=false`).
 - **O perfil vale para os comandos e as edições do agente**, não para o processo do Codex. Ele continua lendo o `auth.json` e autenticando pela assinatura.
+- **`approval_policy="never"`** faz o Codex nunca pedir aprovação (#220). O `exec` não tem quem aprove e recusa todo pedido na hora. Até a 0.173.x, ele já rodava com `never`; da 0.174.0 em diante ([commit 6b77637](https://github.com/openai/codex/commit/6b776372fde0f7d7af5a2dfa0d475c28e999113f) do Codex), segue a política configurada, e o padrão, com o `--ignore-user-config`, é `on-request`, com uma pessoa para aprovar. Por isso o `exec` abria com um aviso de aprovação humana que sugeria comandos que o Apontiq não usa. O `never` não mexe no perfil: o Codex resolve o perfil antes da política, sem lê-la, e os comandos rodam no mesmo sandbox. O que muda é que ele nunca pergunta. Um comando que pede para sair do perfil é recusado antes de rodar, um comando perigoso é proibido, uma falha do sandbox volta ao modelo sem nova tentativa fora dele, e uma chamada MCP que pediria aprovação é negada. A documentação do Codex indica o `never` para execuções sem interação.
 - **Nada de `--sandbox` nem de `sandbox_mode`.** Qualquer um dos dois faz o Codex voltar ao sandbox antigo e ignorar o perfil. Um teste garante isso.
 - **O Codex continua protegendo `.git/` e `.codex/`** da árvore contra escrita, como no `workspace-write`.
 
@@ -60,6 +62,14 @@ As entradas do `/tmp` e do `/var/tmp` (#219) foram conferidas no macOS com `code
 
 Com a 0.131.0 e a 0.132.0, o Codex recusa o perfil e não roda o comando. Com a 0.156.0 e a 0.177.1, um repositório dentro do `/tmp` continua com leitura e escrita na árvore, e o resto do `/tmp` fica fechado. Na 0.131.0 e na 0.132.0, a grafia antiga (`"/tmp"="none"`) é aceita, mas não fecha nada, nem nomeando também o `/private/tmp`.
 
+A política de aprovação (#220) foi conferida no código do Codex 0.156.0 e 0.177.1 (os arquivos abaixo não mudam na 0.177.3), e com `codex sandbox` na 0.156.0 e na 0.177.1. Com e sem `-c 'approval_policy="never"'`, o mesmo perfil deu o mesmo resultado: a leitura de um arquivo da home e a listagem da home recusadas, o `/tmp` e o `/var/tmp` recusados, o `.git/hooks/` recusado, a árvore com leitura e escrita, o `/etc/hosts` lido e a rede desligada. Um valor inválido (`approval_policy="bogus"`) dá erro de configuração nas duas versões, com `never` entre os valores aceitos, então a chave é lida com esse nome. O `codex sandbox` aplica só o perfil e não usa a política: a conferência mostra que o perfil não muda, e o código mostra o que o `never` faz no `exec`:
+
+- `render_decision_for_unmatched_command` (`codex-rs/core/src/exec_policy.rs`): com `never`, o comando sem regra roda, "relying on the sandbox for protection", e o comando perigoso é proibido;
+- `prompt_is_rejected_by_policy` e a preparação do `exec_command` (`codex-rs/core/src/tools/handlers/unified_exec/`): com `never`, o pedido de permissão escalonada é recusado ("you cannot ask for escalated permissions");
+- o orquestrador (`codex-rs/core/src/tools/orchestrator.rs`): com `never`, como com `on-request`, a negação do sandbox volta ao modelo, sem nova tentativa fora dele;
+- `mcp_permission_prompt_is_auto_approved` (`codex-rs/codex-mcp/src/mcp/mod.rs`): o `never` só aprova sozinho um pedido de MCP quando o perfil está desligado ou escreve no disco inteiro, o que o deste ADR não faz;
+- o `exec` (`codex-rs/exec/src/lib.rs`): até a 0.173.0, ele passava `never` por conta própria; na 0.174.0, isso dá lugar ao aviso (`codex-rs/exec/src/approval_warning.rs`), que não aparece com `never`.
+
 O `--run codex` de verdade rodou só com o Codex 0.177.1: um `resolve --no-classify --run codex` com o código do #219, pela assinatura, num clone descartável de um repositório de teste numa pasta de `mktemp -d`. O agente editou a árvore e decidiu todos os achados do brief, os comandos dele rodaram pelo `/bin/zsh -lc`, e o Apontiq saiu com 0. Só falharam o `git`, que pede as ferramentas do Xcode (como diz abaixo), e um `rg` numa pasta que não existe. As outras versões rodaram só no `codex sandbox`.
 
 ## Versões do Codex
@@ -73,6 +83,7 @@ O `--run codex` pede o Codex 0.156.0 ou mais novo. O Apontiq documenta esse mín
 
 ## O que fica aberto ou muda
 
+- **Requisitos gerenciados do Codex podem recusar o `never`.** O `--ignore-user-config` ignora só o `config.toml` do usuário. Os requisitos da organização ou da máquina continuam valendo: o `/etc/codex/requirements.toml` (no Windows, o do `%ProgramData%\OpenAI\Codex`), o antigo `/etc/codex/managed_config.toml`, as preferências gerenciadas por MDM no macOS e o pacote de configuração da nuvem da empresa. O `exec` não liga o `ignore_managed_requirements` (`codex-rs/config/src/loader/mod.rs` e `codex-rs/exec/src/lib.rs` da 0.177.1). Se o `allowed_approval_policies` desses requisitos não inclui o `never`, o Codex troca o `never` pelo primeiro valor permitido, como o `on-request`, com um aviso de configuração (`apply_requirement_constrained_value`, em `codex-rs/core/src/config/mod.rs`). O perfil continua o mesmo, o `exec` recusa cada pedido de aprovação, e só o aviso de aprovação humana volta. Se os requisitos também mandam os pedidos ao revisor automático (`allowed_approvals_reviewers`), o aviso não aparece, e é esse revisor que decide os pedidos de sair do sandbox, como já acontecia sem o `never`: a política da organização vale por cima da do Apontiq.
 - **A proteção é da home, não de credenciais dentro da árvore de trabalho.** Um repositório que guarda uma credencial, como um clone em `~/.codex` com o `auth.json`, a entrega ao agente junto com a árvore.
 - **O agente não roda o que está fora do mínimo do sistema.** Ficam de fora as ferramentas do Homebrew e do nvm, e o `git`, que lê o `~/.gitconfig` (no macOS, o `/usr/bin/git` ainda depende das ferramentas do Xcode). Os comandos do sistema (`cat`, `sed`, `grep`, `find`) funcionam, e a busca e a edição do próprio Codex também. Quem confere o diff é o dev, como no Claude ([ADR-0006](0006-run-so-edita.md)).
 - **O agente não tem pasta temporária fora da árvore.** O `/tmp`, o `/var/tmp` e o `$TMPDIR` ficam fechados, então o `mktemp` falha, e o here-document do zsh (`<<`) também, porque o zsh o grava no `/tmp`. O do `/bin/bash` e o do `/bin/sh` do macOS continuam funcionando. As edições do Codex não dependem disso. A exceção é a própria árvore, cuja entrada vence a negação: um repositório dentro do `/tmp` continua com leitura e escrita, e um `TMPDIR` que aponte para dentro da árvore também, e aí o `mktemp` funciona.
@@ -86,6 +97,8 @@ O `--run codex` pede o Codex 0.156.0 ou mais novo. O Apontiq documenta esse mín
 
 - **Procurar segredos no diff depois do agente (o caminho 2 da #208):** seria defesa em profundidade para os dois agentes, mas só pega formatos conhecidos. Fica para quando o perfil não der conta.
 - **Só documentar o limite e recomendar o `--run claude` (o caminho 3):** era o mínimo, se o Codex não tivesse como restringir a leitura.
+- **`approvals_reviewer="auto_review"` para calar o aviso (#220):** o aviso some também com ele, mas um modelo revisor passaria a aprovar sozinho os pedidos de rodar fora do sandbox. Com o `never`, esses pedidos nem chegam a um revisor.
+- **Deixar a política padrão e o aviso (#220):** o efeito era o mesmo, porque o `exec` recusa todo pedido, mas o aviso manda passar opções ao `codex exec resume` e faz parecer que algo está mal configurado.
 - **`"none"` no lugar de `"deny"`:** o Codex 0.131.0 e o 0.132.0 aceitariam o perfil, mas sem fechar o `/tmp` (rodado), então o mínimo seria o mesmo. Desde a 0.133.0, o `none` é um apelido do `deny` que o Codex diz manter só por um tempo; quando ele sair, o `--run codex` pararia em toda versão nova.
 - **`":slash_tmp"="deny"`, o nome do Codex para o `/tmp`:** dispensaria a exceção do Windows para o `/tmp`, mas o Codex só o reconhece desde a 0.137.0 (antes, avisa do nome desconhecido e o ignora), e não há nome para o `/var/tmp`.
 - **Conferir a versão do Codex antes do brief:** fecharia a faixa da 0.133.0 à 0.155.x, mas pediria uma segunda chamada ao `codex`, pela mesma busca do binário (caminho real, `cmd.exe` no Windows), com a saída capturada, que hoje vai direto ao terminal. Nessa faixa, ficam abertas as pastas temporárias e, no macOS, uma home dentro delas, como antes do #219.

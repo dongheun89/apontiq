@@ -82,7 +82,7 @@ describe("runAgent", () => {
     assert.equal(ENV.ANTHROPIC_API_KEY, "sk-ant", "the caller's env is not mutated");
   });
 
-  it("runs codex exec without the user config, under a permission profile that reads only the working tree and the system minimum, never the system temp folders, with the network off, by its real path, without the OpenAI keys", async () => {
+  it("runs codex exec without the user config, without approval prompts, under a permission profile that reads only the working tree and the system minimum, never the system temp folders, with the network off, by its real path, without the OpenAI keys", async () => {
     const { spawn, calls } = recorder();
     await runAgent({ agent: "codex", brief: "# Brief", root: "/work/api" }, { spawn, env: ENV, language: "pt-BR", platform: "darwin" });
 
@@ -92,6 +92,7 @@ describe("runAgent", () => {
       "exec",
       "--ignore-user-config",
       "--ignore-rules",
+      "-c", 'approval_policy="never"',
       "-c", 'default_permissions="apontiq"',
       "-c", 'permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"},"/tmp"="deny","/var/tmp"="deny"}',
       "-c", "permissions.apontiq.network.enabled=false",
@@ -123,6 +124,16 @@ describe("runAgent", () => {
     assert.doesNotMatch(args.join(" "), /sandbox_mode|sandbox_workspace_write/);
     // A codex from before 0.122.0 stops on this flag instead of running.
     assert.ok(args.includes("--ignore-user-config"));
+  });
+
+  it("never lets codex ask anyone to approve leaving the profile, nor hand that to a reviewer model", async () => {
+    const { spawn, calls } = recorder();
+    await runAgent({ agent: "codex", brief: "x", root: "/r" }, { spawn, env: {}, language: "pt-BR" });
+    const args = calls[0]!.args;
+    // exec rejects every approval request, and from codex 0.174.0 on it warns about them when the policy asks a person.
+    assert.equal(args.filter((arg) => arg.startsWith("approval_policy=")).join(), 'approval_policy="never"');
+    // auto_review would let a model approve a command outside the sandbox.
+    assert.doesNotMatch(args.join(" "), /approvals_reviewer|--approve-for-me|--dangerously-bypass-approvals-and-sandbox|--full-auto/);
   });
 
   it("keeps the GitHub tokens out of either agent, and the subscription token only in claude, which has no terminal", async () => {
@@ -467,7 +478,7 @@ describe("streamCommand on Windows", () => {
     const line = spawned[0]!.args[3]!;
     assert.equal(
       line,
-      String.raw`""C:\Users\ana\AppData\Roaming\npm\codex.cmd" "exec" "--ignore-user-config" "--ignore-rules" "-c" "default_permissions=\"apontiq\"" "-c" "permissions.apontiq.filesystem={\":minimal\"=\"read\",\":workspace_roots\"={\".\"=\"write\"}}" "-c" "permissions.apontiq.network.enabled=false" "-""`,
+      String.raw`""C:\Users\ana\AppData\Roaming\npm\codex.cmd" "exec" "--ignore-user-config" "--ignore-rules" "-c" "approval_policy=\"never\"" "-c" "default_permissions=\"apontiq\"" "-c" "permissions.apontiq.filesystem={\":minimal\"=\"read\",\":workspace_roots\"={\".\"=\"write\"}}" "-c" "permissions.apontiq.network.enabled=false" "-""`,
     );
     assert.doesNotMatch(line, /[%!^&|<>()\r\n]/);
     assert.equal(spawned[0]!.input, "# Brief", "the brief goes on stdin, never on the command line");

@@ -244,6 +244,10 @@ const CODEX_TEMP_DENIED = ',"/tmp"="deny","/var/tmp"="deny"';
 // config or execpolicy rules, and a permission profile whose commands read only the
 // working tree and the system minimum, never the home, with the network off (ADR-0015).
 // --sandbox or sandbox_mode would make codex ignore the profile and read the whole disk.
+// approval_policy never: exec refuses every approval anyway, and from codex 0.174.0 on
+// warns at startup when the policy asks a person. never only stops the asking: commands
+// stay in the profile and a request to leave it is refused. approvals_reviewer
+// auto_review would instead let a model approve a command outside the sandbox.
 // Spawned by its real path: codex re-runs its own path inside the sandbox, and only that
 // path is readable there, not the target of a symlink such as Homebrew's.
 const INVOCATIONS: Record<RunAgent, Invocation> = {
@@ -264,6 +268,7 @@ const INVOCATIONS: Record<RunAgent, Invocation> = {
       "exec",
       "--ignore-user-config",
       "--ignore-rules",
+      "-c", 'approval_policy="never"',
       "-c", 'default_permissions="apontiq"',
       "-c", `permissions.apontiq.filesystem={":minimal"="read",":workspace_roots"={"."="write"}${platform === "win32" ? "" : CODEX_TEMP_DENIED}}`,
       "-c", "permissions.apontiq.network.enabled=false",
