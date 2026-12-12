@@ -118,7 +118,7 @@ The CLI speaks English, or Brazilian Portuguese with a `pt*` locale: `APONTIQ_LA
 
 ### `scan`
 
-Measures the review of merged PRs: how much of it closes, how much each reviewer (each bot, peers, the PR author) is listened to, what it is about, where each theme shows up, the team rules (CLAUDE.md, AGENTS.md, skills) and their effect.
+Measures the review of merged PRs: how much of it closes, how much each reviewer (each bot, peers, the PR author) is listened to, what it is about, where each theme shows up, the team rules (CLAUDE.md, AGENTS.md, skills, `.claude/rules/`) and their effect.
 
 ```bash
 apontiq scan --since 90d --out diagnosis.md

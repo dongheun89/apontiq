@@ -118,7 +118,7 @@ A CLI fala inglês, ou pt-BR com locale `pt*`: decide primeiro o `APONTIQ_LANG`,
 
 ### `scan`
 
-Mede o review dos PRs mergeados: quanto fecha, o quanto cada revisor (cada bot, os colegas, o autor do PR) é ouvido, sobre o que é, onde cada tema aparece, as Regras do time (CLAUDE.md, AGENTS.md, skills) e o efeito delas.
+Mede o review dos PRs mergeados: quanto fecha, o quanto cada revisor (cada bot, os colegas, o autor do PR) é ouvido, sobre o que é, onde cada tema aparece, as Regras do time (CLAUDE.md, AGENTS.md, skills, `.claude/rules/`) e o efeito delas.
 
 ```bash
 apontiq scan --since 90d --out diagnostico.md

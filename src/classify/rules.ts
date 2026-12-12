@@ -27,7 +27,7 @@ export const NO_THEME = "nenhum";
 
 const RULE_LIMIT = 600;
 
-export const RULE_SYSTEM_PROMPT = `Você liga regras do time (instruções escritas no CLAUDE.md, no AGENTS.md ou em skills de um repositório) aos temas de code review que elas tentam evitar. Cada regra vem com o arquivo de origem. Para cada regra devolva:
+export const RULE_SYSTEM_PROMPT = `Você liga regras do time (instruções escritas no CLAUDE.md, no AGENTS.md, em skills ou nas regras por área em .claude/rules/ de um repositório) aos temas de code review que elas tentam evitar. Cada regra vem com o arquivo de origem. Para cada regra devolva:
 
 tema: o slug da taxonomia abaixo cujo problema a regra previne. Se a regra trata de como escrever ou revisar código mas nenhum tema serve, use "${OTHER_THEME}" e preencha novo_rotulo com um rótulo curto em kebab-case. Se o texto não é uma regra sobre o código (descrição de comando, contexto do produto, instrução de ferramenta ou de processo), use "${NO_THEME}". Fora de "${OTHER_THEME}", novo_rotulo é null.
 

@@ -49,6 +49,13 @@ describe("team rules from .claude/rules/", () => {
     assert.deepEqual(open.map((rule) => rule.text), ["Toda migration precisa ser reversível."]);
   });
 
+  it("skips a front matter with CRLF line endings, and an empty one", () => {
+    const crlf = extractRules(added("CLAUDE.md", "---\r\npaths:\r\n  - \"src/main.ts\"\r\n---\r\n\r\n- Toda migration precisa ser reversível.\r\n", "6666666"));
+    assert.deepEqual(crlf.map((rule) => rule.text), ["Toda migration precisa ser reversível."]);
+    const empty = extractRules(added("CLAUDE.md", "---\n---\n\n- Toda migration precisa ser reversível.\n", "7777777"));
+    assert.deepEqual(empty.map((rule) => rule.text), ["Toda migration precisa ser reversível."]);
+  });
+
   it("loads the rule through the history the pathspec asks git for", async () => {
     const asked: string[][] = [];
     const git: Git = async (args) => {

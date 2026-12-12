@@ -100,7 +100,7 @@ Texto que o Apontiq gera para o agente do dev executar.
 _Avoid_: prompt
 
 **Regra do time**:
-Instrução escrita no CLAUDE.md, no AGENTS.md ou numa skill do repositório.
+Instrução escrita no CLAUDE.md, no AGENTS.md, numa skill ou numa regra por área (`.claude/rules/`) do repositório.
 
 ## Diagnóstico
 
