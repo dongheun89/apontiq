@@ -314,10 +314,10 @@ describe("classifier messages in English", () => {
       "Could not find `claude` in the PATH. Install Claude Code and run `claude` once to sign in with your account.",
     );
     assert.equal(errorText(await claude(answering({ code: 127, stderr: "boom" })), "en"), "claude -p exited with code 127: boom");
-    assert.equal(errorText(await claude(answering({ code: 1 })), "en"), "claude -p exited with code 1: no output");
+    assert.equal(errorText(await claude(answering({ code: 1 })), "en"), "claude -p exited with code 1: no error message");
     const overloaded = JSON.stringify({ is_error: true, subtype: "error_during_execution", result: "API Error: 529 overloaded" });
     assert.equal(errorText(await claude(answering({ code: 1, stdout: overloaded })), "en"), "claude -p failed (error_during_execution): API Error: 529 overloaded");
-    assert.equal(errorText(await claude(answering({ code: 1, stdout: JSON.stringify({ is_error: true }) })), "en"), "claude -p failed (error): ");
+    assert.equal(errorText(await claude(answering({ code: 1, stdout: JSON.stringify({ is_error: true }) })), "en"), "claude -p failed (error): no error message");
 
     const notLoggedIn = JSON.stringify({ is_error: true, result: "Not logged in · Please run /login" });
     assert.equal(

@@ -53,8 +53,21 @@ export interface ClaudeCodeOptions {
 interface ClaudeResult {
   is_error?: boolean;
   subtype?: string;
+  stop_reason?: string | null;
   result?: string;
   structured_output?: { itens?: unknown };
+}
+
+/**
+ * What Claude Code itself reported as the failure, never the model's answer: its stderr,
+ * and the `result` of `--output-format json` only when `is_error` marks an API or CLI
+ * error. After a turn that ended without one, or on a refusal, which sets `is_error` too,
+ * `result` is the model's text, which the comments of the batch can steer, and stdout
+ * that is not that JSON may carry it as well.
+ */
+function claudeDiagnostic(stderr: string, parsed?: ClaudeResult): string {
+  const reported = parsed?.is_error === true && parsed.stop_reason !== "refusal" && typeof parsed.result === "string" ? parsed.result : "";
+  return [reported, stderr].map((text) => text.trim()).filter((text) => text !== "").join("\n");
 }
 
 /**
@@ -99,14 +112,18 @@ function structuredCall(options: ClaudeCodeOptions): (systemPrompt: string, sche
     try {
       parsed = JSON.parse(result.stdout) as ClaudeResult;
     } catch {
-      const { code, stderr, stdout } = result;
-      const detail = (stderr || stdout).trim().slice(0, 500);
-      throw authFailure("claude", auth, stderr, stdout) ?? new ClassifierError(({ classifier }) => classifier.exited("claude -p", code, detail));
+      const { code } = result;
+      const diagnostic = claudeDiagnostic(result.stderr);
+      const detail = diagnostic.slice(0, 500);
+      throw authFailure("claude", auth, diagnostic) ??
+        new ClassifierError(({ classifier }) => classifier.exited("claude -p", code, detail || classifier.noErrorMessage));
     }
     if (parsed.is_error || !parsed.structured_output) {
       const { subtype } = parsed;
-      const detail = (parsed.result ?? "").slice(0, 500);
-      throw authFailure("claude", auth, parsed.result, result.stderr) ?? new ClassifierError(({ classifier }) => classifier.failed("claude -p", subtype, detail));
+      const diagnostic = claudeDiagnostic(result.stderr, parsed);
+      const detail = diagnostic.slice(0, 500);
+      throw authFailure("claude", auth, diagnostic) ??
+        new ClassifierError(({ classifier }) => classifier.failed("claude -p", subtype, detail || classifier.noErrorMessage));
     }
     return parsed.structured_output.itens;
   };

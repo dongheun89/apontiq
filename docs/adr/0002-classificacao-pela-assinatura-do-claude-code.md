@@ -12,6 +12,8 @@ A chamada roda isolada:
 
 `--bare` não serve, porque ignora o login da assinatura.
 
+**O diagnóstico de uma chamada que falha vem só do que o próprio Claude Code registra como erro:** o stderr e, no JSON do `--output-format json`, o `result` quando o `is_error` é `true` e o `stop_reason` não é `refusal`. A falta de login, a chave recusada e os erros da API (cota, sobrecarga, modelo inexistente) chegam com `subtype: "success"`, `is_error: true` e a mensagem do Claude Code no `result`. Os `subtype`s de erro (`error_during_execution`, `error_max_structured_output_retries`…) não têm `result`. Fora disso, o `result` é a resposta do modelo, que um comentário pode conduzir: num turno que termina sem a saída estruturada, com `is_error: false`, e numa recusa que descarta a saída estruturada, que vem com `is_error: true`. Um stdout que não é esse JSON também pode trazer a resposta. Por isso nem a mensagem do lote nem a detecção de falha de login (`authFailure`) leem o `result` fora desse caso, nem um stdout que não é JSON. Sem diagnóstico, a mensagem diz que o Claude Code não deu mensagem de erro (#225). Os campos são os do `SDKResultMessage` da referência do Agent SDK, conferidos no Claude Code 2.1.335.
+
 ## Codex
 
 Com `--classifier codex`, o classificador chama, de um cwd temporário e com o prompt no stdin:
@@ -29,4 +31,5 @@ codex exec --sandbox read-only -c 'approval_policy="never"' \
 
 - **Claude API com Message Batches:** é mais barata por thread, mas exige chave e cobrança. Fica para o GitHub App, atrás da mesma interface `Classifier`.
 - **Codex (`codex exec`):** é uma alternativa pela assinatura do ChatGPT, como segundo adaptador da interface.
+- **Ler o `result` do Claude Code só com um `subtype` de erro:** descartado no #225. A falta de login e os erros da API chegam com `subtype: "success"`, e os `subtype`s de erro não têm `result`. O `api_error_status` também não separa os dois casos: ele só vem quando a API respondeu com um status HTTP, o que a falta de login não garante.
 - **Diagnóstico do Codex pela saída de texto do `exec`** (sem `--json`), recortando o stderr depois do eco do prompt ou ficando só com as linhas `ERROR:`: descartado no #223. As respostas do modelo também vão para o stderr depois do eco, então um comentário pode levar o modelo a escrever uma linha `ERROR:` que cite `codex login`, e o eco só é achado quando bate caractere por caractere com o prompt.
