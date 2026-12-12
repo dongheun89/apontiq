@@ -33,7 +33,7 @@ O Codex roda comandos que podem ler o ambiente dele, então não recebe token de
 **As chamadas rodam isoladas.**
 
 - `claude -p` usa `--safe-mode` (sem CLAUDE.md, skills, hooks ou MCP) e `--tools ""`, a partir de um diretório temporário.
-- `codex exec` usa `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário.
+- `codex exec` usa `--sandbox read-only`, `-c 'approval_policy="never"'`, `--ephemeral`, `--ignore-user-config` e `--ignore-rules`, a partir de um diretório temporário. Com o `never`, o Codex não pede aprovação e recusa qualquer pedido de sair do sandbox.
 - O `--run` é a única chamada que roda no repositório, e por isso só edita arquivos: nada de commit, push ou acesso ao GitHub ([ADR-0006](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0006-run-so-edita.md)).
 
 ## Classificar com chave de API {#modo-api-key}

@@ -126,6 +126,8 @@ Language: English, or pt-BR with a pt* locale (APONTIQ_LANG, LC_ALL, LC_MESSAGES
     exited: (tool: string, code: number | null, detail: string) => `${tool} exited with code ${code}: ${detail || "no output"}`,
     failed: (tool: string, subtype: string | undefined, detail: string) => `${tool} failed (${subtype ?? "error"}): ${detail}`,
     invalidJson: (tool: string, detail: string) => `${tool} did not return valid JSON: ${detail || "no output"}`,
+    /** The `detail` of a failed call whose own output carries no error message, only the transcript. */
+    noErrorMessage: "no error message",
     /** `next` is the `signInNextStep` of the CLI and the mode. */
     signInFailed: (tool: string, auth: ClassifierAuth, line: string, next: string) =>
       `The classifier could not sign in: ${tool} ${auth === "api-key" ? "rejected the credential in the environment" : "has no valid login"} (${line}). ${next}`,

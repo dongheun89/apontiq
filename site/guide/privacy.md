@@ -33,7 +33,7 @@ Codex runs commands that can read their environment, so it gets no login token: 
 **Each call runs in isolation.**
 
 - `claude -p` uses `--safe-mode` (no CLAUDE.md, skills, hooks or MCP) and `--tools ""`, from a temporary directory.
-- `codex exec` uses `--sandbox read-only`, `--ephemeral`, `--ignore-user-config` and `--ignore-rules`, from a temporary directory.
+- `codex exec` uses `--sandbox read-only`, `-c 'approval_policy="never"'`, `--ephemeral`, `--ignore-user-config` and `--ignore-rules`, from a temporary directory. With `never`, Codex does not ask for approval and refuses any request to leave the sandbox.
 - `--run` is the only call that runs in the repository, and that is why it only edits files: no commit, push or GitHub access ([ADR-0006](https://github.com/douglaskurotaki/apontiq/blob/main/docs/adr/0006-run-so-edita.md)).
 
 ## Classifying with an API key {#api-key-mode}

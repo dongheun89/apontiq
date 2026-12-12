@@ -110,6 +110,7 @@ Idioma: pt-BR com locale pt*, senão inglês (APONTIQ_LANG, LC_ALL, LC_MESSAGES,
     exited: (tool, code, detail) => `${tool} terminou com código ${code}: ${detail || "sem saída"}`,
     failed: (tool, subtype, detail) => `${tool} falhou (${subtype ?? "erro"}): ${detail}`,
     invalidJson: (tool, detail) => `${tool} não devolveu um JSON válido: ${detail || "sem saída"}`,
+    noErrorMessage: "sem mensagem de erro",
     signInFailed: (tool, auth, line, next) =>
       `O classificador não conseguiu entrar: ${tool} ${auth === "api-key" ? "recusou a credencial do ambiente" : "sem login válido"} (${line}). ${next}`,
     signInNextStep: {

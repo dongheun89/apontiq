@@ -340,7 +340,7 @@ describe("classifier messages in English", () => {
       "Could not find `codex` in the PATH. Install the Codex CLI and run `codex login` to sign in with your ChatGPT account.",
     );
     assert.equal(errorText(await codex(answering({ code: 1, stderr: "stream disconnected" })), "en"), "codex exec exited with code 1: stream disconnected");
-    assert.equal(errorText(await codex(answering({ code: 0 })), "en"), "codex exec did not return valid JSON: no output");
+    assert.equal(errorText(await codex(answering({ code: 0 })), "en"), "codex exec did not return valid JSON: no error message");
     assert.equal(
       errorText(await codex(answering({ code: 1, stderr: "Not logged in. Run codex login" })), "en"),
       `The classifier could not sign in: codex exec has no valid login (Not logged in. Run codex login). Run \`codex login\` to sign in with your ChatGPT account, ${GIVE_UP}`,

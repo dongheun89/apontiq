@@ -20,6 +20,33 @@ export interface CodexOptions {
   run?: RunCommand;
 }
 
+/** The fields of a `codex exec --json` event that carry its own error message. */
+interface CodexEvent {
+  type?: unknown;
+  message?: unknown;
+  error?: { message?: unknown } | null;
+}
+
+/**
+ * What codex itself reported as the failure, never the transcript: the messages of the
+ * `error` and `turn.failed` events of `--json`, or its stderr when it stopped before the
+ * first event. The prompt and the model's output, which carry comment text, only travel
+ * inside other events, and the model has not run before the first one.
+ */
+function codexDiagnostic(result: RunResult): string {
+  const events = result.stdout.split("\n").flatMap((line): CodexEvent[] => {
+    try {
+      const event: unknown = JSON.parse(line);
+      return event !== null && typeof event === "object" && "type" in event ? [event as CodexEvent] : [];
+    } catch {
+      return [];
+    }
+  });
+  if (events.length === 0) return result.stderr.trim();
+  const messages = events.map((event) => (event.type === "error" ? event.message : event.type === "turn.failed" ? event.error?.message : undefined));
+  return [...new Set(messages.filter((message): message is string => typeof message === "string" && message.trim() !== ""))].join("\n").trim();
+}
+
 /**
  * One isolated `codex exec` call with instructions and a JSON schema; returns the
  * structured `itens`. Throws right away in `api-key` mode when `env` has no key.
@@ -41,14 +68,19 @@ function structuredCall(options: CodexOptions): (instructions: string, schema: u
       const schemaFile = join(dir, "schema.json");
       const outputFile = join(dir, "last-message.json");
       await writeFile(schemaFile, JSON.stringify(schema), "utf8");
+      // approval_policy never: from codex 0.174.0 on, exec follows the configured policy, whose
+      // default asks a person, and warns on stderr. exec rejects every request either way, and
+      // never leaves the read-only sandbox as it is.
       const args = [
         "exec",
         "--sandbox", "read-only",
+        "-c", 'approval_policy="never"',
         "--skip-git-repo-check",
         "--ephemeral",
         "--ignore-user-config",
         "--ignore-rules",
         "--color", "never",
+        "--json",
         "--output-schema", schemaFile,
         "--output-last-message", outputFile,
         ...(options.model ? ["--model", options.model] : []),
@@ -67,17 +99,19 @@ function structuredCall(options: CodexOptions): (instructions: string, schema: u
         throw error;
       }
 
-      const detail = (result.stderr || result.stdout).trim().slice(0, 500);
+      const diagnostic = codexDiagnostic(result);
+      const detail = diagnostic.slice(-500);
       const { code } = result;
       if (code !== 0) {
-        throw authFailure("codex", auth, result.stderr, result.stdout) ?? new ClassifierError(({ classifier }) => classifier.exited("codex exec", code, detail));
+        throw authFailure("codex", auth, diagnostic) ??
+          new ClassifierError(({ classifier }) => classifier.exited("codex exec", code, detail || classifier.noErrorMessage));
       }
 
       let parsed: { itens?: unknown };
       try {
         parsed = JSON.parse(await readFile(outputFile, "utf8")) as { itens?: unknown };
       } catch {
-        throw new ClassifierError(({ classifier }) => classifier.invalidJson("codex exec", detail));
+        throw new ClassifierError(({ classifier }) => classifier.invalidJson("codex exec", detail || classifier.noErrorMessage));
       }
       return parsed.itens;
     } finally {
